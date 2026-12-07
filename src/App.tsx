@@ -5,10 +5,18 @@ import { BluetoothBike } from './bike/bluetooth';
 import { SimulatedBike } from './bike/simulated';
 import { shortUUID } from './bike/parsers';
 import type { BikeDataAdapter, BikeState } from './bike/types';
+import { awakeStatusLabel, keepScreenAwake, type AwakeState } from './game/wake-lock';
 const Game = lazy(() => import('./game/Game'));
 const ble = new BluetoothBike(), simulated = new SimulatedBike();
 const time = (ms: number) => `${(ms / 1000).toFixed(2)}s`;
 export default function App() {
+  const [keepAwake, setKeepAwake] = useState(() => { try { return localStorage.getItem('skycycle.keepAwake') !== 'off'; } catch { return true; } });
+  const [awake, setAwake] = useState<AwakeState>({ kind: 'off', message: 'Keep-awake is starting.' });
+  useEffect(() => {
+    try { localStorage.setItem('skycycle.keepAwake', keepAwake ? 'on' : 'off'); } catch { /* Optional preference. */ }
+    if (!keepAwake) { setAwake({ kind: 'off', message: 'Keep-awake is disabled.' }); return; }
+    return keepScreenAwake(setAwake);
+  }, [keepAwake]);
   const [tab, setTab] = useState<'diagnostics' | 'flight'>('diagnostics');
   const [adapter, setAdapter] = useState<BikeDataAdapter>(simulated);
   const [state, setState] = useState<BikeState>(simulated.getState());
@@ -40,8 +48,12 @@ export default function App() {
     <main>
       <div className="page-heading"><div><div className="eyebrow">A LITTLE EFFORT. A WHOLE NEW PERSPECTIVE.</div><h1>Your next ride is up.</h1><p>Connect your bike. Find your rhythm. Take to the skies.</p></div><span className="phase-tag">HARDWARE COMPATIBILITY UNVERIFIED</span></div>
       <nav className="tabs" aria-label="Workspace"><button className={tab === 'diagnostics' ? 'selected' : ''} onClick={() => setTab('diagnostics')}>01 <span>Bike diagnostics</span></button><button className={tab === 'flight' ? 'selected' : ''} onClick={() => setTab('flight')}>02 <span>Flight simulator</span></button><span className="tab-note">READ-ONLY BLUETOOTH · NO RESISTANCE CONTROL</span></nav>
+      <div className="keep-awake-setting">
+        <label><input type="checkbox" checked={keepAwake} onChange={e => setKeepAwake(e.target.checked)}/> Keep screen awake throughout SkyCycle</label>
+        <p className="muted" role="status">{awakeStatusLabel(keepAwake, awake)} · {awake.message}</p>
+      </div>
       <RideDiary/>
-      {tab === 'flight' ? <Suspense fallback={<div className="panel">Preparing the valley…</div>}><Game adapter={adapter} state={state} simulate={simulate}/></Suspense> : <>
+      {tab === 'flight' ? <Suspense fallback={<div className="panel">Preparing the valley…</div>}><Game adapter={adapter} state={state} simulate={simulate} keepAwake={keepAwake} setKeepAwake={setKeepAwake} awake={awake}/></Suspense> : <>
         <section className="diagnostic-layout">
           <div className="panel connection-panel"><div className="panel-heading"><span className="eyebrow">THE CONNECTION</span><span className={`status ${state.status}`}><i/>{state.status}</span></div><h2>Meet your engine.</h2><p className="muted">Explore the data behind your ride before your first flight.</p>
             <div className="device-art" aria-hidden="true"><div className="signal signal-one"/><div className="signal signal-two"/><svg viewBox="0 0 300 140"><g fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><circle cx="72" cy="97" r="31"/><circle cx="226" cy="97" r="31"/><path d="M72 97l43-66 45 66H72l32-51h83l39 51M160 97l32-75h20M103 29h29M192 22l-6-10h-13"/><circle cx="160" cy="97" r="8"/><path d="M160 97l12 12h12"/></g></svg><span>YOUR BIKE. NEW POSSIBILITIES.</span></div>
