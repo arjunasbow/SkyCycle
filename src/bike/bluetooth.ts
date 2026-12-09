@@ -4,6 +4,9 @@ import { forgetBike, getSavedBike, saveBike } from './remembered';
 
 export const SERVICES = [0x1826, 0x1818, 0x1816, 0x180d, 0x180f];
 const KNOWN = new Set(['2ad2', '2a63', '2a5b', '2a37', '2a19']);
+const RECONNECT_DELAYS = [1000, 2000, 4000];
+const TELEMETRY_GAP_MS = 10000;
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 export interface DiagnosticEntry { elapsedMs: number; kind: string; service?: string; characteristic?: string; hex?: string; values?: Measurement; message?: string; browserDetail?: string; }
 export interface CharacteristicInfo { key: string; service: string; uuid: string; read: boolean; notify: boolean; indicate: boolean; subscribed: boolean; standard: boolean; }
 function errorFields(error: unknown) {
@@ -36,6 +39,13 @@ export class BluetoothBike extends BaseAdapter {
   private preferredDevice?: BluetoothDevice;
   private savedPickerNeeded = false;
   private session = 0;
+  private extraServices: string[] = [];
+  private connectedAt?: number;
+  private lastWorkoutAt?: number;
+  private telemetryTimer?: ReturnType<typeof setTimeout>;
+  private reconnectTimer?: ReturnType<typeof setTimeout>;
+  private reconnectAttempts = 0;
+  private optInSubscriptions = new Set<string>();
   private active = new Map<string, BluetoothRemoteGATTCharacteristic>();
   private handlers = new Map<string, EventListener>();
   private trackers = new Map<string, CadenceTracker>();
@@ -108,11 +118,9 @@ export class BluetoothBike extends BaseAdapter {
       }
       stage = 'GATT connection (after device selection)';
       this.log({ kind: 'connection-stage', message: 'Device selected. Starting GATT connection.' });
-      this.device = device;
-      device.addEventListener('gattserverdisconnected', this.onDisconnect);
-      if (!device.gatt) throw new DOMException('No GATT', 'NotSupportedError');
-      const server = await device.gatt.connect();
-      if (session !== this.session) { device.gatt.disconnect(); return; }
+      this.extraServices = extraServices;
+      const server = await this.openDevice(device, session);
+      if (!server || session !== this.session) return;
       this.preferredDevice = device;
       this.savedPickerNeeded = false;
       const remembered = saveBike({ id: device.id, name: device.name, extraServices, resistanceFormat: this.resistanceFormat });
@@ -120,38 +128,60 @@ export class BluetoothBike extends BaseAdapter {
       stage = 'service discovery';
       this.log({ kind: 'status', message: 'GATT connected. Device name and identifier intentionally omitted.' });
       this.log({ kind: 'parser-config', message: `FTMS resistance layout: ${this.resistanceFormat}. Verify against device documentation.` });
-      const services = new Map<string, BluetoothRemoteGATTService>();
-      try { for (const service of await server.getPrimaryServices()) services.set(service.uuid, service); }
-      catch (e) { this.log({ kind: 'warning', message: `Service enumeration unavailable; probing explicitly requested services. ${bluetoothError(e)}`, browserDetail: localBluetoothErrorDetail(e) }); }
-      for (const id of [...SERVICES, ...extraServices]) {
-        if (session !== this.session) return;
-        try { const service = await server.getPrimaryService(id); services.set(service.uuid, service); }
-        catch (e) { this.log({ kind: 'unavailable', service: String(id), message: `Service discovery: ${bluetoothError(e)}`, browserDetail: localBluetoothErrorDetail(e) }); }
-      }
-      for (const service of services.values()) {
-        stage = 'characteristic discovery';
-        if (session !== this.session) return;
-        try {
-          for (const c of await service.getCharacteristics()) {
-            if (session !== this.session) return;
-            const key = `${service.uuid}/${c.uuid}`, p = c.properties;
-            this.active.set(key, c);
-            this.characteristics.push({ key, service: service.uuid, uuid: c.uuid, read: p.read, notify: p.notify, indicate: p.indicate, subscribed: false, standard: KNOWN.has(shortUUID(c.uuid)) });
-            this.log({ kind: 'characteristic', service: service.uuid, characteristic: c.uuid, message: `read=${p.read}, notify=${p.notify}, indicate=${p.indicate}; write operations disabled` });
-            if (KNOWN.has(shortUUID(c.uuid))) {
-              if (p.notify || p.indicate) await this.subscribeCharacteristic(key);
-              else if (p.read) await this.readCharacteristic(key);
-            }
-          }
-        } catch (e) { this.log({ kind: 'error', service: service.uuid, message: `Characteristic discovery: ${bluetoothError(e)}`, browserDetail: localBluetoothErrorDetail(e) }); }
-      }
-      this.log({ kind: 'status', message: 'Discovery finished. Only authorized, accessible services are shown; this is not a complete device inventory.' });
+      await this.discover(server, session);
     } catch (e) {
       if (session === this.session) { this.disconnect(); this.fail(`Failed at ${stage}. ${bluetoothError(e)}`, localBluetoothErrorDetail(e)); }
     }
   }
+  private async openDevice(device: BluetoothDevice, session: number) {
+    const gatt = device.gatt;
+    if (!gatt) throw new DOMException('No GATT', 'NotSupportedError');
+    this.device = device;
+    device.addEventListener('gattserverdisconnected', this.onDisconnect);
+    const server = await gatt.connect();
+    if (session !== this.session) {
+      if (this.device !== device) gatt.disconnect();
+      return;
+    }
+    this.connectedAt = Date.now();
+    return server;
+  }
+  private async discover(server: BluetoothRemoteGATTServer, session: number) {
+    const services = new Map<string, BluetoothRemoteGATTService>();
+    try { for (const service of await server.getPrimaryServices()) services.set(service.uuid, service); }
+    catch (e) {
+      if (session !== this.session) return;
+      this.log({ kind: 'warning', message: `Service enumeration unavailable; probing explicitly requested services. ${bluetoothError(e)}`, browserDetail: localBluetoothErrorDetail(e) });
+    }
+    for (const id of [...SERVICES, ...this.extraServices]) {
+      if (session !== this.session) return;
+      try { const service = await server.getPrimaryService(id); services.set(service.uuid, service); }
+      catch (e) {
+        if (session !== this.session) return;
+        this.log({ kind: 'unavailable', service: String(id), message: `Service discovery: ${bluetoothError(e)}`, browserDetail: localBluetoothErrorDetail(e) });
+      }
+    }
+    for (const service of services.values()) {
+      if (session !== this.session) return;
+      try {
+        for (const c of await service.getCharacteristics()) {
+          if (session !== this.session) return;
+          const key = `${service.uuid}/${c.uuid}`, p = c.properties, standard = KNOWN.has(shortUUID(c.uuid));
+          this.active.set(key, c);
+          this.characteristics.push({ key, service: service.uuid, uuid: c.uuid, read: p.read, notify: p.notify, indicate: p.indicate, subscribed: false, standard });
+          this.log({ kind: 'characteristic', service: service.uuid, characteristic: c.uuid, message: `read=${p.read}, notify=${p.notify}, indicate=${p.indicate}; write operations disabled` });
+          if ((standard || this.optInSubscriptions.has(key)) && (p.notify || p.indicate)) await this.subscribeCharacteristic(key);
+          else if (standard && p.read) await this.readCharacteristic(key);
+        }
+      } catch (e) {
+        if (session !== this.session) return;
+        this.log({ kind: 'error', service: service.uuid, message: `Characteristic discovery: ${bluetoothError(e)}`, browserDetail: localBluetoothErrorDetail(e) });
+      }
+    }
+    if (session === this.session) this.log({ kind: 'status', message: 'Discovery finished. Only authorized, accessible services are shown; this is not a complete device inventory.' });
+  }
   private fail(message: string, browserDetail?: string) { this.emit({ status: 'error', sample: { timestamp: 0 }, error: message, errorDetail: browserDetail }); this.log({ kind: 'error', message, browserDetail }); }
-  private consume(key: string, view: DataView) {
+  private consume(key: string, view: DataView, notification = false) {
     const c = this.active.get(key); if (!c) return;
     let values: Measurement | undefined;
     try {
@@ -165,7 +195,12 @@ export class BluetoothBike extends BaseAdapter {
         if (values.cadence !== undefined) { sample.cadence = values.cadence; sample.cadenceAt = now; }
         if (values.watts !== undefined) { sample.watts = values.watts; sample.wattsAt = now; }
         if (values.speedKph !== undefined) sample.speedKph = values.speedKph;
-        this.emit({ status: 'connected', sample });
+        const workout = notification && (values.cadence !== undefined || values.watts !== undefined || values.crankRevolutions !== undefined);
+        if (workout) {
+          this.lastWorkoutAt = now;
+          if (this.telemetryTimer === undefined) this.watchTelemetry();
+        }
+        this.emit({ status: 'connected', sample, telemetryStale: workout ? undefined : this.state.telemetryStale });
       }
       this.log({ kind: 'measurement', service: c.service.uuid, characteristic: c.uuid, hex: hex(view), values, message: values ? undefined : 'Unknown format: raw bytes only. No protocol assumptions.' });
     } catch (e) {
@@ -176,30 +211,109 @@ export class BluetoothBike extends BaseAdapter {
   }
   async subscribeCharacteristic(key: string) {
     const c = this.active.get(key), info = this.characteristics.find(i => i.key === key);
-    if (!c || !info || info.subscribed) return;
+    if (!c || !info || this.handlers.has(key)) return;
+    const session = this.session;
     // Unknown characteristics are opt-in in the UI. No control-point writes, ever.
-    const listener: EventListener = () => { if (c.value) this.consume(key, c.value); };
+    const listener: EventListener = () => { if (c.value) this.consume(key, c.value, true); };
     c.addEventListener('characteristicvaluechanged', listener); this.handlers.set(key, listener);
-    try { await c.startNotifications(); info.subscribed = true; this.onDiagnostics?.(); }
-    catch (e) { c.removeEventListener('characteristicvaluechanged', listener); this.handlers.delete(key); this.log({ kind: 'error', characteristic: c.uuid, message: `Notification subscription: ${bluetoothError(e)}`, browserDetail: localBluetoothErrorDetail(e) }); }
+    try {
+      await c.startNotifications();
+      if (session !== this.session) return;
+      info.subscribed = true;
+      if (!info.standard) this.optInSubscriptions.add(key);
+      this.onDiagnostics?.();
+    } catch (e) {
+      if (session !== this.session) return;
+      c.removeEventListener('characteristicvaluechanged', listener);
+      this.handlers.delete(key);
+      this.log({ kind: 'error', characteristic: c.uuid, message: `Notification subscription: ${bluetoothError(e)}`, browserDetail: localBluetoothErrorDetail(e) });
+    }
   }
   async readCharacteristic(key: string) {
     const c = this.active.get(key); if (!c) return;
-    try { this.consume(key, await c.readValue()); }
-    catch (e) { this.log({ kind: 'error', characteristic: c.uuid, message: `Characteristic read: ${bluetoothError(e)}`, browserDetail: localBluetoothErrorDetail(e) }); }
+    const session = this.session;
+    try {
+      const value = await c.readValue();
+      if (session === this.session) this.consume(key, value);
+    } catch (e) {
+      if (session === this.session) this.log({ kind: 'error', characteristic: c.uuid, message: `Characteristic read: ${bluetoothError(e)}`, browserDetail: localBluetoothErrorDetail(e) });
+    }
+  }
+  private watchTelemetry() {
+    if (this.lastWorkoutAt === undefined) return;
+    const remaining = this.lastWorkoutAt + TELEMETRY_GAP_MS - Date.now();
+    this.telemetryTimer = setTimeout(() => {
+      this.telemetryTimer = undefined;
+      if (this.lastWorkoutAt === undefined) return;
+      const gap = Date.now() - this.lastWorkoutAt;
+      if (gap < TELEMETRY_GAP_MS) {
+        this.watchTelemetry();
+        return;
+      }
+      this.emit({ ...this.state, telemetryStale: true });
+      this.log({ kind: 'telemetry-gap', message: `No cadence or power notifications for ${seconds(gap)}. No Bluetooth disconnect reported. Page: ${globalThis.document?.visibilityState ?? 'unknown'}.` });
+    }, remaining);
   }
   private cleanup() {
+    clearTimeout(this.telemetryTimer);
+    this.telemetryTimer = undefined;
+    this.connectedAt = undefined;
+    this.lastWorkoutAt = undefined;
     this.active.forEach((c, key) => { const fn = this.handlers.get(key); if (fn) c.removeEventListener('characteristicvaluechanged', fn); });
     this.active.clear(); this.handlers.clear(); this.trackers.clear(); this.characteristics = [];
     this.device?.removeEventListener('gattserverdisconnected', this.onDisconnect); this.device = undefined;
   }
   private onDisconnect = () => {
+    const device = this.device;
+    if (!device) return;
+    const now = Date.now();
+    const linkAge = this.connectedAt === undefined ? undefined : now - this.connectedAt;
+    const workoutAge = this.lastWorkoutAt === undefined ? 'none received' : `${seconds(now - this.lastWorkoutAt)} ago`;
+    if (linkAge !== undefined && linkAge >= TELEMETRY_GAP_MS) this.reconnectAttempts = 0;
+    const recover = linkAge !== undefined || this.reconnectAttempts > 0;
+    this.log({ kind: 'disconnect', message: `Browser reported a Bluetooth disconnect. Link duration: ${linkAge === undefined ? 'still connecting' : seconds(linkAge)}. Last cadence or power packet: ${workoutAge}. Page: ${globalThis.document?.visibilityState ?? 'unknown'}.` });
     ++this.session; this.cleanup();
-    this.emit({ status: 'disconnected', sample: { timestamp: Date.now(), cadence: 0, watts: 0 }, error: 'Bike disconnected. Thrust will decay; reconnect or select simulation.' });
-    this.log({ kind: 'disconnect', message: 'GATT disconnected; bike data reset.' });
+    if (recover) this.scheduleReconnect(device);
+    else this.emit({ status: 'disconnected', sample: { timestamp: 0 }, error: 'Connection closed during setup. Choose your bike again.' });
   };
+  private scheduleReconnect(device: BluetoothDevice) {
+    const delay = RECONNECT_DELAYS[this.reconnectAttempts];
+    if (delay === undefined) {
+      this.emit({ status: 'disconnected', sample: { timestamp: Date.now(), cadence: 0, watts: 0 }, error: 'Bike could not reconnect. Keep pedalling and choose your bike again, or use simulation.' });
+      this.log({ kind: 'reconnect', message: 'Automatic reconnect attempts exhausted.' });
+      return;
+    }
+    const session = this.session;
+    this.emit({ status: 'reconnecting', sample: { timestamp: Date.now(), cadence: 0, watts: 0 }, notice: 'Bike disconnected. Trying to reconnect automatically.' });
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = undefined;
+      void this.reconnectDevice(device, session);
+    }, delay);
+  }
+  private async reconnectDevice(device: BluetoothDevice, session: number) {
+    const attempt = ++this.reconnectAttempts;
+    this.log({ kind: 'reconnect', message: `Automatic reconnect attempt ${attempt} of ${RECONNECT_DELAYS.length}.` });
+    try {
+      const server = await this.openDevice(device, session);
+      if (!server || session !== this.session) return;
+      this.emit({ status: 'connected', sample: { timestamp: 0 }, notice: 'Bike reconnected. Waiting for fresh measurements.' });
+      this.log({ kind: 'reconnect', message: 'Bluetooth reconnected. Restoring measurement subscriptions.' });
+      await this.discover(server, session);
+    } catch (e) {
+      if (session !== this.session) return;
+      ++this.session;
+      this.cleanup();
+      if (device.gatt?.connected) device.gatt.disconnect();
+      this.log({ kind: 'reconnect', message: `Automatic reconnect failed. ${bluetoothError(e)}`, browserDetail: localBluetoothErrorDetail(e) });
+      this.scheduleReconnect(device);
+    }
+  }
   disconnect() {
     ++this.session;
+    clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = undefined;
+    this.reconnectAttempts = 0;
+    this.optInSubscriptions.clear();
     const device = this.device; this.cleanup(); device?.gatt?.disconnect();
     this.emit({ status: 'disconnected', sample: { timestamp: Date.now(), cadence: 0, watts: 0 } });
   }

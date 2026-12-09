@@ -17,7 +17,7 @@ export const CINEMATIC_LIGHTING = Object.freeze({
 });
 const colouredBatches = ['kaleidoscope-rings', 'kaleidoscope-frames', 'kaleidoscope-lanterns', 'kaleidoscope-flow-ribbons'];
 
-/** Opt-in WebGPU rendering for all four worlds. Nothing is imported on the standard path. */
+/** WebGPU rendering for all four worlds, loaded when a ride starts. */
 export async function createCinematic(quality: Quality, environment: Environment = 'kaleidoscope'): Promise<Graphics> {
   if (!('gpu' in navigator)) throw new Error('WebGPU unavailable');
   const renderer = new WebGPURenderer({ antialias: quality === 'high', powerPreference: 'high-performance', alpha: false });

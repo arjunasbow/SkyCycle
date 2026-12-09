@@ -17,21 +17,83 @@ function fixture() {
   vi.stubGlobal('window', { isSecureContext: true }); vi.stubGlobal('navigator', { bluetooth: { requestDevice } });
   return { characteristic, device, requestDevice, server };
 }
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 describe('read-only Bluetooth lifecycle', () => {
-  it('probes explicit services when enumeration fails, subscribes and resets on disconnect', async () => {
+  it('resets on a link drop and restores notifications without a second picker', async () => {
+    vi.useFakeTimers();
     const f = fixture(), bike = new BluetoothBike(); await bike.connect();
     expect(f.requestDevice).toHaveBeenCalledWith(expect.objectContaining({ acceptAllDevices: true, optionalServices: expect.arrayContaining(['00001826-0000-1000-8000-00805f9b34fb', '00001818-0000-1000-8000-00805f9b34fb', '00001816-0000-1000-8000-00805f9b34fb']) }));
     expect(bike.characteristics).toHaveLength(1); expect(f.characteristic.startNotifications).toHaveBeenCalledOnce();
     f.characteristic.dispatchEvent(new Event('characteristicvaluechanged'));
     expect(bike.getState().sample).toMatchObject({ cadence: 65, watts: 85 });
     expect(f.characteristic.writeValue).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(270000);
     f.device.dispatchEvent(new Event('gattserverdisconnected'));
-    expect(bike.getState()).toMatchObject({ status: 'disconnected', sample: { cadence: 0, watts: 0 } });
+    expect(bike.getState()).toMatchObject({ status: 'reconnecting', sample: { cadence: 0, watts: 0 } });
     expect(bike.characteristics).toHaveLength(0);
     f.characteristic.dispatchEvent(new Event('characteristicvaluechanged'));
-    expect(bike.getState().status).toBe('disconnected');
+    expect(bike.getState().status).toBe('reconnecting');
+    expect(bike.exportLog()).toContain('Link duration: 270.0s');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(f.requestDevice).toHaveBeenCalledOnce();
+    expect(f.server.connect).toHaveBeenCalledTimes(2);
+    expect(f.characteristic.startNotifications).toHaveBeenCalledTimes(2);
+    expect(bike.getState().sample.watts).toBeUndefined();
+    f.characteristic.dispatchEvent(new Event('characteristicvaluechanged'));
+    expect(bike.getState()).toMatchObject({ status: 'connected', sample: { cadence: 65, watts: 85 } });
+    expect(bike.entries.filter(entry => entry.kind === 'measurement')).toHaveLength(2);
     expect(bike.exportLog()).not.toMatch(/PRIVATE NAME|PRIVATE ID/);
+    bike.disconnect();
+  });
+  it('bounds recovery attempts and cancels a scheduled reconnect after manual disconnect', async () => {
+    vi.useFakeTimers();
+    const f = fixture(), bike = new BluetoothBike(); await bike.connect();
+    f.server.connect.mockRejectedValue(new DOMException('PRIVATE ID', 'NetworkError'));
+    f.device.dispatchEvent(new Event('gattserverdisconnected'));
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(f.server.connect).toHaveBeenCalledTimes(4);
+    expect(f.requestDevice).toHaveBeenCalledOnce();
+    expect(bike.getState().status).toBe('disconnected');
+    expect(bike.getState().error).toContain('could not reconnect');
+    expect(bike.exportLog()).not.toMatch(/PRIVATE NAME|PRIVATE ID/);
+    f.server.connect.mockResolvedValue(f.server);
+    await bike.connect();
+    f.device.dispatchEvent(new Event('gattserverdisconnected'));
+    bike.disconnect();
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(f.server.connect).toHaveBeenCalledTimes(5);
+  });
+  it('reports a telemetry gap while the link stays open and clears it when notifications return', async () => {
+    vi.useFakeTimers();
+    const f = fixture(), bike = new BluetoothBike(); await bike.connect();
+    f.characteristic.dispatchEvent(new Event('characteristicvaluechanged'));
+    await vi.advanceTimersByTimeAsync(9000);
+    f.characteristic.dispatchEvent(new Event('characteristicvaluechanged'));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(bike.getState().telemetryStale).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(bike.getState()).toMatchObject({ status: 'connected', telemetryStale: true });
+    expect(bike.entries.filter(entry => entry.kind === 'telemetry-gap')).toHaveLength(1);
+    expect(f.server.connect).toHaveBeenCalledOnce();
+    f.characteristic.dispatchEvent(new Event('characteristicvaluechanged'));
+    expect(bike.getState().telemetryStale).toBeUndefined();
+    bike.disconnect();
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(bike.entries.filter(entry => entry.kind === 'telemetry-gap')).toHaveLength(1);
+  });
+  it('discards a late connection after recovery has been cancelled', async () => {
+    vi.useFakeTimers();
+    const f = fixture(), bike = new BluetoothBike(); await bike.connect();
+    let finishConnect!: (server: typeof f.server) => void;
+    f.server.connect.mockReturnValueOnce(new Promise(resolve => { finishConnect = resolve; }));
+    f.device.dispatchEvent(new Event('gattserverdisconnected'));
+    await vi.advanceTimersByTimeAsync(1000);
+    bike.disconnect();
+    finishConnect(f.server);
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(f.server.connect).toHaveBeenCalledTimes(2);
+    expect(f.characteristic.startNotifications).toHaveBeenCalledOnce();
+    expect(bike.getState().status).toBe('disconnected');
   });
   it('reports permission denial and missing browser support explicitly', async () => {
     const f = fixture(); f.requestDevice.mockRejectedValue(new DOMException('SECRET', 'NotAllowedError'));

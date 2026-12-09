@@ -1,6 +1,5 @@
 import type { Quality } from './world';
 export type GraphicsMode = 'standard' | 'cinematic';
-export const parseGraphicsMode = (value: string | null): GraphicsMode => value === 'cinematic' ? 'cinematic' : 'standard';
 export const graphicsPixelCap = (quality: Quality) => quality === 'low' ? 1 : quality === 'medium' ? 1.25 : 1.5;
 /** Adjust only the scene resolution, in slow bounded steps; riding physics never changes. */
 export class AdaptiveResolution {

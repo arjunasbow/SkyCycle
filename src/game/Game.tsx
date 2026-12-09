@@ -1,29 +1,31 @@
 import { routeX, routeY, CHAPTERS, chapterAt, distanceAt, initialFlow, stepFlow, stepTunnel, tunnelHint } from './kaleidoscope';
 import { RideRecorder } from '../diary/rides';
-import { BUILD_INFO } from '../build-info';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { BikeDataAdapter, BikeState } from '../bike/types';
 import { assistedSteering, clamp, collectTargets, courseEffortHint, DEFAULT_RIDE_SECONDS, DEFAULT_CALIBRATION, FlightInputAdapter, initialFlight, stepFlight, timedRideFinished, wrapCourse, type Calibration, type FlightControls } from './flight';
-import { createWorld, terrainHeight, parseValleyStyle, type ValleyStyle, type Environment, type Quality } from './world';
+import { createWorld, terrainHeight, type Environment } from './world';
 import './game.css';
 import { createGraphics } from './graphics';
 import { graphicsDisposer } from './graphics-lifecycle';
 import { cyclingCadence } from './tunnel-rider';
 import { mandalaDistanceAt, mandalaGapAt, lotusGapAt, lotusDistanceAt } from './mandala-encounter';
-import { parseGraphicsMode, type GraphicsMode } from './graphics-settings';
 import { enterFlightFullscreen } from './display';
 import { roadCameraPose } from './road-camera';
 import { initialRace, stepRace, racePose, racePosition, raceGuidance, ROAD_LENGTH, type RaceDifficulty } from './race';
 import { initialValleyCompanion, stepValleyCompanion } from './valley-companion';
-import { HitAudio } from './hit-audio';
-import { awakeStatusLabel, type AwakeState } from './wake-lock';
+import type { AwakeState } from './wake-lock';
 type PassNotice = { sequence: number; text: string };
 type PlayStatus = 'ready' | 'running' | 'paused' | 'finished';
 type Mode = 'scenic' | 'arcade';
-interface Stats { flow?: number; multiplier?: number; inside?: boolean; rivals?: { name: string; gap: number }[]; position?: number; distance?: number; speed: number; altitude: number; score: number; elapsed: number; fps: number; effortHint: number; target: string; direction: string; }
+interface Stats { flow?: number; multiplier?: number; inside?: boolean; rivals?: { name: string; gap: number }[]; position?: number; distance?: number; speed: number; altitude: number; score: number; elapsed: number; effortHint: number; target: string; direction: string; }
+const WORLD_NAMES: Record<Environment, string> = { valley: 'Valley', space: 'Space', road: 'Road', kaleidoscope: 'Kaleidoscope' };
+const COMFORTABLE_POWER_KEY = 'skycycle.referenceWatts';
+const COMFORTABLE_POWER_MIN = 30;
+const COMFORTABLE_POWER_MAX = 200;
+const COMFORTABLE_POWER_STEP = 5;
 const clock = (seconds: number) => `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${Math.floor(seconds % 60).toString().padStart(2, '0')}`;
-export default function Game({ adapter, state, simulate, keepAwake, setKeepAwake, awake }: { adapter: BikeDataAdapter; state: BikeState; simulate: () => void; keepAwake: boolean; setKeepAwake: (enabled: boolean) => void; awake: AwakeState }) {
+export default function Game({ adapter, state, simulate, chooseBike, keepAwake, setKeepAwake, awake }: { adapter: BikeDataAdapter; state: BikeState; simulate: () => void; chooseBike: () => void; keepAwake: boolean; setKeepAwake: (enabled: boolean) => void; awake: AwakeState }) {
   const workspace = useRef<HTMLElement>(null);
   const journal = useRef<RideRecorder | null>(null);
   if (!journal.current) journal.current = new RideRecorder();
@@ -34,32 +36,18 @@ export default function Game({ adapter, state, simulate, keepAwake, setKeepAwake
     return () => { window.removeEventListener('pagehide', save); document.removeEventListener('visibilitychange', hidden); journal.current?.reset(); };
   }, []);
   const bikeStateRef = useRef(state); bikeStateRef.current = state;
-  const [immersive, setImmersive] = useState(false), [displayMessage, setDisplayMessage] = useState('');
+  const [immersive, setImmersive] = useState(false);
+  const fullscreenRequested = useRef(false);
   const nativeFullscreen = useRef(false);
   const host = useRef<HTMLDivElement>(null), engine = useRef<{ reset: () => void } | null>(null);
   const controls = useRef<FlightControls>({ steer: 0, pitch: 0 }), keys = useRef(new Set<string>());
   const [status, setStatus] = useState<PlayStatus>('ready'), statusRef = useRef<PlayStatus>('ready');
   const [mode, setMode] = useState<Mode>('arcade'), modeRef = useRef<Mode>('arcade');
-  const audio = useRef(new HitAudio());
-  const [sound, setSound] = useState(() => { try { return localStorage.getItem('skycycle.sound') === 'on'; } catch { return false; } });
-  const [audioNotice, setAudioNotice] = useState('');
   const [hitFeedback, setHitFeedback] = useState<{ sequence: number; points: number; kind: 'ring' | 'balloon' }>();
-  useEffect(() => { audio.current.setEnabled(sound); return () => { audio.current.setEnabled(false); }; }, [sound]);
-  useEffect(() => () => { audio.current.dispose(); }, []);
-  const toggleSound = () => {
-    const next = !sound; setSound(next); audio.current.setEnabled(next); setAudioNotice('');
-    try { localStorage.setItem('skycycle.sound', next ? 'on' : 'off'); } catch { /* Optional preference. */ }
-    if (next) void audio.current.unlock().then(ready => { if (!ready) setAudioNotice('Sound is unavailable or blocked. Visual hit feedback remains active.'); });
-  };
-  const [valleyStyle, setValleyStyle] = useState<ValleyStyle>(() => { try { return parseValleyStyle(localStorage.getItem('skycycle.valleyStyle')); } catch { return 'enhanced'; } });
-  const [renderInfo, setRenderInfo] = useState('');
-  const [quality, setQuality] = useState<Quality>('high');
-  const [graphicsMode, setGraphicsMode] = useState<GraphicsMode>(() => { try { return parseGraphicsMode(localStorage.getItem('skycycle.graphics')); } catch { return 'standard'; } });
   const [playRequested, setPlayRequested] = useState(false);
-  const [graphicsReady, setGraphicsReady] = useState(false), [graphicsLabel, setGraphicsLabel] = useState('Starting graphics');
+  const [graphicsReady, setGraphicsReady] = useState(false);
   const [graphicsAttempt, setGraphicsAttempt] = useState(0);
   const [graphicsNotice, setGraphicsNotice] = useState(''), [gpuFailed, setGpuFailed] = useState(false);
-  const changeGraphics = (next: GraphicsMode) => { changeStatus('ready'); setGpuFailed(false); setGraphicsMode(next); setGraphicsAttempt(value => value + 1); try { localStorage.setItem('skycycle.graphics', next); } catch { /* Optional preference. */ } };
 
   const [environment, setEnvironment] = useState<Environment>(() => { try { const saved = localStorage.getItem('skycycle.environment'); return saved === 'space' || saved === 'road' || saved === 'kaleidoscope' ? saved : 'valley'; } catch { return 'valley'; } });
   const [dynamicCamera, setDynamicCamera] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -73,33 +61,55 @@ export default function Game({ adapter, state, simulate, keepAwake, setKeepAwake
   const [reducedEffects, setReducedEffects] = useState(() => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches || localStorage.getItem('skycycle.reducedEffects') === 'on'; } catch { return false; } });
   const reducedEffectsRef = useRef(reducedEffects);
   useEffect(() => { reducedEffectsRef.current = reducedEffects; try { localStorage.setItem('skycycle.reducedEffects', reducedEffects ? 'on' : 'off'); } catch { /* Optional preference. */ } }, [reducedEffects]);
-  useEffect(() => { audio.current.setEnabled(sound && !isTunnel); }, [sound, isTunnel]);
   const changeEnvironment = (next: Environment) => { changeStatus('ready'); setHitFeedback(undefined); setEnvironment(next); try { localStorage.setItem('skycycle.environment', next); } catch { /* Optional preference. */ } };
   const [assisted, setAssisted] = useState(() => { try { return localStorage.getItem('skycycle.steering') !== 'manual'; } catch { return true; } });
   const assistedRef = useRef(assisted);
   useEffect(() => { assistedRef.current = assisted; controls.current.steer = 0; try { localStorage.setItem('skycycle.steering', assisted ? 'assisted' : 'manual'); } catch { /* Optional preference. */ } }, [assisted]);
-  const [calibration, setCalibration] = useState<Calibration>(DEFAULT_CALIBRATION), calibrationRef = useRef(calibration);
-  const [stats, setStats] = useState<Stats>({ speed: 0, altitude: 45, score: 0, elapsed: 0, fps: 0, effortHint: 1, target: 'First ring ahead', direction: '↑' });
+  const [calibration, setCalibration] = useState<Calibration>(() => {
+    try {
+      const watts = Number(localStorage.getItem(COMFORTABLE_POWER_KEY));
+      if (watts >= COMFORTABLE_POWER_MIN && watts <= COMFORTABLE_POWER_MAX && watts % COMFORTABLE_POWER_STEP === 0) {
+        return { ...DEFAULT_CALIBRATION, referenceWatts: watts };
+      }
+    } catch { /* Optional preference. */ }
+    return DEFAULT_CALIBRATION;
+  }), calibrationRef = useRef(calibration);
+  const [stats, setStats] = useState<Stats>({ speed: 0, altitude: 45, score: 0, elapsed: 0, effortHint: 1, target: 'First ring ahead', direction: '↑' });
   const [error, setError] = useState(''), [tilt, setTilt] = useState(false), [tiltMessage, setTiltMessage] = useState('');
   const [tiltSupported, setTiltSupported] = useState(false);
   const tiltValue = useRef<FlightControls>({ steer: 0, pitch: 0 }), tiltBaseline = useRef<{ x: number; y: number } | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const leaveFullscreen = () => {
+    fullscreenRequested.current = false;
+    setImmersive(false);
+    if (document.fullscreenElement === workspace.current) void document.exitFullscreen().catch(() => undefined);
+  };
   const toggleFullscreen = async () => {
-    if (immersive) { setImmersive(false); setDisplayMessage(''); if (document.fullscreenElement === workspace.current) { try { await document.exitFullscreen(); } catch { /* Page mode already exited. */ } } return; }
+    const element = workspace.current;
+    if (!element) return;
+    if (fullscreenRequested.current) { leaveFullscreen(); return; }
+    fullscreenRequested.current = true;
     setImmersive(true);
-    if (workspace.current) { const native = await enterFlightFullscreen(workspace.current); nativeFullscreen.current = native; setDisplayMessage(native ? '' : 'Page expanded. Use Bluefy Full-screen mode to hide its browser bars; landscape gives a wider view.'); }
+    if (await enterFlightFullscreen(element)) {
+      if ((!fullscreenRequested.current || workspace.current !== element) && document.fullscreenElement === element) {
+        await document.exitFullscreen().catch(() => undefined);
+      }
+    }
   };
   useEffect(() => {
     document.body.classList.toggle('skycycle-immersive', immersive);
     return () => { document.body.classList.remove('skycycle-immersive'); };
   }, [immersive]);
   useEffect(() => {
-    const changed = () => { if (nativeFullscreen.current && !document.fullscreenElement) { nativeFullscreen.current = false; setImmersive(false); } };
-    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { setImmersive(false); setDisplayMessage(''); } };
+    const changed = () => {
+      if (workspace.current && document.fullscreenElement === workspace.current) nativeFullscreen.current = true;
+      else if (nativeFullscreen.current) { nativeFullscreen.current = false; fullscreenRequested.current = false; setImmersive(false); }
+    };
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape' && fullscreenRequested.current) leaveFullscreen(); };
     document.addEventListener('fullscreenchange', changed); window.addEventListener('keydown', escape);
     return () => { document.removeEventListener('fullscreenchange', changed); window.removeEventListener('keydown', escape); };
   }, []);
-  const changeStatus = (next: PlayStatus) => { if (next === 'ready') { setPlayRequested(false); engine.current = null; } if (next === 'paused') journal.current?.checkpoint(); else if (next === 'finished') journal.current?.finish(true); else if (next === 'ready') journal.current?.finish(); if (next === 'running' && !isTunnel && audio.current.enabled) void audio.current.unlock(); statusRef.current = next; setStatus(next); };
+  const changeStatus = (next: PlayStatus) => { if (next === 'ready') { setPlayRequested(false); engine.current = null; } if (next === 'paused') journal.current?.checkpoint(); else if (next === 'finished') journal.current?.finish(true); else if (next === 'ready') journal.current?.finish(); statusRef.current = next; setStatus(next); };
   useEffect(() => { calibrationRef.current = calibration; }, [calibration]);
   useEffect(() => { modeRef.current = mode; }, [mode]);
   useEffect(() => { setTiltSupported(typeof DeviceOrientationEvent !== 'undefined'); }, []);
@@ -107,7 +117,8 @@ export default function Game({ adapter, state, simulate, keepAwake, setKeepAwake
   useEffect(() => { const input = new FlightInputAdapter(adapter); source.current = input; return () => { input.dispose(); }; }, [adapter]);
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.matches('input,select,textarea,summary')) return;
+      const target = e.target as HTMLElement;
+      if (target?.matches('input,select,textarea,summary') || (e.key === ' ' && target?.matches('button'))) return;
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'a', 'd', 'w', 's', 'A', 'D', 'W', 'S', ' '].includes(e.key)) { e.preventDefault(); keys.current.add(e.key.toLowerCase()); }
       if (e.key === ' ' && !e.repeat && (statusRef.current === 'running' || statusRef.current === 'paused')) { e.preventDefault(); changeStatus(statusRef.current === 'running' ? 'paused' : 'running'); }
     };
@@ -147,22 +158,22 @@ export default function Game({ adapter, state, simulate, keepAwake, setKeepAwake
     const container = host.current;
     let cancelled = false, cleanup: (() => void) | undefined;
     setGraphicsReady(false); engine.current = null; setError('');
-    if (!playRequested) { setGraphicsLabel('Ready to play'); return; }
+    if (!playRequested) return;
     const start = async () => {
-      const graphics = await createGraphics(graphicsMode === 'cinematic' && !gpuFailed ? 'cinematic' : 'standard', quality, environment);
+      const graphics = await createGraphics(gpuFailed ? 'standard' : 'cinematic', 'high', environment);
       const renderer = graphics.renderer;
       if (cancelled) { graphics.dispose(); return; }
-      setGraphicsLabel(graphics.label);
-      if (!gpuFailed) setGraphicsNotice(graphics.notice);
+      const webGpu = graphics.label.startsWith('WebGPU');
+      setGraphicsNotice(webGpu ? '' : 'WebGPU is unavailable. The ride is using WebGL.');
       renderer.domElement.setAttribute('aria-label', isTunnel ? 'Luminous winding Kaleidoscope bicycle tunnel' : environment === 'road' ? 'Road cycling race with five simulated riders' : environment === 'space' ? 'Flying bicycle among planets and spiral galaxies' : 'Three-dimensional flying bicycle in a mountain valley');
 
-      const world = createWorld(quality, environment, valleyStyle, !isTunnel && graphics.label.startsWith('WebGPU')), camera = new THREE.PerspectiveCamera(60, 1, .3, 1700);
+      const world = createWorld('high', environment, 'enhanced', true), camera = new THREE.PerspectiveCamera(60, 1, .3, 1700);
       const disposeScene = graphicsDisposer(world, graphics);
       try {
       let race = initialRace(), roadLap = 0, flow = initialFlow(), valleyCompanion = initialValleyCompanion();
       let passSequence = 0, passExpiry = 0;
       const passSides = race.riders.map(rider => Math.sign(rider.distance - race.distance));
-      let flight = initialFlight(), score = 0, frame = 0, lastTime = performance.now(), statTime = lastTime, frameCount = 0, accumulator = 0, hitSequence = 0, ringsCollected = 0, balloonsCollected = 0;
+      let flight = initialFlight(), score = 0, frame = 0, lastTime = performance.now(), statTime = -Infinity, accumulator = 0, hitSequence = 0, ringsCollected = 0, balloonsCollected = 0;
       const targetCamera = new THREE.Vector3(), targetLook = new THREE.Vector3(), look = new THREE.Vector3(), encounterLook = new THREE.Vector3();
       const resetCamera = () => {
         if (isRoad) {
@@ -184,8 +195,8 @@ export default function Game({ adapter, state, simulate, keepAwake, setKeepAwake
       catch (error) {
         disposeScene();
         if (cancelled) return;
-        if (graphics.label.startsWith('WebGPU')) {
-          setGraphicsNotice('Cinematic could not prepare this scene. Standard graphics is active. Try Cinematic again in Flight settings.'); setGpuFailed(true); return;
+        if (webGpu) {
+          setGpuFailed(true); return;
         }
         throw error;
       }
@@ -198,9 +209,9 @@ export default function Game({ adapter, state, simulate, keepAwake, setKeepAwake
       graphics.onFailure?.(() => {
         if (cancelled) return;
         renderFailed = true; changeStatus('ready'); setGraphicsReady(false);
-        setGraphicsNotice('WebGPU was interrupted. Standard graphics is active. You can retry Cinematic in Flight settings.'); setGpuFailed(true);
+        setGraphicsNotice('WebGPU was interrupted. Start a new ride to continue.'); setGpuFailed(true);
       });
-      const contextLost = (event: Event) => { event.preventDefault(); changeStatus('paused'); setError('The graphics context was lost. Reload the page or choose another quality setting to restart graphics.'); };
+      const contextLost = (event: Event) => { event.preventDefault(); renderFailed = true; changeStatus('paused'); setError('The graphics connection was lost. Retry to start a new ride.'); };
       renderer.domElement.addEventListener('webglcontextlost', contextLost);
       const animate = (timestamp: number) => {
         frame = requestAnimationFrame(animate);
@@ -233,7 +244,7 @@ export default function Game({ adapter, state, simulate, keepAwake, setKeepAwake
             const prev = { ...flight };
             stepFlight(flight, { ...input, steer: assistedRef.current ? assistedSteering(flight, world.targets) : input.steer }, effort, 1 / 60, environment === 'space' ? 4 : Math.max(4, terrainHeight(flight.x, flight.z) + 4));
             const gained = collectTargets(prev, flight, world.targets, hit => {
-              world.celebrate(hit.index); audio.current.play(hit.target.kind);
+              world.celebrate(hit.index);
               if (hit.target.kind === 'ring') ringsCollected++; else balloonsCollected++;
               setHitFeedback({ sequence: ++hitSequence, points: hit.points, kind: hit.target.kind });
             });
@@ -281,62 +292,128 @@ export default function Game({ adapter, state, simulate, keepAwake, setKeepAwake
         try { graphics.render(world.scene, camera, flight.elapsed, reducedEffectsRef.current, dt); }
         catch {
           renderFailed = true; changeStatus('ready');
-          if (graphics.label.startsWith('WebGPU')) { setGraphicsNotice('Cinematic graphics stopped. Standard graphics is active; your bike connection is unchanged.'); setGpuFailed(true); }
-          else setError('Graphics stopped. Choose another quality setting to restart.');
+          if (webGpu) { setGraphicsNotice('WebGPU was interrupted. Start a new ride to continue.'); setGpuFailed(true); }
+          else setError('Graphics stopped. Retry to start a new ride.');
           return;
         }
-        frameCount++;
         if (timestamp - statTime > 500) {
-          setRenderInfo(`${'drawCalls' in renderer.info.render ? renderer.info.render.drawCalls : renderer.info.render.calls} draw calls | ${renderer.info.render.triangles.toLocaleString()} triangles | ${renderer.info.memory.geometries} geometries | ${renderer.info.memory.textures} textures`);
           const next = world.targets.find(t => !t.bonus && !t.hit && t.z < flight.z);
           const guidance = raceGuidance(race, modeRef.current === 'arcade');
-          if (isRoad) setStats({ speed: race.speed * 3.6, altitude: 0, score: 0, elapsed: race.elapsed, fps: Math.round(frameCount * 1000 / (timestamp - statTime)), effortHint: guidance.effort, target: guidance.target, direction: '>', position: racePosition(race), distance: race.distance, rivals: race.riders.map(r => ({ name: r.name, gap: r.distance - race.distance })) });
-          else if (isTunnel) setStats({ speed: flight.speed * 3.6, altitude: flight.y, score, elapsed: flight.elapsed, fps: Math.round(frameCount * 1000 / (timestamp - statTime)), effortHint: tunnelHint(flight), target: lotusGapAt(distanceAt(flight.z)) > .5 ? 'Lotus chamber | Through the unfolding flower' : mandalaGapAt(distanceAt(flight.z)) > .5 ? 'Mandala chamber | Follow the open centre' : `${CHAPTERS[chapterAt(distanceAt(flight.z))]} | ${flow.inside ? 'Follow the light' : 'Return to the glowing corridor'}`, direction: tunnelHint(flight) > 1.025 ? '\u2191' : tunnelHint(flight) < .975 ? '\u2193' : '\u2192', flow: flow.charge, multiplier: flow.multiplier, inside: flow.inside });
-          else setStats({ speed: flight.speed * 3.6, altitude: flight.y, score, elapsed: flight.elapsed, fps: Math.round(frameCount * 1000 / (timestamp - statTime)), effortHint: courseEffortHint(flight, next), target: next ? `${next.kind === 'ring' ? 'Ring' : 'Balloon'} · ${Math.round(Math.hypot(next.x - flight.x, next.y - flight.y, next.z - flight.z))} m · ${Math.round(next.y)} m altitude` : environment === 'space' ? 'Follow the starlight' : 'Follow the valley', direction: next ? next.x - flight.x > 15 ? '↗' : next.x - flight.x < -15 ? '↖' : next.y - flight.y > 8 ? '⇧' : next.y - flight.y < -8 ? '⇩' : '↑' : '↑' });
-          frameCount = 0; statTime = timestamp;
+          if (isRoad) setStats({ speed: race.speed * 3.6, altitude: 0, score: 0, elapsed: race.elapsed, effortHint: guidance.effort, target: guidance.target, direction: '>', position: racePosition(race), distance: race.distance, rivals: race.riders.map(r => ({ name: r.name, gap: r.distance - race.distance })) });
+          else if (isTunnel) setStats({ speed: flight.speed * 3.6, altitude: flight.y, score, elapsed: flight.elapsed, effortHint: tunnelHint(flight), target: lotusGapAt(distanceAt(flight.z)) > .5 ? 'Lotus chamber | Through the unfolding flower' : mandalaGapAt(distanceAt(flight.z)) > .5 ? 'Mandala chamber | Follow the open centre' : `${CHAPTERS[chapterAt(distanceAt(flight.z))]} | ${flow.inside ? 'Follow the light' : 'Return to the glowing corridor'}`, direction: tunnelHint(flight) > 1.025 ? '\u2191' : tunnelHint(flight) < .975 ? '\u2193' : '\u2192', flow: flow.charge, multiplier: flow.multiplier, inside: flow.inside });
+          else setStats({ speed: flight.speed * 3.6, altitude: flight.y, score, elapsed: flight.elapsed, effortHint: courseEffortHint(flight, next), target: next ? `${next.kind === 'ring' ? 'Ring' : 'Balloon'} · ${Math.round(Math.hypot(next.x - flight.x, next.y - flight.y, next.z - flight.z))} m · ${Math.round(next.y)} m altitude` : environment === 'space' ? 'Follow the starlight' : 'Follow the valley', direction: next ? next.x - flight.x > 15 ? '↗' : next.x - flight.x < -15 ? '↖' : next.y - flight.y > 8 ? '⇧' : next.y - flight.y < -8 ? '⇩' : '↑' : '↑' });
+          statTime = timestamp;
         }
       };
       frame = requestAnimationFrame(animate);
       cleanup = () => { journal.current?.reset(); cancelAnimationFrame(frame); observer.disconnect(); renderer.domElement.removeEventListener('webglcontextlost', contextLost); disposeScene(); renderer.domElement.remove(); if (engine.current === activeEngine) engine.current = null; };
       } catch (error) { disposeScene(); throw error; }
     };
-    void start().catch(() => { if (!cancelled) setError('3D rendering is unavailable in this browser. Choose Standard graphics or another quality setting to retry.'); });
+    void start().catch(() => { if (!cancelled) setError('3D graphics could not start.'); });
     return () => { cancelled = true; cleanup?.(); };
-  }, [quality, environment, valleyStyle, graphicsMode, gpuFailed, graphicsAttempt, playRequested]);
+  }, [environment, gpuFailed, graphicsAttempt, playRequested]);
   const launch = () => { if (!engine.current) { setPlayRequested(true); return; } engine.current.reset(); changeStatus('running'); };
   const preparing = playRequested && !graphicsReady;
-  const changeQuality = (next: Quality) => { changeStatus('ready'); setQuality(next); };
   const freshValue = (v: number | undefined, at: number | undefined) => v !== undefined && Date.now() - (at ?? state.sample.timestamp) < 3000 && ['simulated', 'connected'].includes(state.status) ? Math.round(v) : '—';
   const effortUnit = state.sample.watts === undefined && state.sample.cadence !== undefined ? 'RPM' : 'W';
   const suggestedEffort = Math.round((effortUnit === 'RPM' ? calibration.referenceCadence : calibration.referenceWatts) * stats.effortHint / calibration.gain);
-  const awakeLabel = awakeStatusLabel(keepAwake, awake);
-  return <section ref={workspace} className={`flight-workspace ${immersive ? 'immersive' : ''} ${isTunnel || environment === 'space' ? 'space-theme' : isRoad ? 'road-theme' : ''}`}>
-    <div className="flight-toolbar"><div><span className="eyebrow">THE OPEN-SKY EXPERIMENT</span><h2>A different kind of headspace.</h2></div><div className="flight-actions"><button className="secondary" onClick={() => changeEnvironment(environment === 'valley' ? 'space' : environment === 'space' ? 'road' : environment === 'road' ? 'kaleidoscope' : 'valley')}>{isTunnel ? 'World: Kaleidoscope' : isRoad ? 'World: Road race' : environment === 'space' ? 'World: Space' : 'World: Valley'}</button><button className="secondary sound-toggle" disabled={isTunnel} aria-pressed={sound && !isTunnel} onClick={toggleSound}>{isTunnel ? 'Audio-free world' : sound ? 'Sound on' : 'Sound off'}</button><button className="secondary fullscreen-toggle" onClick={() => void toggleFullscreen()}>{immersive ? 'Exit full screen' : 'Full screen'}</button><button disabled={isRoad || isTunnel} className="secondary steering-switch" aria-pressed={assisted} onClick={() => setAssisted(!assisted)}>{isRoad || isTunnel || assisted ? 'Auto-steering on' : 'Manual steering'}</button><button className="secondary" onClick={() => { setShowSettings(!showSettings); if (status === 'running') changeStatus('paused'); }}>⚙ Flight settings</button><button className="secondary" disabled={preparing} onClick={() => { if (status === 'running') changeStatus('paused'); else if (status === 'paused') changeStatus('running'); else launch(); }}>{preparing ? 'Preparing…' : status === 'running' ? 'Ⅱ Pause' : status === 'paused' ? '▷ Resume' : '↗ Play'}</button></div></div>
-    <div className="flight-view"><div className="scene-host" ref={host}/>
-      <div className="flight-top"><span className="location-tag">{isTunnel ? 'KALEIDOSCOPE' : isRoad ? 'THE AMBER ROAD' : environment === 'space' ? '✦ THE STARLIGHT REACH' : '↟ THE AMBER VALLEY'} <small title={`Commit ${BUILD_INFO.commit} | ${BUILD_INFO.builtAt}`}>{BUILD_INFO.label} | {BUILD_INFO.commit}</small></span><span className="flight-mode">{mode === 'scenic' ? isRoad ? 'UNLIMITED GROUP RIDE' : '∞ SCENIC EXPLORATION' : `${isRoad ? 'ROAD RACE' : 'ARCADE'} · ${clock(Math.max(0, DEFAULT_RIDE_SECONDS - stats.elapsed))} LEFT`}</span></div>
-      <div className="flight-hud"><Hud value={Math.round(stats.speed)} unit="KM/H" label="SPEED"/><Hud value={isRoad ? Math.round(stats.distance ?? 0) : Math.round(stats.altitude)} unit="M" label={isRoad ? "DISTANCE" : "ALTITUDE"}/>{isRoad ? <Hud value={`${stats.position ?? 3}/6`} label="POSITION"/> : <Hud value={stats.score.toString().padStart(4, '0')} label="SCORE" pulse={stats.score}/>}<Hud value={clock(stats.elapsed)} label={isRoad ? "RIDE TIME" : "FLIGHT TIME"}/></div>
-      {hitFeedback && status === 'running' && <div key={hitFeedback.sequence} className={`hit-feedback ${hitFeedback.kind}`} role="status" aria-live="polite"><strong>+{hitFeedback.points}</strong><span>{hitFeedback.kind === 'ring' ? 'RING CLEARED!' : 'BALLOON POPPED!'}</span></div>}
-      {status === 'running' && <div className="target-guide"><b>{stats.direction}</b><span>{stats.target}<small>Aim {suggestedEffort} {effortUnit} | {isRoad ? 'Optional pace guide' : stats.effortHint > 1.025 ? 'Gentle climb' : stats.effortHint < .975 ? 'Gentle dip - keep pedalling' : 'Steady cruise'}</small></span></div>}
-      {isRoad && status === 'running' && passNotice && <div key={passNotice.sequence} className="race-pass" role="status">{passNotice.text}</div>}
-      {isRoad && status === 'running' && mode === 'arcade' && stats.elapsed >= 280 && <div className="race-sprint">FINAL SPRINT / {clock(Math.max(0, 300 - stats.elapsed))}</div>}
-      {isRoad && status === 'running' && <div className="race-pack" aria-label="Rider gaps">{stats.rivals?.map((rider, i) => <span key={rider.name}><i style={{ background: ['#c87155', '#699dc7', '#a18ac1', '#e3b84b', '#6caba0'][i] }}/>{rider.name} {Math.abs(Math.round(rider.gap))} m {rider.gap > 0 ? 'ahead' : 'behind'}</span>)}</div>}
-      {state.dataWarning && status === 'running' && <div role="alert" className="flight-warning measurement-warning">Bike data rejected. Check the FTMS layout in Bike diagnostics. Thrust is fading.</div>}
-      {state.status !== 'simulated' && state.status !== 'connected' && status === 'running' && <div className="flight-warning">Bike disconnected · thrust is fading <button onClick={simulate}>Use simulation</button></div>}
-      {(status !== 'running' || error) && <div className="flight-overlay"><div><div className="eyebrow">{status === 'finished' ? 'COURSE COMPLETE' : status === 'paused' ? 'TAKE A BREATHER' : isRoad ? 'FIND YOUR PACK. FIND YOUR PACE.' : 'YOUR LEGS. YOUR WINGS.'}</div><h2>{error ? 'The ride is on hold.' : status === 'finished' ? isRoad ? 'Across the finish line.' : 'A ride above the ordinary.' : status === 'paused' ? 'Your ride can wait.' : isRoad ? 'A little friendly competition.' : 'Pedal beyond the everyday.'}</h2><p>{error || (status === 'finished' ? isRoad ? `Finished ${stats.position ?? 3} of 6 · ${Math.round(stats.distance ?? 0)} m in ${clock(stats.elapsed)}. Ready for a rematch?` : `${stats.score} points · ${clock(stats.elapsed)} in the air. Ready for another adventure?` : status === 'paused' ? 'Your ride is paused. Resume when you’re ready.' : isRoad ? 'Ride with Maya, Leo, Robin, Ari and Sam. Hold your comfortable effort to stay with the pack; brief surges help you pass. Maya sprints, Leo holds steady, Robin attacks, Ari recovers and Sam mixes the pace. Nearby fences and trees bring the speed to life.' : isTunnel ? 'Your effort brings the tunnel to life. Follow its climbs and dips, build flow, and unfold an enormous luminous lotus. Darkness is always safe: ease your effort up or down to return to the light. This journey is entirely audio-free.' : environment === 'space' ? 'Ride among spiral galaxies and ringed planets. Thread the golden rings and pop the floating balloons. The same comfortable effort powers your flight.' : 'Follow the river, thread the golden rings, and find your own pace. A comfortable effort is all it takes.')}</p>
-        {status === 'ready' && <div className="mode-select"><button className={mode === 'scenic' ? 'active' : ''} onClick={() => setMode('scenic')}>{isRoad ? 'Group ride' : '∞ Scenic ride'}<small>{isRoad ? 'No timer. Ride with the pack.' : environment === 'space' ? 'No timer. Just the stars.' : 'No timer. Just open skies.'}</small></button><button className={mode === 'arcade' ? 'active' : ''} onClick={() => setMode('arcade')}>{isRoad ? 'Road race' : '◷ Arcade course'}<small>{isRoad ? 'Five minutes. Race the pack.' : 'Five minutes. Chase a score.'}</small></button></div>}
-        {isRoad && status !== 'finished' && <label className="race-pace">Pack pace<select value={difficulty} onChange={e => setDifficulty(e.target.value as RaceDifficulty)}><option value="gentle">Gentle</option><option value="moderate">Moderate</option><option value="challenging">Challenging</option></select></label>}
-        {!error && <button disabled={preparing} className="primary launch-button" onClick={() => status === 'paused' ? changeStatus('running') : launch()}>{preparing ? 'Preparing graphics…' : status === 'paused' ? 'Resume ride' : status === 'finished' ? isRoad ? 'Race again' : 'Fly again' : 'Play'} <span>↗</span></button>}
-        {status === 'paused' && <button className="secondary" onClick={() => changeStatus('finished')}>Finish &amp; save ride</button>}
-        {state.status !== 'simulated' && state.status !== 'connected' && <button className="secondary" onClick={simulate}>Use simulated bike</button>}
-        <small className="control-hint">{isRoad ? 'Steering is automatic. Pedal to build speed; ease off to recover.' : isTunnel ? 'Follow the luminous corridor. Pedal a little harder to climb; ease off to descend.' : assisted ? 'Auto-steering follows the rings. Pedal to gain lift; ease off to descend.' : 'Hold the left or right edge to steer. Pedal for lift; ease off to descend.'}<br/>Touch controls inside the game view. Space to pause.</small>
-      </div></div>}
-      {status === 'running' && !assisted && !isRoad && !isTunnel && <SteeringZones controls={controls}/>}
-      {keepAwake && status === 'running' && (awake.kind === 'unavailable' || awake.kind === 'released') && <div className="awake-warning" role="status">{awake.message}</div>}
-      {displayMessage && <div role="status" className="display-message">{displayMessage}<button aria-label="Dismiss full-screen tip" onClick={() => setDisplayMessage('')}>Close</button></div>}
-      <div className="flight-bottom"><div><span className="source-dot"/>{state.status === 'simulated' ? 'SIMULATED BIKE' : state.status === 'connected' ? 'BLUETOOTH BIKE' : 'NO BIKE DATA'} <b>{freshValue(state.sample.cadence, state.sample.cadenceAt)} <small>RPM</small></b><b>{freshValue(state.sample.watts, state.sample.wattsAt)} <small>W</small></b></div><span title={`${awake.message} | ${renderInfo}`}>{awakeLabel} | {stats.fps} FPS · {quality.toUpperCase()} · {graphicsLabel}</span></div>
+  const canChooseBike = state.status === 'disconnected' || state.status === 'error' || state.telemetryStale;
+  const bikeWarning = state.status === 'reconnecting' ? 'Reconnecting bike…'
+    : state.status === 'connecting' ? 'Connecting bike…'
+    : state.status === 'disconnected' || state.status === 'error' ? 'Bike disconnected · thrust is fading'
+    : state.telemetryStale ? 'No recent bike telemetry' : undefined;
+  const quietView = immersive && status === 'running' && !error;
+  const rideTime = mode === 'arcade' ? Math.max(0, DEFAULT_RIDE_SECONDS - stats.elapsed) : stats.elapsed;
+  return <section ref={workspace} aria-label="Flight simulator" className={`flight-workspace ${immersive ? 'immersive' : ''} ${isTunnel || environment === 'space' ? 'space-theme' : isRoad ? 'road-theme' : ''}`}>
+    <div className="flight-toolbar">
+      {!quietView && <select className="flight-world" aria-label="World" value={environment} onChange={e => changeEnvironment(e.target.value as Environment)}>
+        {Object.entries(WORLD_NAMES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+      </select>}
+      <div className="flight-actions">
+        {status === 'running' && !error && <button className="secondary" onClick={() => changeStatus('paused')}>Pause</button>}
+        {!quietView && <button className="secondary" aria-expanded={showSettings} onClick={() => {
+          setShowSettings(!showSettings);
+          if (status === 'running') changeStatus('paused');
+        }}>Settings</button>}
+        <button className="secondary" onClick={() => void toggleFullscreen()}>{immersive ? 'Exit full screen' : 'Full screen'}</button>
+      </div>
     </div>
-    {graphicsNotice && <p className="graphics-notice" role="status">{graphicsNotice}{graphicsMode === 'cinematic' && <button className="secondary" onClick={() => changeGraphics('cinematic')}>Retry Cinematic</button>}</p>}<div className="flight-controls external-controls"><div className="flight-tip"><strong>{isTunnel ? 'Follow the light. Your effort controls altitude.' : isRoad ? 'Auto-steering follows the road.' : assisted ? 'Auto-steering follows the course.' : 'Hold either edge of the game view to steer.'}</strong><p>{isRoad ? 'Hold a comfortable pace. Add a short surge to overtake.' : 'Pedal to build speed and lift. Ease off to descend.'}</p></div></div>
-    {showSettings && <div className="panel flight-settings"><div className="panel-heading"><h3>Make the flight yours.</h3><button className="text-button" onClick={() => setShowSettings(false)}>Close settings</button></div><p className="muted">{BUILD_INFO.label} | Commit {BUILD_INFO.commit} | Built {new Date(BUILD_INFO.builtAt).toLocaleString()}</p><p className="muted">{isRoad && <>Road race: comfortable power sets your baseline speed. Pack pace changes rival effort; distinct rival personalities alternate attacks and recovery, then sprint in the final 20 seconds. The road rolls gently without changing the calibrated effort-to-speed curve. Disable the dynamic racing camera below for a fixed field of view and no camera lean. Steering is automatic, tilt is ignored, and coasting slows you down. Five-minute races finish on the timer; unlimited group rides continue. </>}{isTunnel && <>Kaleidoscope steers horizontally; effort alone controls altitude. Stay inside to build flow. Five accumulated seconds earns points; 15/30 continuous seconds unlock 2x/3x. Brief excursions pause scoring and drain flow; three seconds outside resets the multiplier. Follow the light to return. The lotus always opens. Reduced effects keeps all riding and scoring features. </>}{!isRoad && !isTunnel && <>Auto-steering guides left and right toward the next target; your effort controls lift, and optional tilt or keyboard input adds pitch. Switch to manual steering above to use edge touch zones, tilt or a keyboard. Reference power is level cruise (default 45 W). Slightly less gives prompt descent; slightly more gives climb, without needing to stop pedalling. Changes affect virtual thrust only. Adjusting quality restarts the flight. Bluetooth setup and simulation RPM/watts are on the diagnostics tab. Timed rides last five minutes; the valley repeats until time runs out. Sound effects are optional, start off, and can be toggled above.</>}</p><div className="settings-grid"><label>Comfortable power <strong>{calibration.referenceWatts} W</strong><input type="range" min="30" max="200" step="5" value={calibration.referenceWatts} onChange={e => setCalibration({ ...calibration, referenceWatts: +e.target.value })}/></label><label>Cadence-only reference <strong>{calibration.referenceCadence} RPM</strong><input type="range" min="30" max="100" value={calibration.referenceCadence} onChange={e => setCalibration({ ...calibration, referenceCadence: +e.target.value })}/></label><label>Thrust gain <strong>{calibration.gain.toFixed(2)}×</strong><input type="range" min=".5" max="1.5" step=".05" value={calibration.gain} onChange={e => setCalibration({ ...calibration, gain: +e.target.value })}/></label>{environment === 'valley' && <label>Valley scenery<select aria-label="Valley scenery" value={valleyStyle} onChange={e => { const next = parseValleyStyle(e.target.value); changeStatus('ready'); setHitFeedback(undefined); setValleyStyle(next); try { localStorage.setItem('skycycle.valleyStyle', next); } catch { /* Optional preference. */ } }}><option value="classic">Classic Amber Valley</option><option value="enhanced">Enhanced Valley</option></select><small>Changing scenery restarts the flight. Cinematic uses Enhanced Valley artwork.</small></label>}<label>Graphics style<select aria-label="Graphics style" value={graphicsMode} onChange={e => changeGraphics(e.target.value as GraphicsMode)}><option value="standard">Standard · WebGL</option><option value="cinematic">Cinematic · WebGPU experiment</option></select><small>Cinematic adds detailed worlds and riders, planetary surfaces in Space, daylight in Valley and Road race, and soft glow in Kaleidoscope. Changing graphics restarts the ride.</small></label><label>Visual quality<select value={quality} onChange={e => changeQuality(e.target.value as Quality)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High (default)</option></select></label></div><div className="keep-awake-setting"><label><input type="checkbox" checked={reducedEffects} onChange={e => setReducedEffects(e.target.checked)}/> Reduced effects / quiet lights and still scenery</label>{isRoad && <label><input type="checkbox" checked={dynamicCamera} onChange={e => setDynamicCamera(e.target.checked)}/> Dynamic racing camera / gentle field of view and corner lean</label>}<label><input type="checkbox" checked={keepAwake} onChange={e => setKeepAwake(e.target.checked)}/> Keep screen awake throughout SkyCycle</label><p className="muted" role="status">{awake.message} Applies across all SkyCycle screens, including paused rides. Browser/system limits still apply.</p></div><div className="tilt-row"><button className="secondary" disabled={!tiltSupported || isRoad || isTunnel} onClick={enableTilt}>{tilt ? 'Disable tilt controls' : 'Enable optional tilt'}</button>{tilt && <button className="secondary" onClick={() => { tiltBaseline.current = null; }}>Recenter tilt</button>}<button className="secondary" onClick={simulate}>Switch to simulated bike</button><button className="secondary" onClick={() => { engine.current?.reset(); changeStatus('ready'); }}>Reset flight</button></div>{audioNotice && <p role="status" className="muted">{audioNotice}</p>}{tiltMessage && <p role="status" className="muted">{tiltMessage}</p>}<p className="muted">With measured watts, power drives thrust. Cadence-only devices use RPM. If reported cadence stops or becomes stale, thrust decays even when power remains. Power-only devices rely on power freshness. Physics is an arcade approximation, not a training or aerodynamic model.</p></div>}
+    <div className="flight-view">
+      <div className="scene-host" ref={host}/>
+      {status === 'running' && !error && <div className="flight-hud">
+        <Hud value={suggestedEffort} unit={effortUnit} label="AIM FOR"/>
+        <Hud value={Math.round(stats.speed)} unit="KM/H" label="SPEED"/>
+        {!immersive && <Hud value={Math.round(isRoad ? stats.distance ?? 0 : stats.altitude)} unit="M" label={isRoad ? 'DISTANCE' : 'ALTITUDE'}/>}
+        {isRoad ? <Hud value={`${stats.position ?? 3}/6`} label="POSITION"/> : <Hud value={stats.score} label="SCORE" pulse={stats.score}/>}
+        <Hud value={clock(rideTime)} label={mode === 'arcade' ? 'TIME LEFT' : 'RIDE TIME'}/>
+      </div>}
+      {hitFeedback && status === 'running' && !immersive && <div key={hitFeedback.sequence} className={`hit-feedback ${hitFeedback.kind}`} role="status" aria-live="polite"><strong>+{hitFeedback.points}</strong><span>{hitFeedback.kind === 'ring' ? 'RING CLEARED!' : 'BALLOON POPPED!'}</span></div>}
+      {status === 'running' && !immersive && <div className="target-guide"><b>{stats.direction}</b><span>{stats.target}</span></div>}
+      {isRoad && status === 'running' && !immersive && <>
+        {passNotice && <div key={passNotice.sequence} className="race-pass" role="status">{passNotice.text}</div>}
+        {mode === 'arcade' && stats.elapsed >= 280 && <div className="race-sprint">FINAL SPRINT</div>}
+        <div className="race-pack" aria-label="Rider gaps">{stats.rivals?.map(rider => <span key={rider.name}>{rider.name} {Math.abs(Math.round(rider.gap))} m {rider.gap > 0 ? 'ahead' : 'behind'}</span>)}</div>
+      </>}
+      {state.dataWarning && status === 'running' && !bikeWarning && <div role="alert" className="flight-warning measurement-warning">Bike data rejected. Check the FTMS layout in Bike diagnostics.</div>}
+      {bikeWarning && status === 'running' && <div className="flight-warning"><span role="status">{bikeWarning}</span>{canChooseBike && <button onClick={chooseBike}>Choose bike</button>}{state.status !== 'connected' && <button onClick={simulate}>Use simulation</button>}</div>}
+      {!showSettings && (status !== 'running' || error) && <div className="flight-overlay">
+        <div className="ride-menu">
+          <h2>{error ? 'Graphics unavailable' : status === 'finished' ? 'Ride complete' : status === 'paused' ? 'Ride paused' : WORLD_NAMES[environment]}</h2>
+          {error && <p role="alert">{error}</p>}
+          {!error && status === 'finished' && <p>{isRoad ? `Place ${stats.position ?? 3} of 6 · ${Math.round(stats.distance ?? 0)} m` : `${stats.score} points`} · {clock(stats.elapsed)}</p>}
+          {!error && status === 'ready' && <>
+            <div className="mode-select" aria-label="Ride mode">
+              <button type="button" aria-pressed={mode === 'scenic'} onClick={() => setMode('scenic')}>{isRoad ? 'Group ride' : 'Scenic ride'}<small>Unlimited</small></button>
+              <button type="button" aria-pressed={mode === 'arcade'} onClick={() => setMode('arcade')}>{isRoad ? 'Road race' : 'Arcade course'}<small>5 minutes</small></button>
+            </div>
+            {isRoad && <label className="race-pace">Pack pace<select value={difficulty} onChange={e => setDifficulty(e.target.value as RaceDifficulty)}><option value="gentle">Gentle</option><option value="moderate">Moderate</option><option value="challenging">Challenging</option></select></label>}
+          </>}
+          <div className="ride-actions">
+            {error ? <button className="primary" onClick={() => {
+              changeStatus('ready'); setGpuFailed(false); setGraphicsAttempt(value => value + 1); setPlayRequested(true);
+            }}>Retry</button> : <button disabled={preparing} className="primary" onClick={() => status === 'paused' ? changeStatus('running') : launch()}>
+              {preparing ? 'Preparing graphics…' : status === 'paused' ? 'Resume' : status === 'finished' ? 'Ride again' : 'Play'}
+            </button>}
+            {!error && status === 'paused' && <button className="secondary" onClick={() => changeStatus('finished')}>Finish &amp; save</button>}
+            {canChooseBike && <button className="secondary" onClick={chooseBike}>Choose bike</button>}
+            {state.status !== 'simulated' && state.status !== 'connected' && <button className="secondary" onClick={simulate}>Use simulation</button>}
+          </div>
+        </div>
+      </div>}
+      {status === 'running' && !assisted && !isRoad && !isTunnel && <SteeringZones controls={controls}/>}
+      {!immersive && <div className="flight-bottom">
+        <span>{state.status === 'simulated' ? 'Simulation' : state.status === 'connected' ? 'Bluetooth bike' : 'Bike offline'}</span>
+        <span>{freshValue(state.sample.cadence, state.sample.cadenceAt)} RPM · {freshValue(state.sample.watts, state.sample.wattsAt)} W</span>
+      </div>}
+    </div>
+    {showSettings && <div className="panel flight-settings" role="region" aria-label="Flight settings">
+      <div className="panel-heading"><h3>Flight settings</h3><button className="text-button" onClick={() => setShowSettings(false)}>Close settings</button></div>
+      <div className="settings-grid">
+        <label>Comfortable power <strong>{calibration.referenceWatts} W</strong><input type="range" min={COMFORTABLE_POWER_MIN} max={COMFORTABLE_POWER_MAX} step={COMFORTABLE_POWER_STEP} value={calibration.referenceWatts} onChange={e => {
+          const referenceWatts = e.currentTarget.valueAsNumber;
+          setCalibration(current => ({ ...current, referenceWatts }));
+          try { localStorage.setItem(COMFORTABLE_POWER_KEY, String(referenceWatts)); } catch { /* Optional preference. */ }
+        }}/></label>
+        <label>Cadence reference <strong>{calibration.referenceCadence} RPM</strong><input type="range" min="30" max="100" value={calibration.referenceCadence} onChange={e => setCalibration({ ...calibration, referenceCadence: +e.target.value })}/></label>
+        <label>Thrust gain <strong>{calibration.gain.toFixed(2)}×</strong><input type="range" min=".5" max="1.5" step=".05" value={calibration.gain} onChange={e => setCalibration({ ...calibration, gain: +e.target.value })}/></label>
+      </div>
+      <div className="flight-options">
+        {!isRoad && !isTunnel && <label><input type="checkbox" checked={assisted} onChange={e => setAssisted(e.target.checked)}/> Auto-steering</label>}
+        <label><input type="checkbox" checked={reducedEffects} onChange={e => setReducedEffects(e.target.checked)}/> Reduced effects</label>
+        {isRoad && <label><input type="checkbox" checked={dynamicCamera} onChange={e => setDynamicCamera(e.target.checked)}/> Dynamic race camera</label>}
+        <label><input type="checkbox" checked={keepAwake} onChange={e => setKeepAwake(e.target.checked)}/> Keep screen awake</label>
+      </div>
+      {isRoad && status === 'paused' && <label className="race-pace settings-pace">Pack pace<select value={difficulty} onChange={e => setDifficulty(e.target.value as RaceDifficulty)}><option value="gentle">Gentle</option><option value="moderate">Moderate</option><option value="challenging">Challenging</option></select></label>}
+      {keepAwake && <p className="muted" role="status">{awake.message}</p>}
+      {graphicsNotice && <p className="muted" role="status">{graphicsNotice}</p>}
+      <div className="tilt-row">
+        {tiltSupported && !isRoad && !isTunnel && <button className="secondary" onClick={enableTilt}>{tilt ? 'Disable tilt' : 'Enable tilt'}</button>}
+        {tilt && !isRoad && !isTunnel && <button className="secondary" onClick={() => { tiltBaseline.current = null; }}>Recenter tilt</button>}
+        {state.status !== 'simulated' && <button className="secondary" onClick={simulate}>Use simulation</button>}
+        <button className="secondary" onClick={() => { engine.current?.reset(); changeStatus('ready'); setShowSettings(false); }}>Reset ride</button>
+      </div>
+      {tiltMessage && <p role="status" className="muted">{tiltMessage}</p>}
+    </div>}
   </section>;
 }
 function Hud({ value, unit, label, pulse }: { value: string | number; unit?: string; label: string; pulse?: number }) { return <div><span>{label}</span><strong key={pulse} className={pulse ? 'score-changed' : undefined}>{value}<small>{unit}</small></strong></div>; }

@@ -1,9 +1,5 @@
 import { expect, it } from 'vitest';
-import { AdaptiveResolution, parseGraphicsMode } from './graphics-settings';
-it('requires an explicit opt-in to cinematic graphics', () => {
-  for (const value of [null, '', 'webgpu', 'unknown']) expect(parseGraphicsMode(value)).toBe('standard');
-  expect(parseGraphicsMode('cinematic')).toBe('cinematic');
-});
+import { AdaptiveResolution } from './graphics-settings';
 it('reduces rendering resolution under sustained load without reacting to single frame gaps', () => {
   const adaptive = new AdaptiveResolution(1.5);
   for (const dt of [0, -1, NaN, 2, Infinity]) expect(adaptive.sample(dt)).toBe(false);

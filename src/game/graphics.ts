@@ -17,7 +17,7 @@ export async function createGraphics(mode: GraphicsMode, quality: Quality, envir
       const { createCinematic } = await import('./cinematic');
       return await createCinematic(quality, environment);
     } catch {
-      notice = 'WebGPU could not start in this browser. Standard graphics is active; you can try Cinematic again in Flight settings.';
+      notice = 'WebGPU could not start in this browser. The ride is using WebGL.';
     }
   }
   const renderer = new THREE.WebGLRenderer({ antialias: quality === 'high', powerPreference: 'high-performance', alpha: false });
