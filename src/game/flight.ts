@@ -1,6 +1,6 @@
 import type { BikeDataAdapter, BikeState } from '../bike/types';
 export interface Calibration { referenceWatts: number; referenceCadence: number; gain: number; }
-export const DEFAULT_CALIBRATION: Calibration = { referenceWatts: 45, referenceCadence: 80, gain: 1 };
+export const DEFAULT_CALIBRATION: Calibration = { referenceWatts: 50, referenceCadence: 80, gain: 1 };
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 export class FlightInputAdapter {
   private state: BikeState;

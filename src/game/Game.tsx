@@ -23,7 +23,7 @@ const WORLD_NAMES: Record<Environment, string> = { valley: 'Valley', space: 'Spa
 const COMFORTABLE_POWER_KEY = 'skycycle.referenceWatts';
 const COMFORTABLE_POWER_MIN = 30;
 const COMFORTABLE_POWER_MAX = 200;
-const COMFORTABLE_POWER_STEP = 5;
+const COMFORTABLE_POWER_STEP = 1;
 const clock = (seconds: number) => `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${Math.floor(seconds % 60).toString().padStart(2, '0')}`;
 export default function Game({ adapter, state, simulate, chooseBike, keepAwake, setKeepAwake, awake }: { adapter: BikeDataAdapter; state: BikeState; simulate: () => void; chooseBike: () => void; keepAwake: boolean; setKeepAwake: (enabled: boolean) => void; awake: AwakeState }) {
   const workspace = useRef<HTMLElement>(null);
@@ -65,15 +65,24 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
   const [assisted, setAssisted] = useState(() => { try { return localStorage.getItem('skycycle.steering') !== 'manual'; } catch { return true; } });
   const assistedRef = useRef(assisted);
   useEffect(() => { assistedRef.current = assisted; controls.current.steer = 0; try { localStorage.setItem('skycycle.steering', assisted ? 'assisted' : 'manual'); } catch { /* Optional preference. */ } }, [assisted]);
+  const [powerNotice, setPowerNotice] = useState('');
   const [calibration, setCalibration] = useState<Calibration>(() => {
     try {
       const watts = Number(localStorage.getItem(COMFORTABLE_POWER_KEY));
-      if (watts >= COMFORTABLE_POWER_MIN && watts <= COMFORTABLE_POWER_MAX && watts % COMFORTABLE_POWER_STEP === 0) {
+      if (watts >= COMFORTABLE_POWER_MIN && watts <= COMFORTABLE_POWER_MAX && Number.isInteger(watts)) {
         return { ...DEFAULT_CALIBRATION, referenceWatts: watts };
       }
     } catch { /* Optional preference. */ }
     return DEFAULT_CALIBRATION;
   }), calibrationRef = useRef(calibration);
+  const setPower = (referenceWatts: number) => {
+    if (!Number.isInteger(referenceWatts) || referenceWatts < COMFORTABLE_POWER_MIN || referenceWatts > COMFORTABLE_POWER_MAX) return;
+    setCalibration(current => ({ ...current, referenceWatts }));
+    try {
+      localStorage.setItem(COMFORTABLE_POWER_KEY, String(referenceWatts));
+      setPowerNotice('Saved on this browser');
+    } catch { setPowerNotice('Storage unavailable. Applies until you leave the simulator.'); }
+  };
   const [stats, setStats] = useState<Stats>({ speed: 0, altitude: 45, score: 0, elapsed: 0, effortHint: 1, target: 'First ring ahead', direction: '↑' });
   const [error, setError] = useState(''), [tilt, setTilt] = useState(false), [tiltMessage, setTiltMessage] = useState('');
   const [tiltSupported, setTiltSupported] = useState(false);
@@ -358,7 +367,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
         <div className="flight-warning" role="status">Screen may sleep. Check Auto-Lock or Bluefy settings.</div>}
       {state.dataWarning && status === 'running' && !bikeWarning && <div role="alert" className="flight-warning measurement-warning">Bike data rejected. Check the FTMS layout in Bike diagnostics.</div>}
       {bikeWarning && status === 'running' && <div className="flight-warning"><span role="status">{bikeWarning}</span>{canChooseBike && <button onClick={chooseBike}>Choose bike</button>}{state.status !== 'connected' && <button onClick={simulate}>Use simulation</button>}</div>}
-      {!showSettings && (status !== 'running' || error) && <div className="flight-overlay">
+      {!showSettings && (status !== 'running' || error) && <div className={status === 'finished' ? 'flight-overlay ride-finished' : 'flight-overlay'}>
         <div className="ride-menu">
           <h2>{error ? 'Graphics unavailable' : status === 'finished' ? 'Ride complete' : status === 'paused' ? 'Ride paused' : WORLD_NAMES[environment]}</h2>
           {error && <p role="alert">{error}</p>}
@@ -370,6 +379,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
             </div>
             {isRoad && <label className="race-pace">Pack pace<select value={difficulty} onChange={e => setDifficulty(e.target.value as RaceDifficulty)}><option value="gentle">Gentle</option><option value="moderate">Moderate</option><option value="challenging">Challenging</option></select></label>}
           </>}
+          {!error && status === 'ready' && <p>Comfortable power <strong>{calibration.referenceWatts} W</strong></p>}
           <div className="ride-actions">
             {error ? <button className="primary" onClick={() => {
               changeStatus('ready'); setGpuFailed(false); setGraphicsAttempt(value => value + 1); setPlayRequested(true);
@@ -391,11 +401,16 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
     {showSettings && <div className="panel flight-settings" role="region" aria-label="Flight settings">
       <div className="panel-heading"><h3>Flight settings</h3><button className="text-button" onClick={() => setShowSettings(false)}>Close settings</button></div>
       <div className="settings-grid">
-        <label>Comfortable power <strong>{calibration.referenceWatts} W</strong><input type="range" min={COMFORTABLE_POWER_MIN} max={COMFORTABLE_POWER_MAX} step={COMFORTABLE_POWER_STEP} value={calibration.referenceWatts} onChange={e => {
-          const referenceWatts = e.currentTarget.valueAsNumber;
-          setCalibration(current => ({ ...current, referenceWatts }));
-          try { localStorage.setItem(COMFORTABLE_POWER_KEY, String(referenceWatts)); } catch { /* Optional preference. */ }
-        }}/></label>
+        <div className="power-setting">
+          <label htmlFor="comfortable-watts">Comfortable power</label>
+          <div className="power-buttons">
+            <button type="button" className="secondary" aria-label="Decrease comfortable power by one watt" disabled={calibration.referenceWatts <= COMFORTABLE_POWER_MIN} onClick={() => setPower(calibration.referenceWatts - 1)}>-</button>
+            <strong>{calibration.referenceWatts} W</strong>
+            <button type="button" className="secondary" aria-label="Increase comfortable power by one watt" disabled={calibration.referenceWatts >= COMFORTABLE_POWER_MAX} onClick={() => setPower(calibration.referenceWatts + 1)}>+</button>
+          </div>
+          <input id="comfortable-watts" type="range" min={COMFORTABLE_POWER_MIN} max={COMFORTABLE_POWER_MAX} step={COMFORTABLE_POWER_STEP} value={calibration.referenceWatts} onChange={e => setPower(e.currentTarget.valueAsNumber)}/>
+          <small role="status">{powerNotice}</small>
+        </div>
         <label>Cadence reference <strong>{calibration.referenceCadence} RPM</strong><input type="range" min="30" max="100" value={calibration.referenceCadence} onChange={e => setCalibration({ ...calibration, referenceCadence: +e.target.value })}/></label>
         <label>Thrust gain <strong>{calibration.gain.toFixed(2)}×</strong><input type="range" min=".5" max="1.5" step=".05" value={calibration.gain} onChange={e => setCalibration({ ...calibration, gain: +e.target.value })}/></label>
       </div>

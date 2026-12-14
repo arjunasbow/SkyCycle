@@ -6,7 +6,7 @@ class TestBike extends BaseAdapter { async connect() {} disconnect() { this.upda
 describe('flight bike input and physics', () => {
   it('maps comfortable power, supports cadence-only devices and caps excessive power', () => {
     const bike = new TestBike(), input = new FlightInputAdapter(bike);
-    bike.update({ status: 'connected', sample: { timestamp: 1000, watts: 45, cadence: 80 } }); expect(input.effort(1500, DEFAULT_CALIBRATION)).toBe(1);
+    bike.update({ status: 'connected', sample: { timestamp: 1000, watts: 50, cadence: 80 } }); expect(input.effort(1500, DEFAULT_CALIBRATION)).toBe(1);
     bike.update({ status: 'connected', sample: { timestamp: 1000, cadence: 80 } }); expect(input.effort(1500, DEFAULT_CALIBRATION)).toBe(1);
     bike.update({ status: 'connected', sample: { timestamp: 1000, watts: 900 } }); expect(input.effort(1500, DEFAULT_CALIBRATION)).toBe(1.5); input.dispose();
   });
