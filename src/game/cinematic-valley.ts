@@ -7,8 +7,6 @@ import type { Quality } from './world';
 /** Translate Valley's GLSL water to native nodes; share bounded daylight and shadows. */
 export function prepareCinematicValley(scene: THREE.Scene, renderer: WebGPURenderer, quality: Quality, camera: THREE.Camera, replaced: Set<THREE.Material>) {
   const time = uniform(0);
-  const sky = scene.getObjectByName('alpine-sky') as THREE.Mesh | undefined;
-  if (sky) { sky.removeFromParent(); sky.geometry.dispose(); replaced.add(sky.material as THREE.Material); }
   const river = scene.getObjectByName('flowing-river') as THREE.Mesh;
   const water = new MeshStandardNodeMaterial({roughness:.35, metalness:.15, side:THREE.DoubleSide});
   const p = uv(), wave = sin(p.y.mul(.20).add(time.mul(.8)).add(sin(p.x.mul(22)).mul(.8)));

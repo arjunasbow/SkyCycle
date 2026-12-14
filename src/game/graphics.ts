@@ -1,3 +1,4 @@
+import { daylightGeometry } from './daylight';
 import * as THREE from 'three';
 import { graphicsPixelCap, type GraphicsMode } from './graphics-settings';
 import type { Quality, Environment } from './world';
@@ -24,9 +25,12 @@ export async function createGraphics(mode: GraphicsMode, quality: Quality, envir
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, graphicsPixelCap(quality)));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+  const sky = environment === 'road' ? new THREE.Mesh(daylightGeometry(), new THREE.MeshBasicMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false, vertexColors: true
+  })) : undefined;
   return { renderer, label: 'WebGL', notice,
-    async prepare(scene, camera) { renderer.compile(scene, camera); },
-    render(scene, camera) { renderer.render(scene, camera); },
+    async prepare(scene, camera) { if (sky) scene.add(sky); renderer.compile(scene, camera); },
+    render(scene, camera) { sky?.position.copy(camera.position); renderer.render(scene, camera); },
     dispose() { renderer.dispose(); }
   };
 }

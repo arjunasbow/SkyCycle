@@ -26,8 +26,8 @@ it('reports system release instead of claiming the screen will remain awake', as
   await controller.start(); lock.dispatchEvent(new Event('release'));
   expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'released' }));
 });
-it('falls back to Bluefy dimming control and restores normal dimming on stop', async () => {
-  const setScreenDimEnabled = vi.fn(), { controller, notify } = setup({ wakeLock: { request: vi.fn().mockRejectedValue(new Error('denied')) }, bluetooth: { setScreenDimEnabled } });
+it('prefers Bluefy dimming control and restores normal dimming on stop', async () => {
+  const setScreenDimEnabled = vi.fn(), { controller, notify } = setup({ wakeLock: { request: vi.fn().mockResolvedValue(sentinel()) }, bluetooth: { setScreenDimEnabled } });
   await controller.start(); expect(setScreenDimEnabled).toHaveBeenCalledWith(false); expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'active' }));
   controller.stop(); expect(setScreenDimEnabled).toHaveBeenLastCalledWith(true);
 });
@@ -65,7 +65,7 @@ it('acquires at app startup, retries after release, and restores after visibilit
     expect(request).toHaveBeenCalledTimes(1);
     expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'active' }));
     first.dispatchEvent(new Event('release'));
-    await vi.advanceTimersByTimeAsync(15000);
+    await vi.advanceTimersByTimeAsync(1000);
     expect(request).toHaveBeenCalledTimes(2);
     doc.visibilityState = 'hidden'; doc.dispatchEvent(new Event('visibilitychange'));
     expect(second.release).toHaveBeenCalledOnce();
@@ -78,4 +78,12 @@ it('acquires at app startup, retries after release, and restores after visibilit
   expect(third.release).toHaveBeenCalledOnce();
   await vi.advanceTimersByTimeAsync(15000);
   expect(request).toHaveBeenCalledTimes(3);
+});
+
+it('uses a browser lock when Bluefy rejects the dimming request', async () => {
+  const request = vi.fn().mockResolvedValue(sentinel());
+  const { controller } = setup({ bluetooth: { setScreenDimEnabled: vi.fn().mockRejectedValue(new Error()) }, wakeLock: { request } });
+  await controller.start();
+  expect(request).toHaveBeenCalledWith('screen');
+  controller.stop();
 });

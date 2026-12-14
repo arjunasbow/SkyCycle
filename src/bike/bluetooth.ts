@@ -4,7 +4,7 @@ import { forgetBike, getSavedBike, saveBike } from './remembered';
 
 export const SERVICES = [0x1826, 0x1818, 0x1816, 0x180d, 0x180f];
 const KNOWN = new Set(['2ad2', '2a63', '2a5b', '2a37', '2a19']);
-const RECONNECT_DELAYS = [1000, 2000, 4000];
+const RECONNECT_DELAYS = [1000, 2000, 4000, 8000, 15000, 15000, 15000];
 const TELEMETRY_GAP_MS = 10000;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 export interface DiagnosticEntry { elapsedMs: number; kind: string; service?: string; characteristic?: string; hex?: string; values?: Measurement; message?: string; browserDetail?: string; }
@@ -44,6 +44,9 @@ export class BluetoothBike extends BaseAdapter {
   private lastWorkoutAt?: number;
   private telemetryTimer?: ReturnType<typeof setTimeout>;
   private reconnectTimer?: ReturnType<typeof setTimeout>;
+  private waitingDevice?: BluetoothDevice;
+  private workoutKey?: string;
+  private refreshing = false;
   private reconnectAttempts = 0;
   private optInSubscriptions = new Set<string>();
   private active = new Map<string, BluetoothRemoteGATTCharacteristic>();
@@ -198,6 +201,7 @@ export class BluetoothBike extends BaseAdapter {
         const workout = notification && (values.cadence !== undefined || values.watts !== undefined || values.crankRevolutions !== undefined);
         if (workout) {
           this.lastWorkoutAt = now;
+          this.workoutKey = key;
           if (this.telemetryTimer === undefined) this.watchTelemetry();
         }
         this.emit({ status: 'connected', sample, telemetryStale: workout ? undefined : this.state.telemetryStale });
@@ -240,21 +244,60 @@ export class BluetoothBike extends BaseAdapter {
     }
   }
   private watchTelemetry() {
-    if (this.lastWorkoutAt === undefined) return;
-    const remaining = this.lastWorkoutAt + TELEMETRY_GAP_MS - Date.now();
+    const since = this.lastWorkoutAt ?? this.connectedAt;
+    if (since === undefined) return;
+    const remaining = since + TELEMETRY_GAP_MS - Date.now();
     this.telemetryTimer = setTimeout(() => {
       this.telemetryTimer = undefined;
-      if (this.lastWorkoutAt === undefined) return;
-      const gap = Date.now() - this.lastWorkoutAt;
+      const gap = Date.now() - (this.lastWorkoutAt ?? since);
       if (gap < TELEMETRY_GAP_MS) {
         this.watchTelemetry();
         return;
       }
+      if (this.device?.gatt?.connected === false) { this.onDisconnect(); return; }
       this.emit({ ...this.state, telemetryStale: true });
       this.log({ kind: 'telemetry-gap', message: `No cadence or power notifications for ${seconds(gap)}. No Bluetooth disconnect reported. Page: ${globalThis.document?.visibilityState ?? 'unknown'}.` });
+      if (!globalThis.document?.hidden) void this.refreshNotifications();
     }, remaining);
   }
+  // Coasting can also stop packets. Re-enable the existing stream once per gap
+  // without dropping a healthy connection or installing another listener.
+  private async refreshNotifications() {
+    const characteristic = this.workoutKey && this.active.get(this.workoutKey);
+    if (!characteristic || this.refreshing) return;
+    this.refreshing = true;
+    const session = this.session;
+    try {
+      await characteristic.startNotifications();
+      if (session === this.session) this.log({ kind: 'reconnect', message: 'Requested workout notifications again after a gap.' });
+    } catch (error) {
+      if (session !== this.session) return;
+      this.log({ kind: 'warning', message: 'Could not refresh workout notifications. ' + bluetoothError(error) });
+      if (this.device?.gatt?.connected === false) this.onDisconnect();
+    } finally {
+      if (session === this.session) this.refreshing = false;
+    }
+  }
+  resumeConnection() {
+    if (globalThis.document?.hidden) return;
+    if (this.waitingDevice) {
+      clearTimeout(this.reconnectTimer);
+      this.retryWaitingDevice();
+    } else if (this.connectedAt !== undefined && this.device?.gatt?.connected === false) {
+      this.onDisconnect();
+    } else if (this.state.telemetryStale) {
+      void this.refreshNotifications();
+    }
+  }
+  private retryWaitingDevice = () => {
+    this.reconnectTimer = undefined;
+    if (!this.waitingDevice || globalThis.document?.hidden) return;
+    const device = this.waitingDevice;
+    this.waitingDevice = undefined;
+    void this.reconnectDevice(device, this.session);
+  };
   private cleanup() {
+    this.refreshing = false;
     clearTimeout(this.telemetryTimer);
     this.telemetryTimer = undefined;
     this.connectedAt = undefined;
@@ -283,12 +326,9 @@ export class BluetoothBike extends BaseAdapter {
       this.log({ kind: 'reconnect', message: 'Automatic reconnect attempts exhausted.' });
       return;
     }
-    const session = this.session;
+    this.waitingDevice = device;
+    this.reconnectTimer = setTimeout(this.retryWaitingDevice, delay);
     this.emit({ status: 'reconnecting', sample: { timestamp: Date.now(), cadence: 0, watts: 0 }, notice: 'Bike disconnected. Trying to reconnect automatically.' });
-    this.reconnectTimer = setTimeout(() => {
-      this.reconnectTimer = undefined;
-      void this.reconnectDevice(device, session);
-    }, delay);
   }
   private async reconnectDevice(device: BluetoothDevice, session: number) {
     const attempt = ++this.reconnectAttempts;
@@ -296,9 +336,17 @@ export class BluetoothBike extends BaseAdapter {
     try {
       const server = await this.openDevice(device, session);
       if (!server || session !== this.session) return;
-      this.emit({ status: 'connected', sample: { timestamp: 0 }, notice: 'Bike reconnected. Waiting for fresh measurements.' });
       this.log({ kind: 'reconnect', message: 'Bluetooth reconnected. Restoring measurement subscriptions.' });
       await this.discover(server, session);
+      if (session !== this.session) return;
+      if (this.workoutKey && !this.characteristics.some(c => c.key === this.workoutKey && c.subscribed)) {
+        throw new DOMException('Workout subscription unavailable', 'NetworkError');
+      }
+      // A packet can arrive during discovery. Never overwrite it with an empty sample.
+      if (this.lastWorkoutAt === undefined) {
+        if (this.workoutKey) this.watchTelemetry();
+        this.emit({ status: 'connected', sample: { timestamp: 0 }, notice: 'Bike reconnected. Waiting for fresh measurements.' });
+      }
     } catch (e) {
       if (session !== this.session) return;
       ++this.session;
@@ -312,7 +360,9 @@ export class BluetoothBike extends BaseAdapter {
     ++this.session;
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = undefined;
+    this.waitingDevice = undefined;
     this.reconnectAttempts = 0;
+    this.workoutKey = undefined;
     this.optInSubscriptions.clear();
     const device = this.device; this.cleanup(); device?.gatt?.disconnect();
     this.emit({ status: 'disconnected', sample: { timestamp: Date.now(), cadence: 0, watts: 0 } });

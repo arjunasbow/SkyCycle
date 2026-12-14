@@ -21,19 +21,7 @@ export class ScreenAwakeController {
     this.pending = true;
     try {
     this.notify({ kind: 'requesting', message: 'Requesting screen keep-awake for SkyCycle.' });
-    if (typeof navigator.wakeLock?.request === 'function') {
-      try {
-        const lock = await navigator.wakeLock.request('screen');
-        if (generation !== this.generation || document.hidden) { await lock.release(); return; }
-        if (lock.released) { this.notify({ kind: 'released', message: 'Screen wake lock already released. Retrying while visible.' }); return; }
-        this.lock = lock;
-        lock.addEventListener('release', () => {
-          if (this.lock === lock) { this.lock = undefined; this.notify({ kind: 'released', message: 'The system released screen keep-awake. SkyCycle will retry while visible.' }); }
-        }, { once: true });
-        this.notify({ kind: 'active', message: 'Screen wake lock acquired. The system can still release it.' }); return;
-      } catch { /* Try Bluefy's documented display API if the standard API fails. */ }
-    }
-    if (generation !== this.generation || document.hidden) return;
+    // Use the host's own idle control even when WebKit exposes a wake lock.
     const bluefy = navigator.bluetooth as unknown as BluefyScreenControl | undefined;
     if (typeof bluefy?.setScreenDimEnabled === 'function') {
       try {
@@ -44,6 +32,20 @@ export class ScreenAwakeController {
         this.notify({ kind: 'active', message: 'Keep-awake requested through Bluefy screen-dimming control; confirm on your iPhone.' }); return;
       } catch { if (generation === this.generation) this.bluefy = undefined; }
     }
+    if (generation !== this.generation || document.hidden) return;
+    if (typeof navigator.wakeLock?.request === 'function') {
+      try {
+        const lock = await navigator.wakeLock.request('screen');
+        if (generation !== this.generation || document.hidden) { await lock.release(); return; }
+        if (lock.released) { this.notify({ kind: 'released', message: 'Screen wake lock already released. Retrying while visible.' }); return; }
+        this.lock = lock;
+        lock.addEventListener('release', () => {
+          if (this.lock === lock) { this.lock = undefined; this.notify({ kind: 'released', message: 'The system released screen keep-awake. SkyCycle will retry while visible.' }); }
+        }, { once: true });
+        this.notify({ kind: 'active', message: 'Screen wake lock acquired. The system can still release it.' }); return;
+      } catch { /* Report failure below and retry while visible. */ }
+    }
+    if (generation !== this.generation || document.hidden) return;
     if (generation === this.generation) this.notify({ kind: 'unavailable', message: 'Keep-awake unavailable or denied. SkyCycle will retry; you can also adjust Bluefy screen dimming or iPhone Auto-Lock manually.' });
     } finally { if (generation === this.generation) this.pending = false; }
   }
@@ -61,7 +63,13 @@ export class ScreenAwakeController {
 /** Own one wake-lock lifecycle for the entire visible app. */
 export function keepScreenAwake(notify: (state: AwakeState) => void): () => void {
   let disposed = false, pageHidden = false;
-  const controller = new ScreenAwakeController(state => { if (!disposed) notify(state); });
+  let recovery: ReturnType<typeof setTimeout> | undefined;
+  const controller = new ScreenAwakeController(state => {
+    if (disposed) return;
+    notify(state);
+    clearTimeout(recovery);
+    if (state.kind === 'released') recovery = setTimeout(request, 1000);
+  });
   const request = () => { if (!disposed && !pageHidden && document.visibilityState !== 'hidden') void controller.start(); };
   const visibility = () => { if (document.visibilityState === 'hidden') controller.stop(); else request(); };
   const hide = () => { pageHidden = true; controller.stop(); };
@@ -76,6 +84,7 @@ export function keepScreenAwake(notify: (state: AwakeState) => void): () => void
   return () => {
     disposed = true;
     clearInterval(retry);
+    clearTimeout(recovery);
     document.removeEventListener('visibilitychange', visibility);
     document.removeEventListener('pointerdown', request, true);
     document.removeEventListener('keydown', request, true);

@@ -25,6 +25,15 @@ export default function App() {
   const [extra, setExtra] = useState(''), [inputError, setInputError] = useState('');
   const [raw, setRaw] = useState(false), [paused, setPaused] = useState(false);
   const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const resume = () => ble.resumeConnection();
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('pageshow', resume);
+    return () => {
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('pageshow', resume);
+    };
+  }, []);
   useEffect(() => adapter.subscribe(setState), [adapter]);
   useEffect(() => { simulated.connect(); return () => { simulated.disconnect(); ble.disconnect(); }; }, []);
   useEffect(() => { const timer = setInterval(() => { if (!paused) setDiagnostics({ entries: [...ble.entries], characteristics: ble.characteristics.map(c => ({ ...c })) }); }, 500); return () => clearInterval(timer); }, [paused]);

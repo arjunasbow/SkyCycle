@@ -37,7 +37,8 @@ describe('read-only Bluetooth lifecycle', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(f.requestDevice).toHaveBeenCalledOnce();
     expect(f.server.connect).toHaveBeenCalledTimes(2);
-    expect(f.characteristic.startNotifications).toHaveBeenCalledTimes(2);
+    // Initial subscription, one quiet-stream refresh, then link recovery.
+    expect(f.characteristic.startNotifications).toHaveBeenCalledTimes(3);
     expect(bike.getState().sample.watts).toBeUndefined();
     f.characteristic.dispatchEvent(new Event('characteristicvaluechanged'));
     expect(bike.getState()).toMatchObject({ status: 'connected', sample: { cadence: 65, watts: 85 } });
@@ -51,7 +52,9 @@ describe('read-only Bluetooth lifecycle', () => {
     f.server.connect.mockRejectedValue(new DOMException('PRIVATE ID', 'NetworkError'));
     f.device.dispatchEvent(new Event('gattserverdisconnected'));
     await vi.advanceTimersByTimeAsync(7000);
-    expect(f.server.connect).toHaveBeenCalledTimes(4);
+    expect(bike.getState().status).toBe('reconnecting');
+    await vi.advanceTimersByTimeAsync(53000);
+    expect(f.server.connect).toHaveBeenCalledTimes(8);
     expect(f.requestDevice).toHaveBeenCalledOnce();
     expect(bike.getState().status).toBe('disconnected');
     expect(bike.getState().error).toContain('could not reconnect');
@@ -61,7 +64,43 @@ describe('read-only Bluetooth lifecycle', () => {
     f.device.dispatchEvent(new Event('gattserverdisconnected'));
     bike.disconnect();
     await vi.advanceTimersByTimeAsync(7000);
-    expect(f.server.connect).toHaveBeenCalledTimes(5);
+    expect(f.server.connect).toHaveBeenCalledTimes(9);
+  });
+  it('saves attempts while hidden and resumes without another picker', async () => {
+    vi.useFakeTimers();
+    const doc = { hidden: true };
+    vi.stubGlobal('document', doc);
+    const f = fixture(), bike = new BluetoothBike(); await bike.connect();
+    f.device.dispatchEvent(new Event('gattserverdisconnected'));
+    await vi.advanceTimersByTimeAsync(90000);
+    expect(f.server.connect).toHaveBeenCalledOnce();
+    doc.hidden = false;
+    bike.resumeConnection(); bike.resumeConnection();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.server.connect).toHaveBeenCalledTimes(2);
+    expect(bike.getState().status).toBe('connected');
+    expect(f.requestDevice).toHaveBeenCalledOnce();
+    bike.disconnect();
+  });
+  it('detects a missed disconnect on return and retries a failed subscription', async () => {
+    vi.useFakeTimers();
+    const f = fixture(), bike = new BluetoothBike(); await bike.connect();
+    f.characteristic.dispatchEvent(new Event('characteristicvaluechanged'));
+    Object.assign(f.server, { connected: false });
+    bike.resumeConnection();
+    Object.assign(f.server, { connected: true });
+    f.characteristic.startNotifications.mockRejectedValueOnce(new Error());
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(bike.getState().status).toBe('reconnecting');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(f.characteristic.startNotifications).toHaveBeenCalledTimes(3);
+    expect(bike.getState().status).toBe('connected');
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(bike.getState().telemetryStale).toBe(true);
+    expect(f.characteristic.startNotifications).toHaveBeenCalledTimes(4);
+    f.characteristic.dispatchEvent(new Event('characteristicvaluechanged'));
+    expect(bike.getState().telemetryStale).toBeUndefined();
+    bike.disconnect();
   });
   it('reports a telemetry gap while the link stays open and clears it when notifications return', async () => {
     vi.useFakeTimers();
@@ -73,6 +112,8 @@ describe('read-only Bluetooth lifecycle', () => {
     expect(bike.getState().telemetryStale).toBeUndefined();
     await vi.advanceTimersByTimeAsync(9000);
     expect(bike.getState()).toMatchObject({ status: 'connected', telemetryStale: true });
+    expect(f.characteristic.startNotifications).toHaveBeenCalledTimes(2);
+    expect(f.server.connect).toHaveBeenCalledOnce();
     expect(bike.entries.filter(entry => entry.kind === 'telemetry-gap')).toHaveLength(1);
     expect(f.server.connect).toHaveBeenCalledOnce();
     f.characteristic.dispatchEvent(new Event('characteristicvaluechanged'));

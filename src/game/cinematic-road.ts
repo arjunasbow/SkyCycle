@@ -1,3 +1,4 @@
+import { daylightGeometry } from './daylight';
 import * as THREE from 'three';
 import { MeshBasicNodeMaterial, MeshLambertNodeMaterial, MeshStandardNodeMaterial, type WebGPURenderer } from 'three/webgpu';
 import { color, float, fract, instanceIndex, mix, positionLocal, positionWorld, sin, smoothstep, uniform, uv, vec3 } from 'three/tsl';
@@ -46,9 +47,17 @@ export function prepareCinematicRoad(scene:THREE.Scene,renderer:WebGPURenderer,q
   });
   // A source material may still be used by unmodified flower/field batches.
   scene.traverse(object=>{if(object instanceof THREE.Mesh){for(const material of Array.isArray(object.material)?object.material:[object.material])replaced.delete(material);}});
-  const skyMaterial=new MeshBasicNodeMaterial({side:THREE.BackSide,depthWrite:false,fog:false});
-  skyMaterial.colorNode=mix(color(0xc7d9dc),color(0x739bb5),smoothstep(-.12,.85,positionLocal.normalize().y));
-  const sky=new THREE.Mesh(new THREE.SphereGeometry(1450,32,16),skyMaterial);sky.name='cinematic-daylight-sky';sky.frustumCulled=false;scene.add(sky);
+  const skyMaterial = new MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, vertexColors: true });
+  const alpine = scene.getObjectByName('alpine-sky') as THREE.Mesh | undefined;
+  const sky = alpine ?? new THREE.Mesh(daylightGeometry(), skyMaterial);
+  if (alpine) {
+    replaced.add(alpine.material as THREE.Material);
+    alpine.material = skyMaterial;
+  }
+  sky.name = 'cinematic-daylight-sky';
+  sky.frustumCulled = false;
+  sky.receiveShadow = false;
+  scene.add(sky);
   const clouds=new THREE.Group();clouds.name='cinematic-road-clouds';scene.add(clouds);
   const cloudGeo=new THREE.SphereGeometry(1,quality==='low'?10:16,10),cloudMat=new THREE.MeshLambertMaterial({color:0xd9e0df});
   const cloudCount=quality==='low'?3:quality==='medium'?5:8;

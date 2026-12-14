@@ -1,3 +1,4 @@
+import { daylightGeometry } from './daylight';
 import * as THREE from 'three';
 import type { Quality } from './world';
 import { nearValleyRace } from './valley-race';
@@ -66,19 +67,9 @@ export function addEnhancedValley(scene: THREE.Scene, quality: Quality, floor: (
   terrain.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3)); terrain.computeVertexNormals(); grass.vertexColors = true;
   const land = new THREE.Mesh(terrain, grass); land.name = 'alpine-terrain'; root.add(land);
 
-  const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
-    vertexShader: 'varying vec3 vDirection; void main(){vDirection=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 vDirection;
-      void main(){
-        float h=normalize(vDirection).y;
-        vec3 c=mix(vec3(.77,.85,.87),vec3(.23,.52,.72),smoothstep(0.,.85,h));
-        c=mix(c,vec3(.98,.85,.65),pow(max(0.,1.-abs(h)*6.),3.)*.25);
-        gl_FragColor=vec4(c,1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(1600, 24, 12), skyMat); sky.name = 'alpine-sky'; sky.frustumCulled = false; root.add(sky);
+  const skyMat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, vertexColors: true });
+  const sky = new THREE.Mesh(daylightGeometry(), skyMat);
+  sky.name = 'alpine-sky'; sky.frustumCulled = false; root.add(sky);
 
   // Opaque river: no reflection passes, textures, blending or per-frame allocations.
   const waterVertices: number[] = [], uv: number[] = [], indices: number[] = [];

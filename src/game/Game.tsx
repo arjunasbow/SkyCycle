@@ -317,7 +317,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
   const freshValue = (v: number | undefined, at: number | undefined) => v !== undefined && Date.now() - (at ?? state.sample.timestamp) < 3000 && ['simulated', 'connected'].includes(state.status) ? Math.round(v) : '—';
   const effortUnit = state.sample.watts === undefined && state.sample.cadence !== undefined ? 'RPM' : 'W';
   const suggestedEffort = Math.round((effortUnit === 'RPM' ? calibration.referenceCadence : calibration.referenceWatts) * stats.effortHint / calibration.gain);
-  const canChooseBike = state.status === 'disconnected' || state.status === 'error' || state.telemetryStale;
+  const canChooseBike = state.status === 'reconnecting' || state.status === 'disconnected' || state.status === 'error' || state.telemetryStale;
   const bikeWarning = state.status === 'reconnecting' ? 'Reconnecting bike…'
     : state.status === 'connecting' ? 'Connecting bike…'
     : state.status === 'disconnected' || state.status === 'error' ? 'Bike disconnected · thrust is fading'
@@ -354,6 +354,8 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
         {mode === 'arcade' && stats.elapsed >= 280 && <div className="race-sprint">FINAL SPRINT</div>}
         <div className="race-pack" aria-label="Rider gaps">{stats.rivals?.map(rider => <span key={rider.name}>{rider.name} {Math.abs(Math.round(rider.gap))} m {rider.gap > 0 ? 'ahead' : 'behind'}</span>)}</div>
       </>}
+      {keepAwake && awake.kind === 'unavailable' && status === 'running' && !bikeWarning && !state.dataWarning &&
+        <div className="flight-warning" role="status">Screen may sleep. Check Auto-Lock or Bluefy settings.</div>}
       {state.dataWarning && status === 'running' && !bikeWarning && <div role="alert" className="flight-warning measurement-warning">Bike data rejected. Check the FTMS layout in Bike diagnostics.</div>}
       {bikeWarning && status === 'running' && <div className="flight-warning"><span role="status">{bikeWarning}</span>{canChooseBike && <button onClick={chooseBike}>Choose bike</button>}{state.status !== 'connected' && <button onClick={simulate}>Use simulation</button>}</div>}
       {!showSettings && (status !== 'running' || error) && <div className="flight-overlay">

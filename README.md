@@ -93,7 +93,9 @@ After a successful GATT connection, SkyCycle remembers the selected bike's brows
 
 **Choose another bike** opens the full picker. **Forget saved bike** deletes SkyCycle's local preference; it does not revoke browser/iOS Bluetooth permissions or end a current connection. The preference belongs to the exact browser and origin, including port, so it does not transfer between the LAN and hosted URLs. Private browsing, cleared storage or a changed device ID can require selection again. Storage failures do not prevent riding. Picker-only tests do not overwrite the preference. Bluefy supports `getDevices` in its published release notes, but actual reconnect behavior still depends on the installed browser and device.
 
-After an unexpected Bluetooth disconnect, the open page tries the same device up to three times, with waits of one, two, then four seconds. A successful reconnect rediscovers the bike and restores its measurement subscriptions. **Disconnect** and **Use simulated bike** cancel recovery. A quiet telemetry stream can also be normal while coasting or stopped, so a ten-second gap is logged separately. If telemetry stays quiet while pedalling, **Choose bike** in Flight opens a fresh picker without leaving the ride.
+After an unexpected disconnect, SkyCycle retries the same bike after waits of 1, 2, 4, 8, 15, 15 and 15 seconds. Hidden pages defer pending retries. On return, SkyCycle checks for a missed disconnect and resumes any waiting retry. Recovery includes rediscovery and restoration of the previous workout subscription. **Disconnect**, choosing another bike and simulation cancel pending recovery. If a previously active stream goes quiet for ten seconds, SkyCycle asks for notifications again without disconnecting a rider who might just be coasting. **Choose bike** remains available during recovery and telemetry gaps.
+
+Road and Valley share a sky with warm directional haze and thin high clouds. Colours are baked into the sky mesh when the scene loads, with no additional rendering pass on WebGL or WebGPU.
 
 ## Phase 2 — flight simulation
 
@@ -125,9 +127,9 @@ All rides are silent. Scoring feedback remains visible during the ride.
 
 ### Preventing phone sleep during a ride
 
-**Keep screen awake during rides** is enabled by default in Flight settings. Starting/resuming a visible ride requests the standard [Screen Wake Lock API](https://www.w3.org/TR/screen-wake-lock/). If unavailable or rejected, a feature-detected Bluefy `bluetooth.setScreenDimEnabled(false)` call requests disabled screen dimming, using the [developer's documented display API](https://apps.apple.com/us/app/bluefy-web-ble-browser/id1492822055). This display-only call never accesses a bike characteristic. Pausing, finishing, disabling the setting or leaving the flight releases the wake lock/restores normal Bluefy dimming. If a pending request completes after cleanup, it is released too.
+**Keep screen awake throughout SkyCycle** is on by default while the app is visible, including menus and pauses. Bluefy's [display control](https://apps.apple.com/us/app/bluefy-web-ble-browser/id1492822055) is tried first. If unavailable or rejected, SkyCycle requests a [screen wake lock](https://www.w3.org/TR/screen-wake-lock/). A system release triggers a retry after one second. Hiding the page or switching off the setting releases the lock or restores dimming.
 
-The footer reports **AWAKE**, **AWAKE OFF**, **WAKE REQUEST** or **SLEEP POSSIBLE**. An unavailable/released request also displays a warning. The standard lock can be released by the system (including visibility or power conditions); Bluefy's native request is best-effort and still needs an iPhone check. Pause/resume retries acquisition. The app never promises to override iOS policy, manual screen locking or background suspension. If it reports sleep is possible, adjust Bluefy screen dimming or iPhone Auto-Lock manually for the session. Tests cover acquisition, release, denied/unsupported fallback, system release and requests completing after a ride ends.
+Check Bike diagnostics for the request status. The ride warns if keep-awake is unavailable. Neither method guarantees that iOS will keep the screen on or let the page run while locked. Verify with a hands-free ride in Bluefy longer than the usual Auto-Lock interval.
 
 ## Deployment
 
