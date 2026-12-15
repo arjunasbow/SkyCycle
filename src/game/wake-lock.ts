@@ -1,7 +1,8 @@
-export interface AwakeState { kind: 'off' | 'requesting' | 'active' | 'unavailable' | 'released'; message: string; }
+export interface AwakeState { kind: 'off' | 'requesting' | 'active' | 'bluefy' | 'unavailable' | 'released'; message: string; }
 
 export function awakeStatusLabel(enabled: boolean, state: AwakeState): string {
   if (!enabled) return 'AWAKE OFF';
+  if (state.kind === 'bluefy') return 'BLUEFY REQUESTED';
   if (state.kind === 'active') return 'AWAKE ON';
   if (state.kind === 'off' || state.kind === 'requesting') return 'WAKE REQUEST';
   return 'SLEEP POSSIBLE';
@@ -10,48 +11,92 @@ type BluefyScreenControl = { setScreenDimEnabled?: (enabled: boolean) => void | 
 /** Display lifecycle only. Does not select, connect to, read or write a BLE peripheral. */
 export class ScreenAwakeController {
   private generation = 0;
-  private pending = false;
+  private browserPending = false;
+  private bluefyPending = false;
   private lock?: WakeLockSentinel;
   private bluefy?: BluefyScreenControl;
+  private bluefyRequested = false;
   constructor(private notify: (state: AwakeState) => void) {}
+
+  private report() {
+    if (this.lock) {
+      this.notify({ kind: 'active', message: this.bluefyRequested
+        ? 'Browser screen lock active. Bluefy dimming prevention also requested.'
+        : 'Browser screen lock active. SkyCycle will retry if the system releases it.' });
+    } else if (this.bluefyRequested) {
+      this.notify({ kind: 'bluefy', message: 'Bluefy dimming prevention requested. No browser screen lock confirmed. SkyCycle will keep retrying.' });
+    } else if (this.browserPending || this.bluefyPending) {
+      this.notify({ kind: 'requesting', message: 'Requesting screen keep-awake for SkyCycle.' });
+    } else {
+      this.notify({ kind: 'unavailable', message: 'Keep-awake unavailable or denied. SkyCycle will retry while visible.' });
+    }
+  }
+
   async start() {
-    if (this.pending || this.lock || this.bluefy) return;
-    const generation = ++this.generation;
-    if (document.visibilityState === 'hidden') { this.notify({ kind: 'off', message: 'Keep-awake waits until SkyCycle is visible.' }); return; }
-    this.pending = true;
+    if (document.visibilityState === 'hidden') {
+      this.notify({ kind: 'off', message: 'Keep-awake waits until SkyCycle is visible.' });
+      return;
+    }
+    const generation = this.generation;
+    // A native request has no release event. Refresh it even with a live web lock.
+    // Start both calls in the interaction handler, before awaiting either one.
+    const host = navigator.bluetooth as unknown as BluefyScreenControl | undefined;
+    if (this.lock?.released) this.lock = undefined;
+    const browser = !this.lock && !this.browserPending && typeof navigator.wakeLock?.request === 'function';
+    const native = !this.bluefyPending && typeof host?.setScreenDimEnabled === 'function';
+    if (!browser && !native) {
+      if (!this.lock && !this.browserPending && !this.bluefyPending) this.report();
+      return;
+    }
+    if (browser) this.browserPending = true;
+    if (native) this.bluefyPending = true;
+    if (!this.lock && !this.bluefyRequested) this.report();
+    await Promise.all([
+      browser && this.acquireBrowser(generation),
+      native && this.refreshBluefy(host!, generation)
+    ]);
+  }
+
+  private async acquireBrowser(generation: number) {
     try {
-    this.notify({ kind: 'requesting', message: 'Requesting screen keep-awake for SkyCycle.' });
-    // Use the host's own idle control even when WebKit exposes a wake lock.
-    const bluefy = navigator.bluetooth as unknown as BluefyScreenControl | undefined;
-    if (typeof bluefy?.setScreenDimEnabled === 'function') {
-      try {
-        this.bluefy = bluefy;
-        await bluefy.setScreenDimEnabled(false);
-        // stop() already restored dimming. Do not override a newer app request.
-        if (generation !== this.generation) return;
-        this.notify({ kind: 'active', message: 'Keep-awake requested through Bluefy screen-dimming control; confirm on your iPhone.' }); return;
-      } catch { if (generation === this.generation) this.bluefy = undefined; }
+      const lock = await navigator.wakeLock.request('screen');
+      if (generation !== this.generation || document.hidden) { await lock.release(); return; }
+      if (lock.released) {
+        this.notify({ kind: 'released', message: 'Browser released the screen lock immediately. Retrying.' });
+        return;
+      }
+      this.lock = lock;
+      lock.addEventListener('release', () => {
+        if (this.lock !== lock) return;
+        this.lock = undefined;
+        this.notify({ kind: 'released', message: 'The system released the browser screen lock. Retrying.' });
+      }, { once: true });
+    } catch { /* The host request can still succeed. */ }
+    finally {
+      if (generation === this.generation) {
+        this.browserPending = false;
+        this.report();
+      }
     }
-    if (generation !== this.generation || document.hidden) return;
-    if (typeof navigator.wakeLock?.request === 'function') {
-      try {
-        const lock = await navigator.wakeLock.request('screen');
-        if (generation !== this.generation || document.hidden) { await lock.release(); return; }
-        if (lock.released) { this.notify({ kind: 'released', message: 'Screen wake lock already released. Retrying while visible.' }); return; }
-        this.lock = lock;
-        lock.addEventListener('release', () => {
-          if (this.lock === lock) { this.lock = undefined; this.notify({ kind: 'released', message: 'The system released screen keep-awake. SkyCycle will retry while visible.' }); }
-        }, { once: true });
-        this.notify({ kind: 'active', message: 'Screen wake lock acquired. The system can still release it.' }); return;
-      } catch { /* Report failure below and retry while visible. */ }
+  }
+
+  private async refreshBluefy(host: BluefyScreenControl, generation: number) {
+    this.bluefy = host;
+    try {
+      await host.setScreenDimEnabled!(false);
+      if (generation === this.generation) this.bluefyRequested = true;
+    } catch {
+      if (generation === this.generation) this.bluefyRequested = false;
+    } finally {
+      if (generation === this.generation) {
+        this.bluefyPending = false;
+        this.report();
+      }
     }
-    if (generation !== this.generation || document.hidden) return;
-    if (generation === this.generation) this.notify({ kind: 'unavailable', message: 'Keep-awake unavailable or denied. SkyCycle will retry; you can also adjust Bluefy screen dimming or iPhone Auto-Lock manually.' });
-    } finally { if (generation === this.generation) this.pending = false; }
   }
   stop() {
     ++this.generation;
-    this.pending = false;
+    this.browserPending = this.bluefyPending = this.bluefyRequested = false;
     const lock = this.lock; this.lock = undefined;
     if (lock) void lock.release().catch(() => {});
     const bluefy = this.bluefy; this.bluefy = undefined;
@@ -67,7 +112,7 @@ export function keepScreenAwake(notify: (state: AwakeState) => void): () => void
   const controller = new ScreenAwakeController(state => {
     if (disposed) return;
     notify(state);
-    clearTimeout(recovery);
+    if (state.kind === 'active' || state.kind === 'released' || state.kind === 'off') clearTimeout(recovery);
     if (state.kind === 'released') recovery = setTimeout(request, 1000);
   });
   const request = () => { if (!disposed && !pageHidden && document.visibilityState !== 'hidden') void controller.start(); };
@@ -75,7 +120,9 @@ export function keepScreenAwake(notify: (state: AwakeState) => void): () => void
   const hide = () => { pageHidden = true; controller.stop(); };
   const show = () => { pageHidden = false; request(); };
   document.addEventListener('visibilitychange', visibility);
-  document.addEventListener('pointerdown', request, true);
+  document.addEventListener('click', request, true);
+  document.addEventListener('fullscreenchange', request);
+  window.addEventListener('focus', request);
   document.addEventListener('keydown', request, true);
   window.addEventListener('pageshow', show);
   window.addEventListener('pagehide', hide);
@@ -86,7 +133,9 @@ export function keepScreenAwake(notify: (state: AwakeState) => void): () => void
     clearInterval(retry);
     clearTimeout(recovery);
     document.removeEventListener('visibilitychange', visibility);
-    document.removeEventListener('pointerdown', request, true);
+    document.removeEventListener('click', request, true);
+    document.removeEventListener('fullscreenchange', request);
+    window.removeEventListener('focus', request);
     document.removeEventListener('keydown', request, true);
     window.removeEventListener('pageshow', show);
     window.removeEventListener('pagehide', hide);

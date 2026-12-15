@@ -8,6 +8,7 @@ import type { World } from './world';
 export const EGYPT_SPEED = 3;
 const ease = T.MathUtils.smoothstep;
 const bank = (d: number) => (12 * Math.sin(d / 33) - 6) * (1 - ease(d, 175, 245));
+const riverBend = (d: number) => 90*ease(d, 214, 310);
 export function egyptChapter(seconds: number) {
   const d = seconds * EGYPT_SPEED;
   return d < 110 ? 'The Nile' : d < 225 ? 'The river landing' : d < 370 ? 'Temple of the Lotus'
@@ -66,7 +67,10 @@ export function createEgypt(): World {
   block(sand, 0, -1.1, 480, 1500, 2, 1600);
   for (let i = 0; i < 145; i++) {
     const d = rand() * 920, side = i % 2 ? 1 : -1;
-    put(hill, [0xcb8457, 0xe9a869, 0xdc955b][i % 3], side * (125 + rand()*180), -6, d, 55, 18 + rand()*56, 74);
+    // Allow for the entire hill footprint, including where the Nile bends west.
+    // The furthest palm is 48 + 49 m beyond the track, which swings 18 m west.
+    const setback = side < 0 && d-74 < 318 ? 55 + 48 + 49 + 18 + 9 + riverBend(d+74) : 125;
+    put(hill, [0xcb8457, 0xe9a869, 0xdc955b][i % 3], side * (setback + rand()*180), -6, d, 55, 18 + rand()*56, 74);
   }
   function palm(x: number, d: number, h: number) {
     oval(0x88713d, x + 1, .055, d, 2.3, .04, 1.6);
@@ -80,7 +84,7 @@ export function createEgypt(): World {
   }
   // Cropland and the curving riverside track.
   for (let d = -44; d < 310; d += 2) {
-    const x = bank(d) - 48 - 90*ease(d, 214, 310);
+    const x = bank(d) - 48 - riverBend(d);
     const yaw = Math.atan((bank(d+1)-bank(d-1))/2);
     block(0x85a341, x, -.04, d, 111, .14, 2.08);
     block(0x218fa2, x, .024, d, 84, .1, 2.11);
@@ -214,7 +218,7 @@ export function createEgypt(): World {
       block(gold,s*5.7,y+3.45,mid,.28,.22,length);
       for(let d=start;d<end;d+=span) {
         block(stone,s*6,y+1.9,d,1.1,3.8,1);
-        for(let i=1;i<5;i++) block(shade,s*6,y+1.9,d+i*span/5,.36,3.5,.18);
+        for(let i=1;i<5 && d+i*span/5<end;i++) block(shade,s*6,y+1.9,d+i*span/5,.36,3.5,.18);
       }
     }
     block(0x102961,0,y+4,mid,13,.9,length);
@@ -224,6 +228,8 @@ export function createEgypt(): World {
       // Slanting shafts connect the high windows to stripes on the paving.
       for(let j=1;j<=3;j++) {
         const z=-(d+span*j/5);
+        // Keep both the slanted beam and its pool of light under the roof.
+        if (-z+5.3 > end) break;
         const a=[-6,y+2,z], b=[-6,y+2,z-.72];
         const c=[3,.15,z-4.1], e=[3,.15,z-5.3];
         sunbeams.push(...a,...b,...c,...b,...e,...c);

@@ -26,10 +26,48 @@ it('reports system release instead of claiming the screen will remain awake', as
   await controller.start(); lock.dispatchEvent(new Event('release'));
   expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'released' }));
 });
-it('prefers Bluefy dimming control and restores normal dimming on stop', async () => {
+it('requests Bluefy dimming control and restores normal dimming on stop', async () => {
   const setScreenDimEnabled = vi.fn(), { controller, notify } = setup({ wakeLock: { request: vi.fn().mockResolvedValue(sentinel()) }, bluetooth: { setScreenDimEnabled } });
   await controller.start(); expect(setScreenDimEnabled).toHaveBeenCalledWith(false); expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'active' }));
   controller.stop(); expect(setScreenDimEnabled).toHaveBeenLastCalledWith(true);
+});
+it('keeps refreshing Bluefy past five minutes and replaces a released web lock near the finish', async () => {
+  vi.useFakeTimers();
+  const first = sentinel(), second = sentinel();
+  const request = vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+  const setScreenDimEnabled = vi.fn(), notify = vi.fn();
+  const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+  vi.stubGlobal('document', doc);
+  vi.stubGlobal('window', new EventTarget());
+  vi.stubGlobal('navigator', { bluetooth: { setScreenDimEnabled }, wakeLock: { request } });
+  const stop = keepScreenAwake(notify);
+  await vi.advanceTimersByTimeAsync(0);
+  doc.dispatchEvent(new Event('click'));
+  expect(setScreenDimEnabled).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(290000);
+  expect(setScreenDimEnabled).toHaveBeenCalledTimes(21);
+  expect(request).toHaveBeenCalledOnce();
+  first.dispatchEvent(new Event('release'));
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(request).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(15000);
+  expect(setScreenDimEnabled).toHaveBeenCalledTimes(23);
+  expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({kind:'active'}));
+  stop();
+  expect(second.release).toHaveBeenCalledOnce();
+  expect(setScreenDimEnabled).toHaveBeenLastCalledWith(true);
+  await vi.advanceTimersByTimeAsync(15000);
+  expect(setScreenDimEnabled).toHaveBeenCalledTimes(24);
+});
+it('does not claim a confirmed lock for a Bluefy-only request and retries a denied browser lock', async () => {
+  const request = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValueOnce(sentinel());
+  const {controller, notify} = setup({ bluetooth: {setScreenDimEnabled: vi.fn()}, wakeLock:{request} });
+  await controller.start();
+  expect(awakeStatusLabel(true,notify.mock.calls.at(-1)![0])).toBe('BLUEFY REQUESTED');
+  await controller.start();
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({kind:'active'}));
+  controller.stop();
 });
 it('degrades gracefully when no keep-awake method exists and does nothing while hidden', async () => {
   const { controller, notify } = setup({}); await controller.start(); expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'unavailable' }));
