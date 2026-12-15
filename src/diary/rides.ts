@@ -1,6 +1,7 @@
 import type { BikeState } from '../bike/types';
 export type RideWorld = 'valley' | 'space' | 'road' | 'kaleidoscope' | 'egypt';
 export interface Ride {
+  egyptChallenge?: boolean;
   id:string; startedAt:string; updatedAt:string; world:RideWorld; mode:'arcade'|'scenic'; simulated:boolean;
   seconds:number; activeSeconds:number; powerSeconds:number; cadenceSeconds:number; wattSeconds:number; cadenceTotal:number;
   maxWatts:number; maxCadence:number; metres:number; score:number; rings:number; balloons:number; tunnelSeconds:number; bestStreak:number;
@@ -21,7 +22,9 @@ export function validateRides(value:unknown):Ride[]{
     for(const key of ['startedAt','updatedAt'])if(typeof r[key]!=='string'||!Number.isFinite(Date.parse(r[key] as string)))throw new Error('The backup contains an invalid date.');
     for(const key of numbers)if(typeof r[key]!=='number'||!Number.isFinite(r[key])||(r[key] as number)<0||(r[key] as number)>1e12)throw new Error('The backup contains invalid measurements.');
     if((r.activeSeconds as number)>(r.seconds as number)+.1||(r.powerSeconds as number)>(r.activeSeconds as number)+.1||(r.cadenceSeconds as number)>(r.activeSeconds as number)+.1||(r.position as number)>6)throw new Error('The backup contains inconsistent measurements.');
-    return Object.fromEntries(['id','startedAt','updatedAt','world','mode','simulated','status',...numbers].map(key=>[key,r[key]])) as unknown as Ride;
+    const ride = Object.fromEntries(['id','startedAt','updatedAt','world','mode','simulated','status',...numbers].map(key=>[key,r[key]])) as unknown as Ride;
+    if (r.world==='egypt' && r.egyptChallenge===true) ride.egyptChallenge=true;
+    return ride;
   });
 }
 const merge=(a:Ride[],b:Ride[])=>{const map=new Map(a.map(r=>[r.id,r]));for(const r of b){const old=map.get(r.id);if(!old||Date.parse(r.updatedAt)>=Date.parse(old.updatedAt))map.set(r.id,{...r});}return [...map.values()].sort((a,b)=>b.startedAt.localeCompare(a.startedAt));};
@@ -38,7 +41,7 @@ export class RideStore {
   remove(id:string){this.removed.add(id);this.records();this.cache=this.cache.filter(r=>r.id!==id);this.commit();}
 }
 export const rideStore=new RideStore();
-export interface RideResults { score:number;metres:number;rings:number;balloons:number;inside:boolean;streak:number;position:number; }
+export interface RideResults { egyptChallenge?:boolean; score:number;metres:number;rings:number;balloons:number;inside:boolean;streak:number;position:number; }
 const blankResults=():RideResults=>({score:0,metres:0,rings:0,balloons:0,inside:false,streak:0,position:0});
 /** Consume simulation steps, not wall time: pause, background tabs and lag cannot add exercise. */
 export class RideRecorder {
@@ -60,7 +63,8 @@ export class RideRecorder {
     const active=s.cadence!==undefined?cadence!==null&&cadence>=3:power!==null&&power>0;
     r.seconds+=dt;
     if(active){r.activeSeconds+=dt;if(power!==null){r.powerSeconds+=dt;r.wattSeconds+=power*dt;r.maxWatts=Math.max(r.maxWatts,power);}if(cadence!==null){r.cadenceSeconds+=dt;r.cadenceTotal+=cadence*dt;r.maxCadence=Math.max(r.maxCadence,cadence);}if(world==='kaleidoscope'&&result.inside)r.tunnelSeconds+=dt;}
-    r.score=Math.max(0,result.score-this.baseline.score);r.metres=world==='road'?Math.max(0,result.metres-this.baseline.metres):0;r.rings=Math.max(0,result.rings-this.baseline.rings);r.balloons=Math.max(0,result.balloons-this.baseline.balloons);r.bestStreak=Math.max(r.bestStreak,result.streak);r.position=world==='road'?result.position:0;r.updatedAt=new Date(now).toISOString();
+    if(world==='egypt' && result.egyptChallenge) r.egyptChallenge=true;
+    r.score=Math.max(0,result.score-this.baseline.score);r.metres=world==='road'||world==='egypt'?Math.max(0,result.metres-this.baseline.metres):0;r.rings=Math.max(0,result.rings-this.baseline.rings);r.balloons=Math.max(0,result.balloons-this.baseline.balloons);r.bestStreak=Math.max(r.bestStreak,result.streak);r.position=world==='road'?result.position:0;r.updatedAt=new Date(now).toISOString();
     this.previous={...result};this.sinceSave+=dt;if(this.sinceSave>=10||!this.saved&&r.activeSeconds>=1){this.checkpoint();}
   }
   checkpoint(){if(this.current&&this.current.activeSeconds>=1){this.current.status='autosaved';this.store.put(this.current);this.saved=true;}this.sinceSave=0;}

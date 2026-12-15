@@ -7,6 +7,10 @@ export class FlightInputAdapter {
   private unsubscribe: () => void;
   constructor(adapter: BikeDataAdapter) { this.state = adapter.getState(); this.unsubscribe = adapter.subscribe(state => { this.state = state; }); }
   effort(now: number, calibration: Calibration): number {
+    return clamp(this.pace(now, calibration) * clamp(calibration.gain, .25, 2), 0, 1.5);
+  }
+  // An average needs the actual power ratio, independent of flight controls.
+  pace(now: number, calibration: Calibration): number {
     const { sample: s, status } = this.state;
     if (status !== 'connected' && status !== 'simulated') return 0;
     const fresh = (at: number) => now >= at && now - at < 3000;
@@ -16,7 +20,7 @@ export class FlightInputAdapter {
     const power = s.watts !== undefined && Number.isFinite(s.watts) && powerFresh ? s.watts : undefined;
     const cadence = s.cadence !== undefined && Number.isFinite(s.cadence) && cadenceFresh ? s.cadence : undefined;
     const normalized = power !== undefined ? Math.max(0, power) / Math.max(20, calibration.referenceWatts) : cadence !== undefined ? cadence / Math.max(20, calibration.referenceCadence) : 0;
-    return clamp(normalized * clamp(calibration.gain, .25, 2), 0, 1.5);
+    return Math.max(0, normalized);
   }
   dispose() { this.unsubscribe(); }
 }

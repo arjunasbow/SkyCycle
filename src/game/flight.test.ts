@@ -4,6 +4,16 @@ import { BaseAdapter, type BikeState } from '../bike/types';
 import { assistedSteering, collectTargets, courseEffortHint, createCourse, DEFAULT_CALIBRATION, DEFAULT_RIDE_SECONDS, FlightInputAdapter, initialFlight, stepFlight, timedRideFinished, wrapCourse } from './flight';
 class TestBike extends BaseAdapter { async connect() {} disconnect() { this.update({ status: 'disconnected', sample: { timestamp: 1000 } }); } update(s: BikeState) { this.emit(s); } }
 describe('flight bike input and physics', () => {
+  it('measures uncapped challenge pace without thrust gain and rejects stale samples', () => {
+    const bike = new TestBike(), input = new FlightInputAdapter(bike);
+    const goal = {...DEFAULT_CALIBRATION, gain:.5};
+    bike.update({status:'connected', sample:{timestamp:1000, watts:100, cadence:60}});
+    expect(input.pace(1200, goal)).toBe(2);
+    expect(input.pace(4500, goal)).toBe(0);
+    bike.update({status:'connected', sample:{timestamp:4500, cadence:80}});
+    expect(input.pace(4600, goal)).toBe(1);
+    input.dispose();
+  });
   it('maps comfortable power, supports cadence-only devices and caps excessive power', () => {
     const bike = new TestBike(), input = new FlightInputAdapter(bike);
     bike.update({ status: 'connected', sample: { timestamp: 1000, watts: 50, cadence: 80 } }); expect(input.effort(1500, DEFAULT_CALIBRATION)).toBe(1);

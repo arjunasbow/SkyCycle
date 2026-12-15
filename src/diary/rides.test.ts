@@ -7,6 +7,12 @@ const sample=(now:number,values:Partial<BikeState['sample']>={},simulated=false)
 const start=Date.parse('2026-11-17T12:00:00Z');
 function ride(store:RideStore,world:'road'|'valley'|'kaleidoscope'='road',simulated=false){const recorder=new RideRecorder(store);for(let i=0;i<100;i++)recorder.tick(world,'arcade',sample(start+i*100,{},simulated),start+i*100,.1,results());recorder.finish(true);return store.records()[0];}
 describe('personal riding diary',()=>{
+ it('retains the Egypt challenge, score and distance after reload',()=>{
+  const disk=memory(), recorder=new RideRecorder(new RideStore(()=>disk));
+  for(let i=0;i<20;i++) recorder.tick('egypt','arcade',sample(start+i*100),start+i*100,.1,{...results(1400),egyptChallenge:true,metres:900});
+  recorder.finish(true);
+  expect(new RideStore(()=>disk).records()[0]).toMatchObject({world:'egypt',egyptChallenge:true,score:1400,metres:900});
+ });
  it('integrates fresh real measurements, estimates calories, and survives a new browser session',()=>{
   const disk=memory(),store=new RideStore(()=>disk),r=ride(store);
   expect(r.seconds).toBeCloseTo(10);expect(r.activeSeconds).toBeCloseTo(10);expect(r.wattSeconds).toBeCloseTo(1000);expect(r.cadenceTotal/r.cadenceSeconds).toBeCloseTo(80);expect(calories(r)).toBeCloseTo(1000/(4184*.22));expect(r.maxWatts).toBe(100);expect(r.metres).toBe(1000);expect(r.position).toBe(2);expect(r.status).toBe('completed');

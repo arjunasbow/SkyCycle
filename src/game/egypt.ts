@@ -1,5 +1,7 @@
 import * as T from 'three';
 import { daylightGeometry } from './daylight';
+import { addEgyptRewards, skyTime } from './egypt-rewards';
+import { ASCENT_TIME, type EgyptResult } from './egypt-challenge';
 import type { World } from './world';
 
 export const EGYPT_SPEED = 3;
@@ -12,7 +14,7 @@ export function egyptChapter(seconds: number) {
     : d < 840 ? 'The ascending gallery' : 'Chamber of the Stars';
 }
 
-export function egyptView(seconds: number, position: T.Vector3, look: T.Vector3) {
+export function egyptView(seconds: number, position: T.Vector3, look: T.Vector3, result?: EgyptResult, reduced = false) {
   const d = seconds * EGYPT_SPEED;
   const focus = ease(d, 550, 607) * (1 - ease(d, 616, 645));
   const y = 2.4 + 1.8 * ease(d, 180, 246) - 1.7 * ease(d, 510, 555) + 6 * ease(d, 765, 835);
@@ -20,6 +22,17 @@ export function egyptView(seconds: number, position: T.Vector3, look: T.Vector3)
   look.set(bank(d + 12) + focus * 14 - 4 * (1 - ease(d, 160, 235)),
     y + .55 + focus * 9 + 3 * ease(d, 654, 701) * (1 - ease(d, 701, 753))
       + 1.6 * ease(d, 765, 788) * (1 - ease(d, 811, 840)), -d - 12);
+  if (result === 'stars' && seconds >= ASCENT_TIME) {
+    if (seconds < skyTime) {
+      const lift = ease(seconds, ASCENT_TIME, skyTime);
+      position.y += lift * (reduced ? 2 : 12);
+      look.y += lift * (reduced ? 5 : 34);
+    } else {
+      const rise = (seconds - skyTime) * (reduced ? 1 : 5);
+      position.set(0,400 + rise,-876);
+      look.set(0,465,-956);
+    }
+  }
 }
 
 export function createEgypt(): World {
@@ -289,8 +302,9 @@ export function createEgypt(): World {
     sections.push({mesh, end:-mesh.boundingBox!.min.z});
     scene.add(mesh);
   }
+  const updateEgypt = addEgyptRewards(scene, bank, EGYPT_SPEED);
   return {
-    scene, bike:new T.Group(), propeller:new T.Group(), wheels:[], targets:[], targetObjects:[],
+    updateEgypt, scene, bike:new T.Group(), propeller:new T.Group(), wheels:[], targets:[], targetObjects:[],
     resetTargets(){}, celebrate(){},
     update(time) {
       const d=time*EGYPT_SPEED;
