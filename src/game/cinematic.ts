@@ -44,7 +44,7 @@ export async function createCinematic(quality: Quality, environment: Environment
     renderer, label: 'WebGPU · CINEMATIC', notice: '',
     async prepare(scene, camera) {
       if (environment !== 'kaleidoscope') {
-        roadEffects = environment === 'space' ? prepareCinematicSpace(scene,replaced) : environment === 'valley' ? prepareCinematicValley(scene, renderer, quality, camera, replaced) : prepareCinematicRoad(scene, renderer, quality, camera, replaced);
+        roadEffects = environment === 'egypt' ? undefined : environment === 'space' ? prepareCinematicSpace(scene,replaced) : environment === 'valley' ? prepareCinematicValley(scene, renderer, quality, camera, replaced) : prepareCinematicRoad(scene, renderer, quality, camera, replaced);
         renderer.toneMappingExposure = 1.0;
         scenePass = pass(scene, camera); const beauty = scenePass.getTextureNode();
         glow = bloom(beauty, .04, .2, 1.3);
@@ -126,8 +126,8 @@ export async function createCinematic(quality: Quality, environment: Environment
     },
     render(_scene, camera, elapsed, reduced, dt) {
       if (disposed || !post || !glow) return;
-      if (roadEffects) {
-        roadEffects.update(camera, elapsed, reduced, dt); glow.strength.value = reduced ? .015 : .04;
+      if (environment !== 'kaleidoscope') {
+        roadEffects?.update(camera, elapsed, reduced, dt); glow.strength.value = reduced ? .015 : .04;
         if (adaptive.sample(dt)) renderer.setPixelRatio(adaptive.ratio);
         renderer.info.reset(); post.render(); return;
       }
