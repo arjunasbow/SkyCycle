@@ -1,5 +1,5 @@
 import { ASCENT_TIME, EgyptChallenge, GATE_TIME, routeSeconds, type EgyptResult } from './egypt-challenge';
-import { skyTime } from './egypt-rewards';
+import { skyTime } from './egypt-ascent';
 import { EGYPT_SPEED, egyptView, egyptChapter } from './egypt';
 import { routeX, routeY, CHAPTERS, chapterAt, distanceAt, initialFlow, stepFlow, stepTunnel, tunnelHint } from './kaleidoscope';
 import { RideRecorder } from '../diary/rides';
@@ -304,7 +304,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
         let cameraRoll = 0;
         if (isEgypt) {
           egyptView(routeTime, targetCamera, targetLook, quest?.result, reducedEffectsRef.current);
-          if (quest?.result === 'stars' && flight.elapsed >= skyTime) {
+          if (quest?.result === 'stars' && flight.elapsed >= ASCENT_TIME) {
             camera.position.copy(targetCamera);
             look.copy(targetLook);
           }
@@ -363,7 +363,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
     : state.telemetryStale ? 'No recent bike telemetry' : undefined;
   const quietView = immersive && status === 'running' && !error;
   const egyptLabel = stats.result === 'sealed' ? 'The gate is sealed'
-    : stats.result === 'stars' && stats.elapsed >= ASCENT_TIME ? 'Starfield · +500'
+    : stats.result === 'stars' && stats.elapsed >= ASCENT_TIME ? stats.elapsed >= skyTime ? 'Celestial realm · +500' : 'Beam of light'
     : stats.elapsed >= GATE_TIME && stats.elapsed < 280 && challenge ? 'Gate unlocked'
     : egyptChapter(stats.elapsed);
   const rideTime = isEgypt || mode === 'arcade' ? Math.max(0, DEFAULT_RIDE_SECONDS - stats.elapsed) : stats.elapsed;
@@ -396,7 +396,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
         </>}
         <Hud value={clock(rideTime)} label={isEgypt || mode === 'arcade' ? 'TIME LEFT' : 'RIDE TIME'}/>
       </div>}
-      {hitFeedback && status === 'running' && (!immersive || isEgypt) && <div key={hitFeedback.sequence} className={`hit-feedback ${hitFeedback.kind}`} role="status" aria-live="polite"><strong>+{hitFeedback.points}</strong><span>{hitFeedback.kind === 'stars' ? 'STARFIELD!' : hitFeedback.kind === 'column' ? 'COLUMN CLEARED!' : hitFeedback.kind === 'ring' ? 'RING CLEARED!' : 'BALLOON POPPED!'}</span></div>}
+      {hitFeedback && status === 'running' && (!immersive || isEgypt) && <div key={hitFeedback.sequence} className={`hit-feedback ${hitFeedback.kind}`} role="status" aria-live="polite"><strong>+{hitFeedback.points}</strong><span>{hitFeedback.kind === 'stars' ? 'ASCENSION!' : hitFeedback.kind === 'column' ? 'COLUMN CLEARED!' : hitFeedback.kind === 'ring' ? 'RING CLEARED!' : 'BALLOON POPPED!'}</span></div>}
       {status === 'running' && !immersive && <div className="target-guide">{!isEgypt && <b>{stats.direction}</b>}<span>{isEgypt ? egyptLabel : stats.target}</span></div>}
       {isRoad && status === 'running' && !immersive && <>
         {passNotice && <div key={passNotice.sequence} className="race-pass" role="status">{passNotice.text}</div>}
@@ -418,7 +418,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
                 <button aria-pressed={challenge} onClick={() => setChallenge(true)}>Star challenge<small>5 minutes</small></button>
                 <button aria-pressed={!challenge} onClick={() => setChallenge(false)}>Explore<small>5 minutes · no points</small></button>
               </div>
-              <p>{challenge ? 'Earn 100 points per 30 seconds at or above goal. Average 100% by 4:30 to open the chamber. Beat it to ascend for 500 more.' : 'Follow the Nile through two temples, past the Sphinx and into the pyramid at your own pace.'}</p>
+              <p>{challenge ? 'Earn 100 points per 30 seconds at or above goal. Average 100% by 4:30 to open the chamber. Beat it to ascend for 500 more.' : 'Follow the Nile through two temples, between twin Sphinxes and into the pyramid at your own pace.'}</p>
             </> : <div className="mode-select" aria-label="Ride mode">
               <button type="button" aria-pressed={mode === 'scenic'} onClick={() => setMode('scenic')}>{isRoad ? 'Group ride' : 'Scenic ride'}<small>Unlimited</small></button>
               <button type="button" aria-pressed={mode === 'arcade'} onClick={() => setMode('arcade')}>{isRoad ? 'Road race' : 'Arcade course'}<small>5 minutes</small></button>

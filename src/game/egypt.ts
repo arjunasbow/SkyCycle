@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { daylightGeometry } from './daylight';
-import { addEgyptRewards, skyTime } from './egypt-rewards';
+import { ascentView } from './egypt-ascent';
+import { addEgyptRewards } from './egypt-rewards';
 import { ASCENT_TIME, type EgyptResult } from './egypt-challenge';
 import type { World } from './world';
 
@@ -10,28 +11,20 @@ const bank = (d: number) => (12 * Math.sin(d / 33) - 6) * (1 - ease(d, 175, 245)
 export function egyptChapter(seconds: number) {
   const d = seconds * EGYPT_SPEED;
   return d < 110 ? 'The Nile' : d < 225 ? 'The river landing' : d < 370 ? 'Temple of the Lotus'
-    : d < 535 ? 'Court of the Sun' : d < 675 ? 'The Great Sphinx' : d < 765 ? 'The pyramid causeway'
+    : d < 572 ? 'Hall of the Sun' : d < 746 ? 'Twin Sphinxes' : d < 765 ? 'The pyramid causeway'
     : d < 840 ? 'The ascending gallery' : 'Chamber of the Stars';
 }
 
 export function egyptView(seconds: number, position: T.Vector3, look: T.Vector3, result?: EgyptResult, reduced = false) {
   const d = seconds * EGYPT_SPEED;
-  const focus = ease(d, 550, 607) * (1 - ease(d, 616, 645));
+  const focus = ease(d, 635, 679) * (1 - ease(d, 688, 717));
   const y = 2.4 + 1.8 * ease(d, 180, 246) - 1.7 * ease(d, 510, 555) + 6 * ease(d, 765, 835);
   position.set(bank(d), y, -d);
   look.set(bank(d + 12) + focus * 14 - 4 * (1 - ease(d, 160, 235)),
-    y + .55 + focus * 9 + 3 * ease(d, 654, 701) * (1 - ease(d, 701, 753))
+    y + .55 + 3.2 * (ease(d,270,287)*(1-ease(d,322,351)) + ease(d,432,455)*(1-ease(d,498,526))) + focus * 9 + 3 * ease(d, 707, 727) * (1 - ease(d, 727, 753))
       + 1.6 * ease(d, 765, 788) * (1 - ease(d, 811, 840)), -d - 12);
   if (result === 'stars' && seconds >= ASCENT_TIME) {
-    if (seconds < skyTime) {
-      const lift = ease(seconds, ASCENT_TIME, skyTime);
-      position.y += lift * (reduced ? 2 : 12);
-      look.y += lift * (reduced ? 5 : 34);
-    } else {
-      const rise = (seconds - skyTime) * (reduced ? 1 : 5);
-      position.set(0,400 + rise,-876);
-      look.set(0,465,-956);
-    }
+    ascentView(seconds,position,look,reduced);
   }
 }
 
@@ -174,10 +167,10 @@ export function createEgypt(): World {
     for (let d=230;d<266;d+=8) palm(s*6,d,9);
     for (let d=281;d<361;d+=8) {
       for (const x of [6,14,22]) column(s*x,d,13,teal);
-      if(s<0) block(0xb27951,-1,.145,d,10,.012,2,0,.32);
+
     }
     block(stone,s*26,6,317,1,12,83);
-    block(stone,s*14,13.8,317,23,1,81);
+
     for(let d=373;d<418;d+=9) {
       palm(s*10,d,7+rand()*5);
       oval(0x298f9b,s*16,.02,d,5,.2,5);
@@ -189,51 +182,96 @@ export function createEgypt(): World {
     }
     for (let d=445;d<=525;d+=10) {
       column(s*17,d,17,blue);
-      if (d>=485) column(s*6,d,17,red);
+      column(s*6,d,17,red);
       block(stone,s*17,18,d,4,1.6,10);
     }
     block(stone,s*21,7,483,2,14,94);
-    for (let d=568;d<756;d+=14) {
+    for (let d=568;d<676;d+=14) {
       block(stone,s*5,.56,d,1.3,1.2,1.3);
       put(peak,gold,s*5,1.55,d,1.3,.8,1.3);
     }
   }
-  for (let d=485;d<=525;d+=10) {
+  for (let d=445;d<=525;d+=10) {
     block(stone,0,18,d,36,1.6,3.6);
     block(blue,0,17.4,d-1.82,36,.26,.1);
     wings(d-2,18,.62);
   }
+  // Raised central roofs admit sunlight through slotted clerestories.
+  const star = new T.Shape();
+  for(let i=0;i<10;i++) {
+    const a=i*Math.PI/5, r=i%2 ? .4 : 1;
+    const x=Math.sin(a)*r, z=Math.cos(a)*r;
+    if(i===0) star.moveTo(x,z); else star.lineTo(x,z);
+  }
+  const ceilingStar = new T.ShapeGeometry(star).rotateX(Math.PI/2);
+  const sunbeams: number[] = [];
+  function roof(start:number,end:number,width:number,y:number,span:number) {
+    const mid=(start+end)/2, length=end-start;
+    for(const s of sides) {
+      block(0x163467,s*(width+6)/2,y,mid,width-6,.8,length);
+      block(stone,s*width,y-1.6,mid,1,3,length);
+      block(stone,s*6,y,mid,1.3,1,length);
+      block(gold,s*5.7,y+3.45,mid,.28,.22,length);
+      for(let d=start;d<end;d+=span) {
+        block(stone,s*6,y+1.9,d,1.1,3.8,1);
+        for(let i=1;i<5;i++) block(shade,s*6,y+1.9,d+i*span/5,.36,3.5,.18);
+      }
+    }
+    block(0x102961,0,y+4,mid,13,.9,length);
+    for(let d=start;d<=end;d+=span) {
+      block(blue,0,y+3.35,d,12,.5,.68);
+      block(gold,0,y+3.08,d,12,.08,.19);
+      // Slanting shafts connect the high windows to stripes on the paving.
+      for(let j=1;j<=3;j++) {
+        const z=-(d+span*j/5);
+        const a=[-6,y+2,z], b=[-6,y+2,z-.72];
+        const c=[3,.15,z-4.1], e=[3,.15,z-5.3];
+        sunbeams.push(...a,...b,...c,...b,...e,...c);
+        block(0xffdf9d,1,.142,-z+3.68,6,.01,.62,0,.24);
+      }
+    }
+    for(let d=start+1;d<end;d+=2) for(let x=-width+1;x<width;x+=2) {
+      put(ceilingStar,gold,x,Math.abs(x)<6 ? y+3.5 : y-.45,d,.49,1,.49);
+    }
+  }
+  roof(275,361,26,13.8,8);
+  roof(438,530,21,19,10);
+  const shafts = new T.BufferGeometry();
+  shafts.setAttribute('position',new T.Float32BufferAttribute(sunbeams,3));
+  scene.add(new T.Mesh(shafts,new T.MeshBasicMaterial({
+    color:0xffe6aa,transparent:true,opacity:.042,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending
+  })));
   // Reclining lion with a striped nemes, brow cobra and ceremonial beard.
-  const x=16;
-  block(shade,x,.54,642,23,1.2,76);
-  oval(0xd99c5a,x,5,650,9,6.6,28);
-  for (const s of sides) {
-    oval(stone,x+s*5.7,3,625,3.4,2.7,17);
-    oval(stone,x+s*5.7,5,635,3.9,6.7,8);
-    for(let j=-1;j<=1;j++) oval(stone,x+s*5.7+j*1.66,2.55,610,1,1.5,3);
+  for (const x of [-16,16]) {
+    block(shade,x,.54,714,23,1.2,76);
+    oval(0xd99c5a,x,5,722,9,6.6,28);
+    for (const s of sides) {
+      oval(stone,x+s*5.7,3,697,3.4,2.7,17);
+      oval(stone,x+s*5.7,5,707,3.9,6.7,8);
+      for(let j=-1;j<=1;j++) oval(stone,x+s*5.7+j*1.66,2.55,682,1,1.5,3);
+    }
+    oval(stone,x,10,705,7,8,8);
+    oval(blue,x,17,704,8,6.4,5.6);
+    for (let j=0;j<21;j++) {
+      const w=8-Math.abs(j-14)*.24;
+      for(const s of sides) block(j%2 ? gold : blue,x+s*(w-1.9),10+j*.55,702,3.8,.56,6);
+    }
+    oval(0xe4aa67,x,16.3,700,4.7,5.45,4.1);
+    for (const s of sides) {
+      oval(ink,x+s*1.86,17,696.2,1.32,.42,.3,s*.12);
+      oval(stone,x+s*1.86,17,696,1,.27,.15);
+      oval(ink,x+s*1.8,17,695.86,.31,.31,.12);
+      oval(ink,x+s*1.9,18,696.45,1.45,.16,.24,s*.12);
+      oval(gold,x+s*4.66,15.7,699,.68,1.54,.8);
+    }
+    oval(0xd6944f,x,16,695.86,.62,1.66,.86);
+    oval(0x873f27,x,14.2,696.14,1.54,.28,.26);
+    put(shaft,blue,x,10.5,697,1,4,1);
+    for(let i=0;i<6;i++) put(shaft,gold,x,9+i*.6,697,1.03,.15,1.03);
+    oval(gold,x,20,699,5.4,.62,3.72);
+    oval(gold,x,21.25,695.45,.54,1.52,.62);
+    oval(red,x,22,694.9,.26,.32,.2);
   }
-  oval(stone,x,10,633,7,8,8);
-  oval(blue,x,17,632,8,6.4,5.6);
-  for (let j=0;j<21;j++) {
-    const w=8-Math.abs(j-14)*.24;
-    for(const s of sides) block(j%2 ? gold : blue,x+s*(w-1.9),10+j*.55,630,3.8,.56,6);
-  }
-  oval(0xe4aa67,x,16.3,628,4.7,5.45,4.1);
-  for (const s of sides) {
-    oval(ink,x+s*1.86,17,624.2,1.32,.42,.3,s*.12);
-    oval(stone,x+s*1.86,17,624,1,.27,.15);
-    oval(ink,x+s*1.8,17,623.86,.31,.31,.12);
-    oval(ink,x+s*1.9,18,624.45,1.45,.16,.24,s*.12);
-    oval(gold,x+s*4.66,15.7,627,.68,1.54,.8);
-  }
-  oval(0xd6944f,x,16,623.86,.62,1.66,.86);
-  oval(0x873f27,x,14.2,624.14,1.54,.28,.26);
-  put(shaft,blue,x,10.5,625,1,4,1);
-  for(let i=0;i<6;i++) put(shaft,gold,x,9+i*.6,625,1.03,.15,1.03);
-  oval(gold,x,20,627,5.4,.62,3.72);
-  oval(gold,x,21.25,623.45,.54,1.52,.62);
-  oval(red,x,22,622.9,.26,.32,.2);
-
 
   for (const [px,d,w] of [[-164,734,182],[192,766,136]]) {
     put(peak,stone,px,w*.33,d,w,w*.66,w);
@@ -246,7 +284,7 @@ export function createEgypt(): World {
   }
   const casing = new T.ConeGeometry(Math.SQRT1_2,1,4,1,true).rotateY(Math.PI/4);
   put(casing,0xffe6bc,0,118/2+12,935,322.72,118,322.72);
-  put(peak,gold,0,125,935,30,11,30);
+  put(casing,gold,0,125,935,30,11,30);
   for (const s of sides) {
     block(shade,s*5.7,6,768,4,12,10);
     block(blue,s*4,5,762.88,.5,10,.3);
@@ -269,7 +307,10 @@ export function createEgypt(): World {
     }
   }
   block(0x512d35,0,5.88,881,40,.5,84);
-  block(blue,0,26,881,40,1,84);
+  // The removable ceiling panel above the beam spans d=866..882.
+  block(blue,0,26,852.5,40,1,27);
+  block(blue,0,26,902.5,40,1,41);
+  for(const s of sides) block(blue,s*13,26,874,14,1,16);
   block(blue,0,16,921,40,21,1);
   for (let i=0;i<180;i++) {
     const x=rand()*36-18, y=7+rand()*18;
@@ -287,7 +328,10 @@ export function createEgypt(): World {
     block(red,s*6,12,915,2,12,2);
     put(peak,gold,s*6,19,915,2,2,2);
   }
-  for(let i=0;i<550;i++) oval(gold,rand()*36-18,25.44,842+rand()*77,.12,.1,.12);
+  for(let i=0;i<550;i++) {
+    const x=rand()*36-18, d=842+rand()*77;
+    if(Math.abs(x)>6 || d<866 || d>882) oval(gold,x,25.44,d,.12,.1,.12);
+  }
   wings(920,19,1.9);
   for(let j=0;j<4;j++) block(j%2?gold:blue,0,6.4+j*.65,914,11-j, .65,11-j);
   put(loop,gold,0,14,913,1.8,2.4,1);
@@ -312,7 +356,8 @@ export function createEgypt(): World {
       for(const {mesh,end} of sections) mesh.visible = d < end + 32;
       boats.forEach((boat,i)=>{boat.visible=d<260; boat.rotation.z=.034*Math.sin(time+i);boat.position.y=.51+.11*Math.sin(time*1.6+i);});
       const inside=ease(d,758,777);
-      sun.intensity=2.15-1.95*inside;
+      const shade = ease(d,268,283)*(1-ease(d,350,366)) + ease(d,431,446)*(1-ease(d,518,534));
+      sun.intensity=2.15-1.95*inside-1.85*shade;
       lamp.intensity=inside*80;
       lamp.position.set(0,4+6*ease(d,765,835),-d-4);
     },
