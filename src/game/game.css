@@ -140,6 +140,21 @@
   pointer-events: none;
 }
 .target-guide { top: 90px; right: 16px; display: flex; align-items: center; gap: 8px; }
+.egypt-place {
+  top: var(--flight-top, 16px);
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: max-content;
+  font-size: 15px;
+  font-weight: 600;
+}
+@media (max-width: 800px) {
+  .egypt-place { top: calc(var(--flight-top, 16px) + 70px); }
+}
+@media (max-width: 540px) {
+  .immersive .egypt-place { top: calc(var(--flight-top) + 116px); }
+}
 .target-guide b { font-size: 20px; }
 .race-sprint { top: 90px; left: 16px; }
 .race-pack {

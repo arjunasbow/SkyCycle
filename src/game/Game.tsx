@@ -1,4 +1,4 @@
-import { ASCENT_TIME, EgyptChallenge, GATE_TIME, routeSeconds, type EgyptResult } from './egypt-challenge';
+import { ASCENT_TIME, COLUMN_COUNT, EgyptChallenge, GATE_TIME, routeSeconds, type EgyptResult } from './egypt-challenge';
 import { skyTime } from './egypt-ascent';
 import { EGYPT_SPEED, egyptView, egyptChapter } from './egypt';
 import { routeX, routeY, CHAPTERS, chapterAt, distanceAt, initialFlow, stepFlow, stepTunnel, tunnelHint } from './kaleidoscope';
@@ -47,7 +47,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
   const [status, setStatus] = useState<PlayStatus>('ready'), statusRef = useRef<PlayStatus>('ready');
   const [challenge, setChallenge] = useState(true);
   const [mode, setMode] = useState<Mode>('arcade'), modeRef = useRef<Mode>('arcade');
-  const [hitFeedback, setHitFeedback] = useState<{ sequence: number; points: number; kind: 'ring' | 'balloon' | 'column' | 'stars' }>();
+  const [hitFeedback, setHitFeedback] = useState<{ sequence: number; points: number; checkpoint?: { pair: number; percent: number }; kind: 'ring' | 'balloon' | 'column' | 'stars' }>();
   const [playRequested, setPlayRequested] = useState(false);
   const [graphicsReady, setGraphicsReady] = useState(false);
   const [graphicsAttempt, setGraphicsAttempt] = useState(0);
@@ -248,10 +248,10 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
             if (isEgypt) {
               flight.elapsed = Math.min(DEFAULT_RIDE_SECONDS, flight.elapsed + 1 / 60);
               if (quest) {
-                quest.step(pace);
+                const checkpoint = quest.step(pace);
                 const points = quest.score - score;
                 score = quest.score;
-                if (points) setHitFeedback({ sequence: ++hitSequence, points, kind: points === 500 ? 'stars' : 'column' });
+                if (checkpoint || points) setHitFeedback({ sequence: ++hitSequence, points, checkpoint, kind: checkpoint ? 'column' : 'stars' });
               }
             } else if (isRoad) {
               stepRace(race, effort, difficultyRef.current, 1 / 60, modeRef.current === 'arcade'); racePose(race, flight);
@@ -396,8 +396,17 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
         </>}
         <Hud value={clock(rideTime)} label={isEgypt || mode === 'arcade' ? 'TIME LEFT' : 'RIDE TIME'}/>
       </div>}
-      {hitFeedback && status === 'running' && (!immersive || isEgypt) && <div key={hitFeedback.sequence} className={`hit-feedback ${hitFeedback.kind}`} role="status" aria-live="polite"><strong>+{hitFeedback.points}</strong><span>{hitFeedback.kind === 'stars' ? 'ASCENSION!' : hitFeedback.kind === 'column' ? 'COLUMN CLEARED!' : hitFeedback.kind === 'ring' ? 'RING CLEARED!' : 'BALLOON POPPED!'}</span></div>}
-      {status === 'running' && !immersive && <div className="target-guide">{!isEgypt && <b>{stats.direction}</b>}<span>{isEgypt ? egyptLabel : stats.target}</span></div>}
+      {hitFeedback && status === 'running' && (!immersive || isEgypt) && <div key={hitFeedback.sequence} className={`hit-feedback ${hitFeedback.kind}`} role="status" aria-live="polite">
+        {hitFeedback.checkpoint ? <>
+          <strong>{hitFeedback.points ? '+' + hitFeedback.points : hitFeedback.checkpoint.percent + '%'}</strong>
+          <span>Pair {hitFeedback.checkpoint.pair}/{COLUMN_COUNT} · {hitFeedback.points ? 'Cleared!' : 'Below goal'}</span>
+        </> : <>
+          <strong>+{hitFeedback.points}</strong>
+          <span>{hitFeedback.kind === 'stars' ? 'ASCENSION!' : hitFeedback.kind === 'ring' ? 'RING CLEARED!' : 'BALLOON POPPED!'}</span>
+        </>}
+      </div>}
+      {status === 'running' && isEgypt && <div className="target-guide egypt-place">{egyptLabel}</div>}
+      {status === 'running' && !isEgypt && !immersive && <div className="target-guide"><b>{stats.direction}</b><span>{stats.target}</span></div>}
       {isRoad && status === 'running' && !immersive && <>
         {passNotice && <div key={passNotice.sequence} className="race-pass" role="status">{passNotice.text}</div>}
         {mode === 'arcade' && stats.elapsed >= 280 && <div className="race-sprint">FINAL SPRINT</div>}
@@ -418,7 +427,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
                 <button aria-pressed={challenge} onClick={() => setChallenge(true)}>Star challenge<small>5 minutes</small></button>
                 <button aria-pressed={!challenge} onClick={() => setChallenge(false)}>Explore<small>5 minutes · no points</small></button>
               </div>
-              <p>{challenge ? 'Earn 100 points per 30 seconds at or above goal. Average 100% by 4:30 to open the chamber. Beat it to ascend for 500 more.' : 'Follow the Nile through two temples, between twin Sphinxes and into the pyramid at your own pace.'}</p>
+              <p>{challenge ? 'Each pair is worth 100 points if you average at least 100% of goal over the preceding 30 seconds. Average 100% by 4:30 to open the chamber. Beat it to ascend for 500 more.' : 'Follow the Nile through two temples, between twin Sphinxes and into the pyramid at your own pace.'}</p>
             </> : <div className="mode-select" aria-label="Ride mode">
               <button type="button" aria-pressed={mode === 'scenic'} onClick={() => setMode('scenic')}>{isRoad ? 'Group ride' : 'Scenic ride'}<small>Unlimited</small></button>
               <button type="button" aria-pressed={mode === 'arcade'} onClick={() => setMode('arcade')}>{isRoad ? 'Road race' : 'Arcade course'}<small>5 minutes</small></button>
