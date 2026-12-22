@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { InstancedMesh, Matrix4 } from 'three';
 import { DEFAULT_CALIBRATION, initialFlight } from './flight';
-import { distanceAt, initialFlow, stepLotusRide } from './kaleidoscope';
+import { distanceAt, initialFlow, routeX, stepLotusRide } from './kaleidoscope';
 import { LOTUS_DISTANCE } from './mandala-encounter';
 import { PaceChallenge } from './pace-challenge';
 import { createWorld } from './world';
@@ -19,16 +19,17 @@ function ride() {
   return { quest, bike, flow, advance };
 }
 
-it('crosses each blue frame at its scoring tick and opens the lotus at exactly goal', () => {
+it('crosses each blue marker at its scoring tick and opens the lotus at exactly goal', () => {
   const { quest, bike, flow, advance } = ride();
   const world = createWorld('low', 'kaleidoscope');
-  const frames = world.scene.getObjectByName('lotus-checkpoints')!;
-  const band = frames.children[0] as InstancedMesh;
+  const markers = world.scene.getObjectByName('lotus-checkpoints') as InstancedMesh;
+  expect(markers.geometry.type).toBe('OctahedronGeometry');
   const matrix = new Matrix4();
-  expect(band.count).toBe(9);
-  for (let i = 0; i < band.count; i++) {
+  expect(markers.count).toBe(9);
+  for (let i = 0; i < markers.count; i++) {
     expect(advance(30, 1)).toEqual([{ index: i+1, percent: 100 }]);
-    band.getMatrixAt(i, matrix);
+    markers.getMatrixAt(i, matrix);
+    expect(matrix.elements[12] - routeX(distanceAt(bike.z))).toBeCloseTo(5.8);
     expect(matrix.elements[14]).toBeCloseTo(bike.z);
     expect(quest.score).toBe(100 * (i+1));
     expect(flow.bloom).toBe(0);
@@ -41,13 +42,13 @@ it('crosses each blue frame at its scoring tick and opens the lotus at exactly g
   expect(flow).toMatchObject({ bloom: 1, score: 900 });
   world.bike.position.set(bike.x, bike.y, bike.z);
   world.updateTunnel!(300, flow, true);
-  expect(frames.visible).toBe(true);
+  expect(markers.visible).toBe(true);
   const heart = world.scene.getObjectByName('lotus-botanical-heart')!;
   expect(heart.userData.aperture).toBe(19);
   world.updateTunnel!(300, {...flow, bloom: 0}, false);
   expect(heart.userData.aperture).toBe(.35);
   world.updateTunnel!(0, initialFlow(), false);
-  expect(frames.visible).toBe(false);
+  expect(markers.visible).toBe(false);
   world.dispose();
 });
 
@@ -61,7 +62,7 @@ it('stays clear of the closed flower below goal and ignores a late sprint', () =
   expect(bike.speed).toBe(0);
 });
 
-it('allows recovery without retroactive frame points or an Egypt ascent bonus', () => {
+it('allows recovery without retroactive marker points or an Egypt ascent bonus', () => {
   const { quest, flow, advance } = ride();
   advance(30, 0);
   advance(270, 1.2);
