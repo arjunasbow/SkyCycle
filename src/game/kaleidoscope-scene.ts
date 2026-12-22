@@ -5,7 +5,7 @@ import type { Quality } from './world';
 import { addParadiseBird } from './paradise-bird';
 import { addLotusHeart } from './lotus-heart';
 import { addMandalaEncounter, encounterGapAt, lotusDistanceAt } from './mandala-encounter';
-import { frameDistance, chamberAt, chapterAt, CHAPTER_LENGTH, corridorRadius, distanceAt, JOURNEY_LENGTH, lotusOpening, routeX, routeY, type FlowState } from './kaleidoscope';
+import { markerDistance, chamberAt, chapterAt, CHAPTER_LENGTH, corridorRadius, distanceAt, JOURNEY_LENGTH, lotusOpening, routeX, routeY, type FlowState } from './kaleidoscope';
 
 // A broad illuminated band sweeps from the distance toward the rider every four seconds.
 // Smooth chapter gates keep the glass and garden quiet, including chapter transitions.
@@ -29,19 +29,17 @@ export function addKaleidoscope(scene: THREE.Scene, quality: Quality) {
   rings.name = 'kaleidoscope-rings'; rings.frustumCulled = false; scene.add(rings);
   const frames = new THREE.InstancedMesh(new THREE.TorusGeometry(1, .012, 4, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), count);
   frames.name = 'kaleidoscope-frames'; frames.frustumCulled = false; scene.add(frames);
-  // The double hexagon distinguishes checkpoints even against blue glass.
-  const checkpoints = new THREE.Group();
+  // A small blue diamond on the right leaves the route and flower unobstructed.
+  const checkpoints = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1),
+    new THREE.MeshBasicMaterial({ color: 0x429aff }), CHECKPOINT_COUNT);
   checkpoints.name = 'lotus-checkpoints';
-  scene.add(checkpoints);
-  for (const [radius, thickness, color] of [[8.6, .48, 0x1261ff], [7.85, .105, 0x93edff]]) {
-    const band = new THREE.InstancedMesh(new THREE.TorusGeometry(radius, thickness, 8, 6),
-      new THREE.MeshBasicMaterial({ color }), CHECKPOINT_COUNT);
-    for (let i = 0; i < CHECKPOINT_COUNT; i++) {
-      const d = frameDistance(i + 1);
-      band.setMatrixAt(i, new THREE.Matrix4().makeTranslation(routeX(d), routeY(d), 110 - d));
-    }
-    checkpoints.add(band);
+  for (let i = 0; i < CHECKPOINT_COUNT; i++) {
+    const d = markerDistance(i + 1);
+    const marker = new THREE.Matrix4().makeScale(.55, 1, .55);
+    marker.setPosition(routeX(d) + 5.8, routeY(d) + .8, 110 - d);
+    checkpoints.setMatrixAt(i, marker);
   }
+  scene.add(checkpoints);
   const glassMaterial = new THREE.ShaderMaterial({
     uniforms: { time: { value: 0 } }, side: THREE.DoubleSide, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 patternUV; void main(){ patternUV=uv; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.0); }',

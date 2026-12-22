@@ -78,10 +78,10 @@ export function stepFlow(flow: FlowState, s: FlightState, dt: number, running = 
   }
 }
 
-// A fixed route keeps each blue frame aligned with its scoring tick. Ease to
+// A fixed route keeps each blue marker aligned with its scoring tick. Ease to
 // a stop facing the flower so even a closed lotus never clips the camera.
 const cruise = 9.4;
-export const frameDistance = (index: number) => index * CHECKPOINT_SECONDS * cruise;
+export const markerDistance = (index: number) => index * CHECKPOINT_SECONDS * cruise;
 
 export function stepLotusRide(quest: PaceChallenge, s: FlightState, flow: FlowState, pace: number) {
   const checkpoint = quest.step(pace);

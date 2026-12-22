@@ -141,19 +141,39 @@
 }
 .target-guide { top: 90px; right: 16px; display: flex; align-items: center; gap: 8px; }
 .ride-place {
+  position: absolute;
   top: var(--flight-top, 16px);
   left: 50%;
-  right: auto;
   transform: translateX(-50%);
   width: max-content;
+  min-height: 40px;
+  display: grid;
+  align-items: center;
+  text-align: center;
+  pointer-events: none;
+  color: #fff;
+  text-shadow: 0 1px 3px #000, 0 0 6px #000b;
   font-size: 15px;
+  line-height: 1.2;
   font-weight: 600;
 }
-@media (max-width: 800px) {
-  .ride-place { top: calc(var(--flight-top, 16px) + 70px); }
+@media (max-width: 700px) {
+  .ride-place { font-size: 13px; max-width: 140px; }
+  .flight-view:has(.ride-place) .flight-hud { gap: 8px; padding-inline: 8px; }
+  .immersive:has(.ride-place) .flight-actions button { font-size: 12px; padding-inline: 9px; }
 }
-@media (max-width: 540px) {
-  .immersive .ride-place { top: calc(var(--flight-top) + 116px); }
+@media (max-width: 600px) {
+  .flight-workspace:not(.immersive) .ride-place {
+    left: auto;
+    right: 10px;
+    transform: none;
+    max-width: calc(100% - 205px);
+  }
+  /* Leave the centre of the controls row free for the chapter on phones. */
+  .immersive:has(.ride-place) .flight-actions { width: 100%; justify-content: space-between; }
+  .immersive .ride-place { max-width: calc(100% - 2 * max(var(--flight-left), var(--flight-right)) - 208px); }
+  .immersive .flight-view:has(.ride-place) .flight-hud { top: calc(var(--flight-top) + 50px); }
+  .immersive .flight-view:has(.ride-place) .flight-warning { top: calc(var(--flight-top) + 112px); }
 }
 .target-guide b { font-size: 20px; }
 .race-sprint { top: 90px; left: 16px; }
@@ -210,7 +230,7 @@
 .hit-feedback { display: grid; animation: hit-fade 1.4s ease-out forwards; }
 .hit-feedback strong { font-size: 36px; line-height: 1; }
 .hit-feedback span { margin-top: 4px; font-size: 11px; }
-.hit-feedback.frame { background: #103f92ef; }
+.hit-feedback.marker { background: #103f92ef; }
 .hit-feedback.balloon { background: #81452eef; }
 .score-changed { animation: score-bump .6s ease-out; }
 @keyframes hit-fade { 75% { opacity: 1; } 100% { opacity: 0; } }
