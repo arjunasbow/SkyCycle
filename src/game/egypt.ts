@@ -11,7 +11,7 @@ const bank = (d: number) => (12 * Math.sin(d / 33) - 6) * (1 - ease(d, 175, 245)
 const riverBend = (d: number) => 90*ease(d, 214, 310);
 export function egyptChapter(seconds: number) {
   const d = seconds * EGYPT_SPEED;
-  return d < 110 ? 'The Nile' : d < 225 ? 'The river landing' : d < 370 ? 'Temple of the Lotus'
+  return d < 110 ? 'Along the Nile' : d < 225 ? 'The river landing' : d < 370 ? 'Temple of the Lotus'
     : d < 572 ? 'Hall of the Sun' : d < 746 ? 'Twin Sphinxes' : d < 765 ? 'The pyramid causeway'
     : d < 840 ? 'The ascending gallery' : 'Chamber of the Stars';
 }
@@ -298,21 +298,22 @@ export function createEgypt(): World {
   block(stone,0,12,769,17,5,13);
   wings(762.25,12,.92);
   // A continuous incline under the camera leads to a lapis and gold sanctuary.
-  for(let d=764;d<841;d++) {
+  // Meet adjacent blocks edge to edge. The chamber jambs start at 839.5.
+  for(let d=764;d<840;d++) {
     const floor=6*ease(d,765,835);
-    block(0x794634,0,floor-.13,d,8,.54,1.04);
-    block(0x492836,0,floor+9,d,9,1,1.05);
+    block(0x794634,0,floor-.13,d,8,.54,1);
+    block(0x492836,0,floor+9,d,9,1,1);
     for(const s of sides) {
-      block(d%4 ? 0x9e5734 : 0xb7713e,s*4,floor+4,d,1,10,1.01);
-      for(let j=0;j<4;j++) block(j%2?0x75372a:0xa7542e,s*(3.25-j*.4),floor+5.6+j*.85,d,.8,.86,1.01);
-      block(gold,s*3.46,floor+.64,d,.16,.12,1.02);
+      block(d%4 ? 0x9e5734 : 0xb7713e,s*4,floor+4,d,1,10,1);
+      for(let j=0;j<4;j++) block(j%2?0x75372a:0xa7542e,s*(3.25-j*.4),floor+5.6+j*.85,d,.8,.86,1);
+      block(gold,s*3.46,floor+.64,d,.16,.12,1);
       if(d%7===0) {
         put(cup,gold,s*3,floor+2,d,.55,.55,.55);
         oval(0xffcc48,s*3,floor+2.7,d,.27,.68,.27);
       }
     }
   }
-  block(0x512d35,0,5.88,881,40,.5,84);
+  block(0x512d35,0,5.88,881.25,40,.5,83.5);
   // The removable ceiling panel above the beam spans d=866..882.
   block(blue,0,26,852.5,40,1,27);
   block(blue,0,26,902.5,40,1,41);
@@ -330,7 +331,7 @@ export function createEgypt(): World {
     block(0x512d35,s*19,16,881,1,21,84);
     block(blue,s*11,16,840,15,21,1);
     for(let d=848;d<917;d+=11) column(s*10,d,19,blue,6);
-    block(gold,s*3.5,6.17,875,.16,.08,70);
+    block(gold,s*3.46,6.17,874.75,.16,.08,70.5);
     block(red,s*6,12,915,2,12,2);
     put(peak,gold,s*6,19,915,2,2,2);
   }

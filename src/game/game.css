@@ -140,6 +140,21 @@
   pointer-events: none;
 }
 .target-guide { top: 90px; right: 16px; display: flex; align-items: center; gap: 8px; }
+.ride-place {
+  top: var(--flight-top, 16px);
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: max-content;
+  font-size: 15px;
+  font-weight: 600;
+}
+@media (max-width: 800px) {
+  .ride-place { top: calc(var(--flight-top, 16px) + 70px); }
+}
+@media (max-width: 540px) {
+  .immersive .ride-place { top: calc(var(--flight-top) + 116px); }
+}
 .target-guide b { font-size: 20px; }
 .race-sprint { top: 90px; left: 16px; }
 .race-pack {
@@ -195,6 +210,7 @@
 .hit-feedback { display: grid; animation: hit-fade 1.4s ease-out forwards; }
 .hit-feedback strong { font-size: 36px; line-height: 1; }
 .hit-feedback span { margin-top: 4px; font-size: 11px; }
+.hit-feedback.frame { background: #103f92ef; }
 .hit-feedback.balloon { background: #81452eef; }
 .score-changed { animation: score-bump .6s ease-out; }
 @keyframes hit-fade { 75% { opacity: 1; } 100% { opacity: 0; } }

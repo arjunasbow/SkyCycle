@@ -15,9 +15,9 @@ export function addLotusHeart(lotus: THREE.Group, quality: Quality, petalGeometr
   const tips = new THREE.InstancedMesh(sphere, new THREE.MeshLambertMaterial({ color: 0xd2ad4b }), stamenCount); tips.name = 'lotus-pollen-tips'; root.add(tips);
   const crown = new THREE.InstancedMesh(petalGeometry, new THREE.MeshLambertMaterial({ color: 0xe5a2bb, side: THREE.DoubleSide }), quality === 'low' ? 20 : 32); crown.name = 'lotus-inner-petal-crown'; root.add(crown);
   const dummy = new THREE.Object3D(); let previous = NaN;
-  return { update(distanceTo: number, opening: number) {
+  return { update(distanceTo: number, opening: number, bloom?: number) {
     // The seed head is readable at a distance; its heart opens before the rider reaches it.
-    const aperture = .35 + THREE.MathUtils.smoothstep(180 - distanceTo, 0, 140) * 18.65;
+    const aperture = .35 + (bloom ?? THREE.MathUtils.smoothstep(180 - distanceTo, 0, 140)) * 18.65;
     if (Math.abs(previous - aperture) < .001 && root.userData.opening === opening) return;
     previous = aperture; root.userData.aperture = aperture; root.userData.opening = opening;
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= segments; i++) {

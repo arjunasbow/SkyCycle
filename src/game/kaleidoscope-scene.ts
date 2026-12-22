@@ -1,10 +1,11 @@
+import { CHECKPOINT_COUNT } from './pace-challenge';
 import * as THREE from 'three';
 import { companionOffset } from './companion-motion';
 import type { Quality } from './world';
 import { addParadiseBird } from './paradise-bird';
 import { addLotusHeart } from './lotus-heart';
 import { addMandalaEncounter, encounterGapAt, lotusDistanceAt } from './mandala-encounter';
-import { chamberAt, chapterAt, CHAPTER_LENGTH, corridorRadius, distanceAt, JOURNEY_LENGTH, lotusOpening, routeX, routeY, type FlowState } from './kaleidoscope';
+import { frameDistance, chamberAt, chapterAt, CHAPTER_LENGTH, corridorRadius, distanceAt, JOURNEY_LENGTH, lotusOpening, routeX, routeY, type FlowState } from './kaleidoscope';
 
 // A broad illuminated band sweeps from the distance toward the rider every four seconds.
 // Smooth chapter gates keep the glass and garden quiet, including chapter transitions.
@@ -28,6 +29,19 @@ export function addKaleidoscope(scene: THREE.Scene, quality: Quality) {
   rings.name = 'kaleidoscope-rings'; rings.frustumCulled = false; scene.add(rings);
   const frames = new THREE.InstancedMesh(new THREE.TorusGeometry(1, .012, 4, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), count);
   frames.name = 'kaleidoscope-frames'; frames.frustumCulled = false; scene.add(frames);
+  // The double hexagon distinguishes checkpoints even against blue glass.
+  const checkpoints = new THREE.Group();
+  checkpoints.name = 'lotus-checkpoints';
+  scene.add(checkpoints);
+  for (const [radius, thickness, color] of [[8.6, .48, 0x1261ff], [7.85, .105, 0x93edff]]) {
+    const band = new THREE.InstancedMesh(new THREE.TorusGeometry(radius, thickness, 8, 6),
+      new THREE.MeshBasicMaterial({ color }), CHECKPOINT_COUNT);
+    for (let i = 0; i < CHECKPOINT_COUNT; i++) {
+      const d = frameDistance(i + 1);
+      band.setMatrixAt(i, new THREE.Matrix4().makeTranslation(routeX(d), routeY(d), 110 - d));
+    }
+    checkpoints.add(band);
+  }
   const glassMaterial = new THREE.ShaderMaterial({
     uniforms: { time: { value: 0 } }, side: THREE.DoubleSide, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 patternUV; void main(){ patternUV=uv; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.0); }',
@@ -114,6 +128,7 @@ export function addKaleidoscope(scene: THREE.Scene, quality: Quality) {
   const batches = [rings, frames, glass, ribbons, lights, beacons];
   return { update(time: number, bike: THREE.Vector3, flow: FlowState, reduced: boolean) {
     const distance = distanceAt(bike.z), first = Math.floor((distance - 60) / 5) * 5;
+    checkpoints.visible = flow.bloom !== undefined;
     glassMaterial.uniforms.time.value = reduced ? 0 : time;
     ribbons.visible = flow.charge >= 15;
     for (let i = 0; i < 48; i++) {
@@ -154,8 +169,9 @@ export function addKaleidoscope(scene: THREE.Scene, quality: Quality) {
     (dust.material as THREE.PointsMaterial).size = flow.charge >= 30 ? .35 : .22;
     const lotusDistance = lotusDistanceAt(distance);
     lotus.position.set(routeX(lotusDistance), routeY(lotusDistance), 110 - lotusDistance);
-    const opening = lotusOpening(lotusDistance - distance, flow.charge);
-    lotusHeart.update(lotusDistance - distance, opening);
+    const opening = flow.bloom ?? lotusOpening(lotusDistance - distance, flow.charge);
+    petalCore.emissive.setHex(0xff548e).multiplyScalar((flow.bloom ?? 0) * .38);
+    lotusHeart.update(lotusDistance - distance, opening, flow.bloom);
     for (let i = 0; i < petals.length; i++) {
       const p = petals[i]; p.position.y = 5 + opening * (p.userData.layer ? 19 : 22); p.rotation.x = -1.35 + opening * (p.userData.layer ? 1.6 : 1.8);
     }

@@ -16,7 +16,7 @@ describe('Ancient Egypt', () => {
       const name = egyptChapter(t);
       if (chapters[chapters.length - 1] !== name) chapters.push(name);
     }
-    expect(chapters).toEqual(['The Nile', 'The river landing', 'Temple of the Lotus',
+    expect(chapters).toEqual(['Along the Nile', 'The river landing', 'Temple of the Lotus',
       'Hall of the Sun', 'Twin Sphinxes', 'The pyramid causeway', 'The ascending gallery', 'Chamber of the Stars']);
     expect(eye.toArray()).toEqual([0, 8.5, -900]);
   });
