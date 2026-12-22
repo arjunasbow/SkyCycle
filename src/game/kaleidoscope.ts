@@ -1,4 +1,5 @@
-import { BIKE_HIT_HEIGHT, clamp, courseEffortHint, stepFlight, type FlightState } from './flight';
+import { CHECKPOINT_SECONDS, GATE_TIME, type PaceChallenge } from './pace-challenge';
+import { DEFAULT_RIDE_SECONDS, BIKE_HIT_HEIGHT, clamp, courseEffortHint, stepFlight, type FlightState } from './flight';
 
 // Distances are continuous; recycling visuals never changes the rider's coordinates.
 export const CHAPTER_LENGTH = 720;
@@ -35,6 +36,7 @@ export function stepTunnel(s: FlightState, effort: number, dt: number) {
   stepFlight(s, { steer, pitch: 0 }, effort, dt, 4);
 }
 export interface FlowState {
+  bloom?: number; // Undefined in unlimited Scenic mode.
   score: number; inside: boolean; streak: number; charge: number; outside: number;
   accumulated: number; multiplier: number; ripple: number; wave: number; lastLotus: number;
 }
@@ -57,15 +59,47 @@ export function stepFlow(flow: FlowState, s: FlightState, dt: number, running = 
     flow.streak += dt; flow.charge = Math.min(30, flow.charge + dt);
     flow.multiplier = Math.max(flow.multiplier, flow.streak + 1e-8 >= FLOW.tripleAt ? 3 : flow.streak + 1e-8 >= FLOW.doubleAt ? 2 : 1);
     if (before < 30 && flow.streak >= 30) flow.wave = s.elapsed;
-    flow.accumulated += dt;
-    if (flow.accumulated + 1e-8 >= FLOW.interval) { flow.accumulated = Math.max(0, flow.accumulated - FLOW.interval); flow.score += FLOW.points * flow.multiplier; }
+    if (flow.bloom === undefined) {
+      flow.accumulated += dt;
+      if (flow.accumulated + 1e-8 >= FLOW.interval) {
+        flow.accumulated = Math.max(0, flow.accumulated - FLOW.interval);
+        flow.score += FLOW.points * flow.multiplier;
+      }
+    }
   } else {
     flow.outside += dt; flow.charge = Math.max(0, flow.charge - dt * FLOW.drain);
     if (flow.outside + 1e-8 >= FLOW.resetAfter) { flow.streak = 0; flow.multiplier = 1; }
   }
+  if (flow.bloom !== undefined) return;
   const d = distanceAt(s.z), encounter = Math.floor((d - 2760) / JOURNEY_LENGTH);
   if (encounter >= 0 && encounter > flow.lastLotus) {
     flow.lastLotus = encounter;
     if (inside && activeInput && flow.charge >= 15) { flow.score += FLOW.lotusBonus * flow.multiplier; flow.wave = s.elapsed; }
   }
+}
+
+// A fixed route keeps each blue frame aligned with its scoring tick. Ease to
+// a stop facing the flower so even a closed lotus never clips the camera.
+const cruise = 9.4;
+export const frameDistance = (index: number) => index * CHECKPOINT_SECONDS * cruise;
+
+export function stepLotusRide(quest: PaceChallenge, s: FlightState, flow: FlowState, pace: number) {
+  const checkpoint = quest.step(pace);
+  s.elapsed = quest.elapsed;
+  const finale = DEFAULT_RIDE_SECONDS - GATE_TIME;
+  const t = clamp((s.elapsed - GATE_TIME) / finale, 0, 1);
+  const d = cruise * (Math.min(s.elapsed, GATE_TIME) + finale / 3 * (1 - (1 - t) ** 3));
+  s.speed = cruise * (1 - t) ** 2;
+  s.x = routeX(d);
+  s.y = routeY(d) - BIKE_HIT_HEIGHT;
+  s.z = 110 - d;
+  s.heading = Math.atan2(routeX(d + 1) - routeX(d - 1), 2);
+  s.pitch = Math.atan2(routeY(d + 1) - routeY(d - 1), 2);
+  s.thrust = clamp(pace, 0, 1.5);
+  const bloom = Math.min(1, t * 1.4);
+  flow.bloom = quest.qualified ? bloom * bloom * (3 - 2 * bloom) : 0;
+  stepFlow(flow, s, 1 / 60, true, pace > 0);
+  flow.score = quest.score;
+  if (checkpoint && checkpoint.percent >= 100) flow.ripple = s.elapsed;
+  return checkpoint;
 }

@@ -30,7 +30,7 @@ describe('Star challenge', () => {
       if (pass) passes.push({tick, ...pass});
     }
     expect(passes).toEqual(Array.from({length:9}, (_,i) => ({
-      tick: (i+1)*1800, pair: i+1, percent: i===0 ? 120 : i===1 ? 99.9 : 100
+      tick: (i+1)*1800, index: i+1, percent: i===0 ? 120 : i===1 ? 99.9 : 100
     })));
     expect(quest.columns).toBe(8);
     expect(quest.percent).toBeGreaterThan(100);

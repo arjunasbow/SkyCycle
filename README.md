@@ -223,7 +223,11 @@ A local Edge browser smoke check verified visible asphalt after fixing a GLSL re
 
 ## Kaleidoscope
 
-Choose **Kaleidoscope** from the **World** menu. The selection is remembered. Choose a five-minute Arcade course or an unlimited Scenic ride.
+Choose **Kaleidoscope** from the **World** menu. The selection is remembered. Choose the five-minute **Lotus Challenge** or an unlimited **Scenic ride**.
+
+**Lotus Challenge** follows the centre of the tunnel automatically. A double blue hexagon marks each 30-second stretch. Average at least your comfortable power (or reference cadence for cadence-only bikes) during that stretch to earn 100 points, up to 900. The display shows your running average against goal, score, remaining time and current chapter. A missed frame shows the percentage for that stretch. Stronger stretches can make up for a miss in the overall average. At 4:30 the average locks and the lotus blooms if you reached 100%. The last 30 seconds give you a clear view of the flower and time to cool down. Thrust gain and Scenic multipliers do not affect challenge points.
+
+### Unlimited Scenic ride
 
 Horizontal steering follows the luminous corridor automatically. Your calibrated comfortable effort is level flight; add a little effort to climb and ease off slightly to descend. The existing W/RPM guidance anticipates the route. Tilt and manual pitch are ignored here, and the camera never rolls. Riding above or below the corridor takes you into safe darkness: follow the visible tunnel and adjust effort to return. There are no collisions or restarts.
 
