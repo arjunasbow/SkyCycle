@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import type { Quality } from './world';
 import { andromedaTexture } from './andromeda';
-import { JOURNEY_LENGTH, routeX, routeY } from './kaleidoscope';
+import { LOTUS_DISTANCE, JOURNEY_LENGTH, routeX, routeY } from './kaleidoscope';
 export const MANDALA_DISTANCE = 1380;
 export const mandalaDistanceAt = (distance: number) => Math.floor((distance + 250) / JOURNEY_LENGTH) * JOURNEY_LENGTH + MANDALA_DISTANCE;
-export const LOTUS_DISTANCE = 2760;
+export { LOTUS_DISTANCE } from './kaleidoscope';
 export const lotusDistanceAt = (distance: number) => Math.max(0, Math.ceil((distance - LOTUS_DISTANCE - 220) / JOURNEY_LENGTH)) * JOURNEY_LENGTH + LOTUS_DISTANCE;
 /** Smooth openings wrap across laps, but do not start a new ride inside a past encounter. */
 function encounterGap(distance: number, centre: number) {
@@ -61,7 +61,7 @@ export function addMandalaEncounter(scene: THREE.Scene, quality: Quality) {
   const texture = andromedaTexture(quality);
   const disk = new THREE.Mesh(new THREE.PlaneGeometry(190, 76), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
   disk.name = 'andromeda-dusty-disk'; disk.position.z = -.6; galaxy.add(disk);
-  return { update(distance: number, time: number, reduced: boolean) {
+  return { galaxy, mandala, disk, stars, update(distance: number, time: number, reduced: boolean) {
     const encounter = mandalaDistanceAt(distance);
     mandala.position.set(routeX(encounter), routeY(encounter), 110 - encounter);
     // Face the incoming route while keeping the centre exactly on the playable path.

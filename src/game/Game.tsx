@@ -2,7 +2,7 @@ import { PaceChallenge, CHECKPOINT_COUNT } from './pace-challenge';
 import { ASCENT_TIME, EgyptChallenge, GATE_TIME, routeSeconds, type EgyptResult } from './egypt-challenge';
 import { skyTime } from './egypt-ascent';
 import { EGYPT_SPEED, egyptView, egyptChapter } from './egypt';
-import { stepLotusRide, routeX, routeY, CHAPTERS, chapterAt, distanceAt, initialFlow, stepFlow, stepTunnel, tunnelHint } from './kaleidoscope';
+import { DAWN_BONUS, LOTUS_PASS, stepLotusRide, routeX, routeY, CHAPTERS, chapterAt, distanceAt, initialFlow, stepFlow, stepTunnel, tunnelHint } from './kaleidoscope';
 import { RideRecorder } from '../diary/rides';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -276,7 +276,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
             } else if (lotus) {
               const checkpoint = stepLotusRide(lotus, flight, flow, pace);
               if (checkpoint) setHitFeedback({ sequence: ++hitSequence, points: lotus.score - score, checkpoint, kind: 'marker' });
-              score = lotus.score;
+              score = flow.score;
             } else if (isTunnel) {
               stepTunnel(flight, effort, 1 / 60); stepFlow(flow, flight, 1 / 60, true, effort > 0); score = flow.score;
             } else {
@@ -329,12 +329,19 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
           const distance = distanceAt(flight.z), flower = lotusGapAt(distance) > .1;
           const encounter = flower ? lotusDistanceAt(distance) : mandalaDistanceAt(distance), ahead = encounter - distance;
           if (lotus) {
+            // Restore the normal field of view as the rider enters the flower.
+            const exit = lotus.qualified ? THREE.MathUtils.smoothstep(flight.elapsed, 275, LOTUS_PASS) : 0;
             // Keep the full flower in view, including on narrow portrait screens.
-            const zoom = 1 + (.8 * Math.min(1, camera.aspect) - 1) * THREE.MathUtils.smoothstep(distance, 2280, 2520);
+            const zoom = 1 + (.8 * Math.min(1, camera.aspect) - 1) * THREE.MathUtils.smoothstep(distance, 2280, 2520) * (1 - exit);
             if (camera.zoom !== zoom) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
           }
           const focus = (flower ? lotusGapAt(distance) : mandalaGapAt(distance)) * THREE.MathUtils.smoothstep(ahead, 20, 100);
           encounterLook.set(routeX(encounter), routeY(encounter), 110 - encounter); targetLook.lerp(encounterLook, focus);
+          if (lotus?.qualified) {
+            const exit = THREE.MathUtils.smoothstep(flight.elapsed, 279, LOTUS_PASS);
+            encounterLook.set(flight.x, flight.y + 3, flight.z - 65);
+            targetLook.lerp(encounterLook, exit);
+          }
         } else {
         targetCamera.set(flight.x - Math.sin(flight.heading) * 18, flight.y + 8, flight.z + Math.cos(flight.heading) * 18);
         targetLook.set(flight.x + Math.sin(flight.heading) * 28, flight.y + 3 + flight.pitch * 14, flight.z - Math.cos(flight.heading) * 28);
@@ -355,7 +362,9 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
           else if (isRoad) setStats({ speed: race.speed * 3.6, altitude: 0, score: 0, elapsed: race.elapsed, effortHint: guidance.effort, target: guidance.target, direction: '>', position: racePosition(race), distance: race.distance, rivals: race.riders.map(r => ({ name: r.name, gap: r.distance - race.distance })) });
           else if (lotus) {
             const d = distanceAt(flight.z);
-            const target = lotusGapAt(d) > .5 ? 'Lotus Chamber' : mandalaGapAt(d) > .5 ? 'Mandala Chamber' : CHAPTERS[chapterAt(d)];
+            const target = lotus.qualified && flight.elapsed >= LOTUS_PASS + 1
+              ? flight.elapsed >= 294 ? 'The Cosmic Dawn' : 'Beyond the Lotus'
+              : lotusGapAt(d) > .5 ? 'Lotus Chamber' : mandalaGapAt(d) > .5 ? 'Mandala Chamber' : CHAPTERS[chapterAt(d)];
             setStats({ ...challengeStats(), speed: flight.speed * 3.6, altitude: flight.y, score, elapsed: flight.elapsed, effortHint: 1, target, direction: '' });
           }
           else if (isTunnel) setStats({ speed: flight.speed * 3.6, altitude: flight.y, score, elapsed: flight.elapsed, effortHint: tunnelHint(flight), target: lotusGapAt(distanceAt(flight.z)) > .5 ? 'Lotus chamber | Through the unfolding flower' : mandalaGapAt(distanceAt(flight.z)) > .5 ? 'Mandala chamber | Follow the open centre' : `${CHAPTERS[chapterAt(distanceAt(flight.z))]} | ${flow.inside ? 'Follow the light' : 'Return to the glowing corridor'}`, direction: tunnelHint(flight) > 1.025 ? '\u2191' : tunnelHint(flight) < .975 ? '\u2193' : '\u2192', flow: flow.charge, multiplier: flow.multiplier, inside: flow.inside });
@@ -385,7 +394,8 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
     : stats.result === 'stars' && stats.elapsed >= ASCENT_TIME ? stats.elapsed >= skyTime ? 'Celestial realm · +500' : 'Beam of light'
     : stats.elapsed >= GATE_TIME && stats.elapsed < 280 && challenge ? 'Gate unlocked'
     : egyptChapter(stats.elapsed);
-  const lotusLabel = stats.elapsed < GATE_TIME ? 'Lotus Challenge'
+  const dawn = lotusRide && stats.elapsed >= DEFAULT_RIDE_SECONDS && (stats.average ?? 0) >= 100;
+  const lotusLabel = dawn ? '+' + DAWN_BONUS + ' bonus' : stats.elapsed < 281 ? 'Lotus Challenge'
     : (stats.average ?? 0) >= 100 ? 'Lotus opened' : 'Lotus stayed closed';
   const rideSummary = lotusRide || (isEgypt && challenge)
     ? `${lotusRide ? lotusLabel : egyptLabel} · ${stats.average ?? 0}% of goal · ${stats.columns ?? 0}/${CHECKPOINT_COUNT} ${lotusRide ? 'markers' : 'columns'} · ${stats.score} points`
@@ -442,9 +452,9 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
         <div className="flight-warning" role="status">Screen may sleep. Check Auto-Lock or Bluefy settings.</div>}
       {state.dataWarning && status === 'running' && !bikeWarning && <div role="alert" className="flight-warning measurement-warning">Bike data rejected. Check the FTMS layout in Bike diagnostics.</div>}
       {bikeWarning && status === 'running' && <div className="flight-warning"><span role="status">{bikeWarning}</span>{canChooseBike && <button onClick={chooseBike}>Choose bike</button>}{state.status !== 'connected' && <button onClick={simulate}>Use simulation</button>}</div>}
-      {!showSettings && (status !== 'running' || error) && <div className={status === 'finished' ? 'flight-overlay ride-finished' : 'flight-overlay'}>
+      {!showSettings && (status !== 'running' || error) && <div className={status === 'finished' ? dawn ? 'flight-overlay ride-finished dawn-finish' : 'flight-overlay ride-finished' : 'flight-overlay'}>
         <div className="ride-menu">
-          <h2>{error ? 'Graphics unavailable' : status === 'finished' ? 'Ride complete' : status === 'paused' ? 'Ride paused' : WORLD_NAMES[environment]}</h2>
+          <h2>{error ? 'Graphics unavailable' : status === 'finished' ? dawn ? 'The Cosmic Dawn' : 'Ride complete' : status === 'paused' ? 'Ride paused' : WORLD_NAMES[environment]}</h2>
           {error && <p role="alert">{error}</p>}
           {!error && status === 'finished' && <p>{rideSummary} · {clock(stats.elapsed)}</p>}
           {!error && status === 'ready' && <>
@@ -460,7 +470,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
             </div>}
             {isRoad && <label className="race-pace">Pack pace<select value={difficulty} onChange={e => setDifficulty(e.target.value as RaceDifficulty)}><option value="gentle">Gentle</option><option value="moderate">Moderate</option><option value="challenging">Challenging</option></select></label>}
           </>}
-          {!error && status === 'ready' && lotusRide && <p>Each blue marker earns 100 points if you average your goal or higher for 30 seconds. Average at least 100% by 4:30 to open the lotus.</p>}
+          {!error && status === 'ready' && lotusRide && <p>Each blue marker earns 100 points if you average your goal or higher for 30 seconds. Average at least 100% by 4:30 to fly through the lotus and finish for 500 bonus points.</p>}
           {!error && status === 'ready' && <p>{(isEgypt && challenge || lotusRide) && effortUnit === 'RPM' ? <>Cadence goal <strong>{calibration.referenceCadence} RPM</strong></> : <>Comfortable power <strong>{calibration.referenceWatts} W</strong></>}</p>}
           <div className="ride-actions">
             {error ? <button className="primary" onClick={() => {

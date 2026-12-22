@@ -364,3 +364,14 @@
 .power-buttons button.secondary { width: 36px; min-height: 40px; padding: 0; font-size: 18px; touch-action: manipulation; }
 .power-buttons strong { white-space: nowrap; }
 .power-setting small { font-size: 11px; }
+
+.dawn-finish .ride-menu {
+  place-self: safe end center;
+  width: fit-content;
+  padding: 10px 18px;
+  color: #fff;
+  background: #070e24cb;
+  box-shadow: none;
+}
+.dawn-finish .ride-menu h2 { color: #ffdf9c; font-size: 20px; margin-bottom: 4px; }
+.dawn-finish .ride-menu p { margin-bottom: 6px; }
