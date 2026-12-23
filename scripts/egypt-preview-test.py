@@ -38,7 +38,7 @@ def verify_files(context, base):
 def simulate(page, url, output, smoke):
     failures, loaded = [], []
     page.on("pageerror", lambda e: failures.append(str(e)))
-    page.on("console", lambda m: failures.append(m.text) if m.type == "error" else None)
+    page.on("console", lambda m: failures.append((m.text, m.location)) if m.type == "error" else None)
     page.on("response", lambda r: (failures if r.status >= 400 else loaded).append(r.url))
     page.on("requestfailed", lambda r: failures.append(r.url))
     page.goto(url)
