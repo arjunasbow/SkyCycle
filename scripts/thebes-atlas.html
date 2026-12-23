@@ -1,0 +1,280 @@
+<!doctype html>
+<meta charset="UTF-8">
+<title>Thebes pigment study</title>
+<p>Open locally in Chromium and save the generated texture to src/game/akhetaten/</p>
+<button onclick="save()">Download thebes-paint.webp</button><br>
+<canvas id="paint" width="2048" height="2048" style="width:min(100%,1024px)"></canvas>
+<script>
+// All paths are original. The glyphs are a decorative vocabulary, not transcribed texts.
+// Layout is in pixels from the top left. The matching UV windows are in thebes.ts.
+const ctx=paint.getContext('2d',{willReadFrequently:true});
+const ink='#4c302b', red='#9e3421', skin='#bd5a35', ground='#f4ddba', flax='#ffefcf',
+  gold='#e6ac45', ochre='#b87432', lapis='#204365', turquoise='#248989', blue='#28658b',
+  green='#356558', black='#242538', sand='#ebca9c';
+let state=730;
+const random=()=> (state=state*16807%2147483647)/2147483647;
+ctx.lineCap='round';ctx.lineJoin='round';
+function at(x,y,w,h,body){
+  ctx.save();ctx.translate(x,y);ctx.scale(w,h);body();ctx.restore();
+}
+function rect(x,y,w,h,col){ctx.fillStyle=col;ctx.fillRect(x,y,w,h)}
+function shape(d,color=null,width=3,stroke=ink){
+  const path = typeof d==='string'?new Path2D(d):d;
+  if(color){ctx.fillStyle=color;ctx.fill(path)}
+  if(width){ctx.lineWidth=width;ctx.strokeStyle=stroke;ctx.stroke(path)}
+}
+function ellipse(x,y,rx,ry,c,width=2,s=ink){
+  const p=new Path2D();p.ellipse(x,y,rx,ry,0,0,Math.PI*2);shape(p,c,width,s);
+}
+function motif(x,y,w,h,i){
+  at(x,y,w/64,h/64,()=>{
+    switch(i%10) {
+    case 0:
+      ellipse(32,32,28,28,red,4);ellipse(32,32,12,12,gold);break;
+    case 1:
+      shape('M32 63V27 M9 30H55 M32 30C-13 -6 76 -6 32 30',null,10,ink);
+      shape('M32 63V27 M9 30H55 M32 30C-13 -6 76 -6 32 30',null,6,gold);break;
+    case 2:
+      shape('M4 23 Q24 4 46 20 L60 13 L48 24 Q26 47 4 23 M20 36 Q36 71 42 46 Q35 47 37 52 M22 36 L20 59 M3 15 Q24 0 42 11 L59 5',flax,4,lapis);
+      ellipse(26,24,7,9,black);break;
+    case 3:
+      shape('M4 14 Q13 12 16 6 Q24 0 29 13 Q40 34 61 47 L59 51 Q45 48 36 45 Q7 53 16 13Z',lapis);
+      shape('M22 20 Q47 31 51 41 Q26 42 22 20',blue,2,gold);
+      shape('M22 45 L21 58H13 M32 46 L36 58 H28',null,3,ink);
+      ellipse(21,10,2.4,2.4,flax,0);break;
+    case 4:
+      for(let j=12;j<51;j+=15)at(0,j,1,1,()=>shape('M3 9 L12 1L22 9L32 1L42 9L52 1L61 9',null,5,blue));break;
+    case 5:
+      shape('M5 38 Q7 13 32 13 Q57 13 59 38Z',gold);
+      rect(4,45,56,8,red);break;
+    case 6:
+      shape('M28 61V36 Q13 35 6 13 Q22 17 32 3 Q42 17 58 13 Q50 36 36 36 V61Z',green);
+      shape('M20 17L32 35L44 17',null,4,flax);break;
+    case 7:
+      shape('M29 61L28 9L34 3L35 61Z',green);
+      for(let j=18;j<49;j+=9)rect(10,j,43,5,j%2?red:lapis);break;
+    case 8:
+      shape('M8 60 L48 56 Q48 50 42 48 Q37 28 40 14 Q38 2 29 4 Q12 6 14 29 Q4 47 6 55 M13 16L4 25L16 23 M23 29Q27 46 37 49',ochre);
+      ellipse(20,16,3,4,black);ellipse(32,16,3,4,black);break;
+    case 9:
+      shape('M9 29H55 Q47 46 32 46Q17 46 9 29',blue);
+      rect(5,16,54,6,red);rect(14,48,36,6,green);break;
+    }
+  });
+}
+function glyphs(x,y,w,h,count,seed){
+  rect(x,y,w,h,'#fff6db2f');
+  for(let i=0;i<count;i++)motif(x+w*.13,y+(i+.06)*h/count,w*.74,h/count*.84,(seed+3*i+Math.floor(i/5))%10);
+  rect(x,y,w*.032,h,ochre);rect(x+w*.968,y,w*.032,h,ochre);
+}
+function cartouche(x,y,w,h,seed){
+  let p=new Path2D();p.roundRect(x,y,w,h,w*.47);
+  shape(p,ground,w*.13,ink);shape(p,null,w*.09,gold);
+  rect(x-w*.1,y+h,w*1.2,w*.12,ink);rect(x-w*.1,y+h,w*1.2,w*.065,gold);
+  glyphs(x+w*.12,y+w*.3,w*.76,h-w*.57,6,seed);
+}
+function border(x,y,w,h,n){
+  rect(x,y,w,h,ink);
+  for(let i=0;i<n;i++)rect(x+(i+.075)*w/n,y+h*.17,w/n*.85,h*.66,[turquoise,flax,red,gold][i%4]);
+}
+function flower(x,y,w,h){
+  at(x,y,w/100,h/100,()=>{
+    shape('M48 99 Q29 65 4 34 Q45 46 50 4 Q55 46 96 34 Q71 65 52 99Z',blue);
+    shape('M48 91 L24 25 Q44 34 50 5 Q56 34 76 25 L52 91Z',turquoise);
+    shape('M50 99 L39 41 L50 4 L61 41Z',flax);
+    shape('M38 81L50 99L62 81L50 92Z',gold);
+  });
+}
+function collar(x,y,w,h) {
+  at(x,y,w/210,h/97,()=>{
+    const d='M0 5 Q98 155 210 5';
+    shape(d,null,31,ink);
+    for(const [dy,c] of [[-12,gold],[-6,blue],[0,turquoise],[6,red],[12,gold]])
+      at(0,dy,1,1,()=>shape(d,null,4.7,c));
+    for(let i=0;i<24;i++){
+      let t=(i+.5)/24;ellipse(210*t,6+300*t*(1-t),2.3,6,flax,0);
+    }
+  });
+}
+function profile(god){
+  // Feet and legs, including classic stride. Head, navel and limbs in profile, shoulders frontally.
+  const flesh=god?green:skin;
+  shape('M127 449 L181 456 L170 558 Q151 590 160 689 Q161 699 205 708 L205 719 H116 Q128 631 114 604 Q106 562 127 449',flesh,4);
+  shape('M205 432 L259 438 L278 551 Q304 576 346 687 Q368 699 411 709 L415 718 H309 Q298 669 269 638 L245 572Z',flesh,4);
+  shape('M126 703L156 696 M313 701L346 687 M130 583 Q136 611 129 648 M272 580L325 694',null,3,red);
+  shape('M127 234 L145 161 L206 165 L210 219 Q273 228 284 254 L215 380 L126 380 Q139 339 80 273 Q68 226 127 234',flesh,5);
+  shape('M103 259 Q154 276 176 311 M245 300 L224 308 M194 353L207 353',null,3,ink);
+  shape('M128 370 Q203 374 223 371 L306 499 Q232 535 93 504 Q114 471 128 370Z',flax,5);
+  for(let i=1;i<13;i++)shape('M'+(136+i*6)+' 387 L'+(111+i*14)+' 507',null,1.8,ochre);
+  shape('M196 388 L294 495 L234 507Z',gold);
+  for(let i=0;i<6;i++)shape('M'+(208+i*6)+' 407 L'+(237+i*9)+' 491',null,3,red);
+  shape('M126 374L220 377L231 400L118 397Z',lapis);
+  border(125,381,95,11,8);
+  shape('M151 273 Q117 245 98 273 Q123 310 160 351 Q175 364 194 365 L318 299 L328 274 Q345 275 340 297 L395 282 Q411 292 382 308 L334 324 L208 397 Q180 412 148 394 Q98 361 68 288 Q52 252 78 237 Q95 227 131 231',flesh,4);
+  shape('M261 240 Q291 230 308 266 L337 306 L366 239 L363 217 Q371 203 379 219 L414 180 Q426 180 419 201 L394 243 L362 335 Q349 356 326 349 L262 285',flesh,4);
+  for(const [a,b] of [[283,301],[287,305],[293,311]])shape('M342 '+a+'L382 '+(b-14),null,2,ink);
+  shape('M95 335L138 305 M304 270L272 294 M304 306L322 335 M354 259L390 267',null,12,gold);
+  shape('M95 335L138 305 M304 270L272 294 M304 306L322 335 M354 259L390 267',null,5,turquoise);
+  collar(91,220,172,78);
+  if(god){
+    shape('M118 186Q73 42 211 81 Q260 86 269 146L236 158Q248 181 246 208L166 212L127 290L73 291Z',lapis,4);
+    shape('M184 151Q220 136 258 145 Q295 152 269 188 Q269 163 194 185Z',gold);
+    ellipse(197,119,38,27,flax);
+    ellipse(203,120,14,14,black);
+    shape('M169 112L104 103L156 129L171 178L182 141L219 136',lapis,3);
+    ellipse(178,50,54,54,red,5,gold);
+  } else {
+    shape('M130 112L238 96 Q244 116 242 126 L253 151 Q259 161 239 159 L241 167 L245 172 L237 180 Q239 220 191 207 L168 198 L136 169Z',flesh,5);
+    shape('M184 133Q202 112 231 130Q210 147 184 133L161 135 M175 114 Q201 101 229 118',flax,4,black);
+    ellipse(214,130,6,7,black);shape('M216 169Q230 163 241 172Q232 182 216 169',red,2);
+    shape('M90 125 Q52 18 154 18 Q226 10 246 100L158 115L142 204L154 279 L87 288 L89 191L52 186Z',lapis,5);
+    for(let i=0;i<7;i++)shape('M'+(78+i*17)+' 54 L'+(90+i*17)+' 100',null,6,gold);
+    for(let i=0;i<12;i++)shape('M94 '+(i*12+137)+'L143 '+(i*12+132),null,5,gold);
+    shape('M92 106L239 91 M86 116L236 101',null,6,gold);
+    shape('M220 96 Q210 57 222 42 Q245 31 245 48 L233 57 L235 91Z',gold);
+    ellipse(151,153,13,22,skin);ellipse(156,152,5,12,skin);
+    shape('M210 206L230 204L246 259L226 263Z',lapis);
+  }
+  shape('M100 720H425',null,4,ink);
+}
+function scene(){
+  rect(0,0,1024,1024,ground);
+  for(let i=0;i<12;i++) glyphs(79+i*72,41,72,136,2,i);
+  glyphs(7,40,66,881,13,5);glyphs(951,40,66,881,13,8);
+  border(0,0,1024,25,32);border(0,955,1024,35,32);
+  at(65,190,1,1,()=>profile(false));
+  at(958,190,-1,1,()=>profile(true));
+  cartouche(359,202,60,237,0);cartouche(602,202,60,237,3);
+  ellipse(512,250,51,51,red,6,gold);
+  motif(478,305,68,82,1);
+  shape('M390 615H634L603 637H421Z M476 637H548L563 860L598 904H426L461 860Z',gold,4);
+  for(let i=0;i<3;i++){ellipse(458+i*54,586,32,24,ochre);ellipse(477+i*32,554,23,20,red)}
+  shape('M497 564Q505 502 484 451 M529 569Q545 509 540 464',null,6,green);
+  flower(438,394,93,88);flower(500,400,86,86);
+  rect(0,931,1024,9,lapis);
+  rect(0,990,1024,34,red);
+}
+function wing(){
+  rect(0,1024,1024,256,lapis);
+  border(0,1024,1024,26,32);border(0,1254,1024,26,32);
+  for(const s of [-1,1])at(512,1147,s,1,()=>{
+    for(let row=0;row<3;row++)for(let i=17;i>=0;i--){
+      const x=58+i*24,y=37-row*29-48*Math.sin(i/17*Math.PI/1.5);
+      at(x,y,1-.28*i/17,1-.55*i/17,()=>{
+        shape('M-16 -23 Q2 37 62 60Q77 57 65 41L18 -24Z',[turquoise,red,blue][row],2,gold);
+        shape('M12 0L60 48',null,2,gold);
+      });
+    }
+    shape('M60 -33Q169 -115 297 -91L467 -85',null,15,gold);
+    shape('M47 13Q85 -57 103 16Q93 61 88 71Q82 42 55 36Z',gold);
+  });
+  ellipse(512,1148,72,72,red,8,gold);ellipse(491,1119,18,14,'#e9622d',0);
+}
+function head(){
+  // Reprojected across a sculpted facial surface.
+  at(1536,1024,1,1,()=>{
+    rect(0,0,512,512,'#e2af7d');
+    for(let s of [-1,1])at(256,0,s,1,()=>{
+      shape('M31 185 Q78 153 163 174 L189 170 Q168 183 130 178 Q68 172 31 189Z','#744236',2);
+      shape('M39 221 Q89 188 144 214L181 207L149 222 Q91 248 39 221','#532e24',1);
+      shape('M49 220 Q92 200 138 218Q95 238 49 220Z','#c78e5f',0);
+      ellipse(89,219,13,13,'#512919',1);
+      shape('M35 227 Q65 241 115 231',null,2,'#ac7143');
+      shape('M13 320 Q57 295 57 317 Q38 311 9 328','#925234',1);
+      shape('M-1 358 Q18 350 68 359Q32 375 -1 369Z','#a45940',0);
+      shape('M-1 366 Q42 366 68 360 Q42 388 -1 384','#b9704a',0);
+      shape('M-1 367Q22 366 67 358',null,3,ink);
+    });
+  });
+}
+function tiles(){
+  for(let x=0;x<=512;x+=512) at(x,1536,1,1,()=>{
+    rect(0,0,512,512,sand);
+    let sz=x?128:256;
+    for(let j=0;j<512;j+=sz/2) for(let k=j%sz?-sz/2:0;k<512;k+=sz){
+      rect(k,j,sz,sz/2,'rgba(109,67,48,'+(.065*random())+')');
+      rect(k,j,sz,2,x?'#ad8764':'#c6a782');
+      rect(k,j+2,sz,2,'#fde1b2');
+      rect(k,j,2,sz/2,x?'#b28b60':'#c6a782');
+      rect(k+2,j,2,sz/2,'#fde1b2');
+    }
+  });
+}
+rect(0,0,2048,2048,sand);
+scene();wing();
+rect(1024,0,512,1024,ground);
+for(let s of [0,1])at(1024+256*s,0,1,1,()=>{
+  rect(0,0,256,88,blue);border(0,88,256,24,12);
+  for(let i=0;i<4;i++)flower(64*i,0,64,88);
+  for(let j=0;j<9;j++)at(28*j,781,1,1,()=>shape('M1 226 L12 1 L27 226Z',j%2?turquoise:blue,2,gold));
+  for(let j=0;j<3;j++)cartouche(18+j*79,497,62,270,s+j*3);
+  border(0,472,256,15,12);border(0,1003,256,21,10);
+});
+ctx.drawImage(paint,0,0,1024,1024,1024,112,512,360);
+for(let i=0;i<2;i++)at(1536,i*320,1,1,()=>{
+  rect(0,0,512,320,i?lapis:turquoise);
+  for(let j=0;j<8;j++){
+    at(j*64,0,1,1,()=>{
+      shape('M2 32 Q23 58 32 275 Q60 60 62 32Z',j%2?green:blue,4,gold);
+      shape('M19 48L32 213L45 48Z',i?red:gold,2,ink);
+      shape('M1 56L21 277L1 255Z',i?turquoise:lapis,1,gold);
+    });
+  }
+  border(0,5,512,35,16);border(0,259,512,31,16);
+  rect(0,290,512,30,gold);rect(0,300,512,10,red);
+});
+rect(1536,640,512,384,ground);
+for(let j=0;j<6;j++)glyphs(1536+j*85,640,85,384,5,j);
+rect(0,1280,1024,128,ground);border(0,1280,1024,18,32);
+for(let j=0;j<14;j++)motif(7+72*j,1303,66,76,j);
+border(0,1388,1024,20,32);
+rect(0,1408,1024,128,lapis);
+for(let j=0;j<16;j++)flower(64*j,1411,64,98);
+border(0,1510,1024,26,32);
+rect(1024,1024,512,512,'#203c69');
+for(let j=0;j<8;j++)for(let i=0;i<8;i++)at(1048+i*64+(j%2)*16,1056+j*64,1,1,()=>{
+  const path=new Path2D();for(let n=0;n<10;n++){let a=n*.2*Math.PI,r=n%2?4:20;path.lineTo(Math.sin(a)*r,-Math.cos(a)*r)}
+  path.closePath();shape(path,gold,1,'#eabc5e');
+});
+head();tiles();
+for(let j=0;j<24;j++)rect(1024,1536+512*j/24,256,512/24+1,j%2?lapis:gold);
+rect(1280,1536,256,512,ground);
+for(let j=0;j<3;j++)collar(1300,1550+j*90,213,101);
+for(let i=0;i<4;i++)flower(1280+64*i,1838,64,197);
+rect(1536,1536,256,512,'#e1ac87');
+for(let j=0;j<3;j++)glyphs(1562+j*68,1556,68,472,8,j+4);
+rect(1792,1536,256,512,lapis);
+for(let j=0;j<2;j++)cartouche(1814+j*115,1578,95,425,j*4);
+function patina(){
+  // Imprint a shallow cut along the edges of the outlines, then apply mineral variation.
+  const image=ctx.getImageData(0,0,2048,2048), data=image.data;
+  const depth=new Float32Array(2048*2048);
+  for(let i=0;i<depth.length;i++)depth[i]=Math.min(1,Math.max(0,(168-data[i*4+1])/96));
+  const field=new Float32Array(depth.length);
+  for(let s=2;s<=256;s*=2){
+    let n=2048/s;
+    const values=Float32Array.from({length:n*n},()=>random()*2-1);
+    for(let y=0;y<2048;y++)for(let x=0;x<2048;x++){
+      const i=Math.floor(x/s),j=Math.floor(y/s),u=x/s-i,v=y/s-j;
+      const row=(j)=>values[j*n+i]*(1-u)+values[j*n+(i+1)%n]*u;
+      field[y*2048+x]+=row(j)*(1-v)+row((j+1)%n)*v;
+    }
+  }
+  for(let i=0;i<depth.length;i++){
+    let cut=0;
+    for(let k=1;k<=3;k++)cut+=((depth[i+k*2049]||0)-(depth[i-k*2049]||0))*(29/k);
+    let texture=field[i]*4.8+(random()-.5)*34-cut;
+    for(let c=0;c<3;c++)data[i*4+c]+=texture;
+  }
+  ctx.putImageData(image,0,0);
+}
+patina();
+function save() {
+  const exportCanvas=document.createElement('canvas');
+  exportCanvas.width=exportCanvas.height=1536;
+  const output=exportCanvas.getContext('2d');
+  output.imageSmoothingQuality='high';output.drawImage(paint,0,0,1536,1536);
+  const a=document.createElement('a');a.download='thebes-paint.webp';
+  a.href=exportCanvas.toDataURL('image/webp',.94);a.click();
+}
+</script>

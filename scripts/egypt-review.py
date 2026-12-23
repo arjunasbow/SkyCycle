@@ -1,0 +1,120 @@
+"""Capture actual WebGL frames. Run Vite on port 5189. Requires Python Playwright, Edge and Pillow."""
+import argparse, base64, json, os, subprocess
+from pathlib import Path
+from io import BytesIO
+from PIL import Image, ImageDraw
+from playwright.sync_api import sync_playwright
+
+parser=argparse.ArgumentParser()
+parser.add_argument('label')
+parser.add_argument('--quality',default='high')
+parser.add_argument('--size',default='960x540')
+parser.add_argument('--times',default='0,15,37,56,72,83,98,114,124,141,159,176,186,202,220,236,246,260,271,280,287,292,297,300')
+parser.add_argument('--ride',default='stars',choices=['stars','explore','sealed','chamber'])
+parser.add_argument('--reduced',action='store_true')
+parser.add_argument('--profile',type=int,default=0,help='RAF samples at each viewpoint')
+parser.add_argument('--film',choices=['preview','sweep'],help='Encode an edited excerpt or a 10 fps continuity sweep. Set FFMPEG if needed.')
+parser.add_argument('--port',type=int,default=5189)
+args=parser.parse_args()
+out=Path('.local/akhetaten')/args.label
+out.mkdir(parents=True,exist_ok=True)
+width,height=map(int,args.size.split('x'))
+times=[float(t) for t in args.times.split(',')]
+with sync_playwright() as p:
+    browser=p.chromium.launch(channel='msedge',args=['--enable-unsafe-swiftshader','--disable-background-timer-throttling'])
+    page=browser.new_page(viewport={'width':width,'height':height})
+    errors=[]
+    page.on('pageerror',lambda e: errors.append(str(e)))
+    page.on('console',lambda m: errors.append(m.text) if m.type=='error' else None)
+    page.route('**/favicon.ico',lambda route: route.fulfill(status=204))
+    page.goto(f'http://127.0.0.1:{args.port}/')
+    info=page.evaluate("""async ({width,height,quality,ride,reduced})=>{
+      const E=await import('/src/game/egypt.ts');
+      const {routeSeconds}=await import('/src/game/egypt-challenge.ts');
+      const {createGraphics}=await import('/src/game/graphics.ts');
+      const g=await createGraphics('standard',quality,'egypt'), r=g.renderer;
+      const start=performance.now(), w=E.createEgypt(quality), build=performance.now()-start;
+      const look=w.scene.position.clone();
+      const {PerspectiveCamera}=await import('/node_modules/.vite/deps/three.js');
+      const cam=new PerspectiveCamera(60,width/height,.3,1700);
+      r.setSize(width,height);
+      document.body.replaceChildren(r.domElement);
+      await g.prepare(w.scene,cam,w.ready);
+      const gl=r.getContext(), ext=gl.getExtension('WEBGL_debug_renderer_info');
+      window.draw=t=>{
+        const result=ride==='explore'?undefined:t<270?'riding':ride;
+        let s=routeSeconds(t,result);
+        w.updateEgypt(t,result,reduced,1);
+        w.update(s,1,1/60,70);
+        E.egyptView(s,cam.position,look,result,reduced);
+        cam.lookAt(look);
+        cam.fov=E.egyptFov?.(s,reduced)??60;
+        cam.updateProjectionMatrix();
+        r.render(w.scene,cam);
+        return r.info.render;
+      }
+      window.shot=t=>{
+        const {calls,triangles}=draw(t);
+        return {t,calls,triangles,...r.info.memory,src:r.domElement.toDataURL('image/jpeg',.955)};
+      }
+      window.sample=async ([t,n])=>{
+        let f=[],last;
+        for(let i=0;i<n+6;i++){
+          let now=await new Promise(requestAnimationFrame);
+          if(i>=6) f.push(now-last);
+          last=now;draw(t+i/60);
+        }
+        f.sort((a,b)=>a-b);
+        return {fps:+(n*1000/f.reduce((a,b)=>a+b)).toFixed(1),p95:f[Math.floor(.95*n)],slow:f.filter(d=>d>34).length}
+      }
+      window.dispose=()=>{w.dispose();g.dispose()};
+      draw(0);
+      return {device:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'unknown',build,prepare:performance.now()-start-build};
+    }""",{'width':width,'height':height,'quality':args.quality,'ride':args.ride,'reduced':args.reduced})
+    print(info,flush=True)
+    page.wait_for_load_state('networkidle')
+    if args.film:
+        sweep=args.film=='sweep'
+        fps=10 if sweep else 30
+        shots=[(0,300,1)] if sweep else [
+            (0,6,1.2),(27,32,1.5),(61,69,1.6),(78,84,1.6),(97,102,1.5),
+            (121,132,1.7),(157,163,1.5),(172,182,1.7),(193,198,1.5),(215,222,1.6),
+            (241,248,1.5),(267,276,1.4),(279,300,1)]
+        cmd=[os.environ.get('FFMPEG','ffmpeg'),'-hide_banner','-loglevel','error','-y',
+             '-f','image2pipe','-vcodec','mjpeg','-framerate',str(fps),'-i','-',
+             '-vf',f'fps={fps},format=yuv420p','-an','-vcodec','libx264','-preset','fast','-crf','20',
+             '-movflags','+faststart',str(out/'Akhetaten.mp4')]
+        with subprocess.Popen(cmd,stdin=subprocess.PIPE) as encoder:
+            for start,end,speed in shots:
+                print('Rendering',start,end,flush=True)
+                count=round(fps*(end-start)/speed)
+                for i in range(count):
+                    t=start+(end-start)*i/count
+                    row=page.evaluate('shot',t)
+                    encoder.stdin.write(base64.b64decode(row['src'].split(',')[1]))
+            encoder.stdin.close()
+            assert encoder.wait()==0
+        if errors: raise RuntimeError('\\n'.join(errors)[:4000])
+        page.evaluate('dispose()')
+        browser.close()
+        raise SystemExit
+    data=[]
+    sw,sh=480,round(480*height/width)
+    sheet=Image.new('RGB',(sw*2,sh*((len(times)+1)//2)))
+    for i,t in enumerate(times):
+        row=page.evaluate('shot',t)
+        if errors: raise RuntimeError('\n'.join(errors)[:4000])
+        b=base64.b64decode(row.pop('src').split(',')[1])
+        (out/f'{t:g}.jpg').write_bytes(b)
+        small=Image.open(BytesIO(b)).resize((sw,sh),Image.Resampling.LANCZOS)
+        ImageDraw.Draw(small).text((7,6),f'{t:g}',fill='white',stroke_width=1,stroke_fill='black')
+        sheet.paste(small,((i%2)*sw,(i//2)*sh))
+        if args.profile: row.update(page.evaluate('sample',[t,args.profile]))
+        print(row,flush=True)
+        data.append(row)
+        if i%10==9 or i==len(times)-1:
+            sheet.crop((0,i//10*5*sh,2*sw,(i//2+1)*sh)).save(out/f'sheet{i//10}.jpg',quality=94)
+        (out/'stats.json').write_text(json.dumps(dict(**info,settings=vars(args),frames=data),indent=2))
+    page.evaluate('dispose()')
+    browser.close()
+    if errors: raise RuntimeError('\n'.join(errors)[:4000])

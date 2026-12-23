@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Akhetaten · A ride in five movements</title>
+<style>
+  :root{color-scheme:dark;--ink:#13151c;--linen:#f7ecdb;--gold:#ffcb84}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(ellipse at 70% 8%,#282636,transparent 65%),var(--ink);color:var(--linen);font:15px/1.5 system-ui,sans-serif}
+  main{max-width:1020px;margin:0 auto;padding:clamp(12px,3vw,30px)}
+  header,section,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  header{margin-bottom:18px}
+  small,time{font-size:.77rem;letter-spacing:.18em;color:var(--gold);text-transform:uppercase}
+  h1,h2,p{margin:0;font-weight:400}
+  h1,h2{font-family:Georgia,serif}
+  h1{font-size:clamp(1.7rem,4vw,2.7rem);line-height:1.2}
+  h2{font-size:clamp(1.25rem,3vw,1.65rem)}
+  p,footer{color:#d2c9c1;font-size:.86rem}
+  a{color:inherit;text-underline-offset:4px}
+  figure{margin:0;position:relative;aspect-ratio:16/9;overflow:hidden;background:#1f242d;--cut:0%}
+  figure img,figure input{position:absolute;inset:0;width:100%;height:100%;margin:0}
+  figure input{opacity:0;cursor:ew-resize;touch-action:pan-y}
+  figure:focus-within{outline:2px solid var(--gold);outline-offset:3px}
+  #original{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+  #split{position:absolute;left:var(--cut);height:100%;width:2px;background:#ffe2ab;box-shadow:0 0 7px #202027a8;pointer-events:none}
+  #split:after{content:"↔";position:absolute;left:-18px;top:calc(50% - 18px);background:#151824df;border:1px solid var(--gold);color:var(--gold);width:36px;line-height:34px;text-align:center;border-radius:50%}
+  nav{margin:14px 0}
+  button{font:inherit;color:var(--linen);border:1px solid #474653;background:#ffffff04;border-radius:5px;padding:7px 14px;cursor:pointer}
+  button:hover,button[aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#fbbf6a14}
+  button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+  #rail{display:flex;gap:9px;overflow-x:auto;padding:12px 0 15px;scrollbar-color:#806239 #1b1b24}
+  #rail button{padding:3px 3px 0;flex:0 0 116px;font-size:.76rem;line-height:2;font-variant-numeric:tabular-nums}
+  #rail img{width:100%;display:block}
+  #rail button[aria-current=true]{border-color:var(--gold);color:var(--gold)}
+  footer{border-top:1px solid #ffffff24;padding-top:16px;margin-top:12px;flex-wrap:wrap}
+  #controls{display:flex;gap:5px}
+  @media(max-width:620px){nav{flex-wrap:wrap}nav p{display:none}header{flex-wrap:wrap}section{align-items:flex-start;flex-direction:column;gap:0}button{padding:7px 10px}small,time{font-size:.69rem}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><small>SkyCycle &nbsp; / &nbsp; Film studies</small><h1>Akhetaten · Horizon of the Aten</h1></div>
+  <time id="clock"></time>
+</header>
+<figure>
+  <img id="new" alt="">
+  <img id="original" alt="">
+  <div id="split" hidden></div>
+  <input id="compare" aria-label="Original view on the left, Akhetaten on the right" type="range" min="0" max="100" value="0">
+</figure>
+<nav aria-label="Compare views">
+  <button id="before">Original</button>
+  <p>Drag across the frame to compare the same second in both rides.</p>
+  <button id="half">Split</button>
+  <button id="after">Akhetaten</button>
+</nav>
+<section aria-live="polite">
+  <div><small id="part"></small><h2 id="caption"></h2></div>
+  <div id="controls"><button id="prev" aria-label="Previous frame">←</button><button id="next" aria-label="Next frame">→</button></div>
+</section>
+<div id="rail" role="group" aria-label="Choose a time in the ride"></div>
+<footer>
+  <span>WebGL · High · 960 × 540 · Above goal · Interface hidden</span>
+  <span><a id="openOld">Open original</a> &nbsp; / &nbsp; <a id="openNew">Open Akhetaten</a></span>
+</footer>
+</main>
+<script>
+const frames = [
+  [0,'First light on the sail'], [37,'The fields and the river quay'],
+  [72,'A procession of sphinxes'], [83,'Under the winged sun'], [98,'Lily pools in the court'],
+  [124,'Smoke and slanting light'], [141,'A painted forest of papyrus'], [176,'The last doorway'],
+  [186,'The limestone plain'], [220,'The city and the temple porches'],
+  [246,'A royal offering in paint'], [260,'The first rays'], [271,'The sanctuary opens'],
+  [280,'The open court'], [287,'The breath of life'], [292,'The first glimpse of the rooftops'], [300,'The river returns']
+];
+const parts=['I · The Nile','II · The Procession','III · The Old Gods','IV · The Horizon','V · The Aten'];
+const get=id=>document.getElementById(id);
+const clock=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+let current=0;
+function select(index) {
+  current=(index+frames.length)%frames.length;
+  const [t,title]=frames[current];
+  get('caption').textContent=title;
+  get('part').textContent=parts[Math.min(4,Math.floor(t/60))];
+  get('clock').textContent=clock(t)+' / 5:00';
+  get('clock').dateTime='PT'+t+'S';
+  get('original').src=get('openOld').href='frames/before-'+t+'.jpg';
+  get('new').src=get('openNew').href='frames/after-'+t+'.jpg';
+  get('new').alt=title;
+  get('original').alt='Original SkyCycle ride at '+clock(t);
+  const items=get('rail').children;
+  for(let i=0;i<items.length;i++) items[i].setAttribute('aria-current',i===current);
+  const item=items[current], rail=get('rail');
+  rail.scrollLeft=item.offsetLeft-rail.offsetLeft-(rail.clientWidth-item.clientWidth)/2;
+  history.replaceState(null,'','#'+t);
+}
+function compare(value) {
+  get('compare').value=value;
+  get('compare').setAttribute('aria-valuetext',value+'% original');
+  document.querySelector('figure').style.setProperty('--cut',value+'%');
+  get('split').hidden=value===0||value===100;
+  for(const [id,p] of [['before',100],['half',50],['after',0]]) get(id).setAttribute('aria-pressed',value===p);
+}
+frames.forEach(([t,title],i)=>{
+  const button=document.createElement('button'), thumb=new Image();
+  thumb.src='frames/after-'+t+'.jpg';thumb.alt='';
+  button.append(thumb,clock(t));button.title=title;button.onclick=()=>select(i);
+  get('rail').append(button);
+});
+get('compare').oninput=e=>compare(Number(e.target.value));
+get('before').onclick=()=>compare(100);
+get('after').onclick=()=>compare(0);
+get('half').onclick=()=>compare(50);
+get('prev').onclick=()=>select(current-1);
+get('next').onclick=()=>select(current+1);
+document.addEventListener('keydown',e=>{
+  if(e.target===get('compare')) return;
+  if(e.key==='ArrowRight')select(current+1);
+  if(e.key==='ArrowLeft')select(current-1);
+});
+compare(0);
+select(Math.max(0,frames.findIndex(([t])=>t===Number(location.hash.slice(1)))));
+</script>
+</body>
+</html>
