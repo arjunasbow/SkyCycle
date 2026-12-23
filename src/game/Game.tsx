@@ -230,8 +230,20 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
       let needsDraw = true, lastReduced = reducedEffectsRef.current;
       const resize = () => { needsDraw = true; const { width, height } = container.getBoundingClientRect(); renderer.setSize(Math.max(1, width), Math.max(1, height)); camera.aspect = width / Math.max(height, 1); camera.updateProjectionMatrix(); };
       resize();
-      try { await graphics.prepare(world.scene, camera, world.ready); }
-      catch (error) {
+      try {
+        await graphics.prepare(world.scene, camera, world.ready);
+        if (isEgypt && !cancelled) {
+          // First draw also uploads vertex buffers and procedural maps. Pay this
+          // cost once behind Preparing graphics, before timing the first column.
+          const quiet = reducedEffectsRef.current;
+          world.updateEgypt?.(0, quest?.result, quiet);
+          world.update(0, 0, 0);
+          camera.fov = egyptFov(0, quiet);
+          camera.updateProjectionMatrix();
+          graphics.render(world.scene, camera, 0, quiet, 0);
+          await new Promise(requestAnimationFrame);
+        }
+      } catch (error) {
         disposeScene();
         if (cancelled) return;
         if (webGpu) {
