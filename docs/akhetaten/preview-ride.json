@@ -1,0 +1,29 @@
+{
+  "graphics": {
+    "width": 1055,
+    "height": 487,
+    "renderer": "ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  "build": {
+    "label": "Prototype 1.42",
+    "commit": "1fea44b",
+    "revisionCount": 53,
+    "builtAt": "2026-12-23T22:09:37.257Z"
+  },
+  "frames": "144.0 fps over 300.0 s \u00b7 worst 10 s 143.4 fps \u00b7 1 over 34 ms \u00b7 0 over 50 ms \u00b7 peak 35 ms",
+  "resources": [
+    "https://de43ccee-skycycle.brianpbales.workers.dev/skycycle/",
+    "https://de43ccee-skycycle.brianpbales.workers.dev/skycycle/assets/index-BnwLvDol.css",
+    "https://de43ccee-skycycle.brianpbales.workers.dev/skycycle/assets/index-DTRCyFo9.js",
+    "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap",
+    "https://de43ccee-skycycle.brianpbales.workers.dev/skycycle/assets/Game-Bqj5w3EM.css",
+    "https://de43ccee-skycycle.brianpbales.workers.dev/skycycle/assets/Game-SkfSVQl_.js",
+    "https://fonts.gstatic.com/s/manrope/v23/xn7gYHE41ni1AdIRggexSg.woff2",
+    "https://fonts.gstatic.com/s/dmsans/v17/rP2Yp2ywxg089UriI5-g4vlH9VoD8Cmcqbu0-K4.woff2",
+    "https://de43ccee-skycycle.brianpbales.workers.dev/skycycle/assets/three-CgFuMT-E.js",
+    "https://de43ccee-skycycle.brianpbales.workers.dev/skycycle/assets/egypt-C6x2z4oh.js",
+    "https://de43ccee-skycycle.brianpbales.workers.dev/skycycle/assets/amarna-JdnW_3Za.webp",
+    "https://de43ccee-skycycle.brianpbales.workers.dev/skycycle/assets/thebes-paint-DfVrNyjW.webp"
+  ],
+  "failures": []
+}

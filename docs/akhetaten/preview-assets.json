@@ -1,0 +1,57 @@
+{
+  "assets/amarna-JdnW_3Za.webp": {
+    "bytes": 620188,
+    "type": "image/webp",
+    "sha256": "1465aeb8ddaf7ee6d7a3bc242eef477c20070a98c9de4e152c63703f10b80c32"
+  },
+  "assets/cinematic-DwfqTZ16.js": {
+    "bytes": 611624,
+    "type": "text/javascript",
+    "sha256": "18fc8723818509a276a79e0bc0f935619e5a70c2f3ac1253836fb18c5efb4569"
+  },
+  "assets/egypt-C6x2z4oh.js": {
+    "bytes": 87648,
+    "type": "text/javascript",
+    "sha256": "3f36b5e25a3f2ed5621ddbff9a1417170113e1c3bf926eb7b21050000d04a586"
+  },
+  "assets/Game-Bqj5w3EM.css": {
+    "bytes": 9170,
+    "type": "text/css",
+    "sha256": "c3c98bfd814f8dee628d9934537f8d345f020c97b07e174421a54057b2bbe65c"
+  },
+  "assets/Game-SkfSVQl_.js": {
+    "bytes": 182988,
+    "type": "text/javascript",
+    "sha256": "9e6849ff841a0fec2215c8bbc8db3933373d6146a45c0d6b6266a0b368788097"
+  },
+  "assets/index-BnwLvDol.css": {
+    "bytes": 15240,
+    "type": "text/css",
+    "sha256": "35245838619cdb26dc960e1af13bb08d896e7beb2c7cbe7c611e98e411958124"
+  },
+  "assets/index-DTRCyFo9.js": {
+    "bytes": 278780,
+    "type": "text/javascript",
+    "sha256": "56365a1d6ddd1c1d73746c39fa8696e171f858ab8b402a42c7c5dcb353e47650"
+  },
+  "assets/thebes-paint-DfVrNyjW.webp": {
+    "bytes": 1107118,
+    "type": "image/webp",
+    "sha256": "6c7aa86fbf01796793795ab893f2a8affb4dd1977e62c629546a4cc6d010e084"
+  },
+  "assets/three-CgFuMT-E.js": {
+    "bytes": 579158,
+    "type": "text/javascript",
+    "sha256": "0ae6faeb484cad9b9eb7d4e9966699ac808005dfdaa5784058651af9ee1eee46"
+  },
+  "build-info.json": {
+    "bytes": 118,
+    "type": "application/json",
+    "sha256": "2bf49fae14147ab77c84e0d47b8a9dcd78559a500037069a3fce85df7f28a4b9"
+  },
+  "index.html": {
+    "bytes": 832,
+    "type": "text/html",
+    "sha256": "8c26b5142835a30f82707e194b9416bd274f6280338e5244a893d4492216c72e"
+  }
+}
