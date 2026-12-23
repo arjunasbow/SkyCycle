@@ -68,6 +68,37 @@ describe('Akhetaten', () => {
     w.dispose();
   });
 
+  it('presents all eleven hands edge-on while the three ankhs hang upright', () => {
+    const w = createEgypt('medium');
+    const aten = w.scene.getObjectByName('Aten')!;
+    const hands = aten.children.filter(child => child.name);
+    expect(hands).toHaveLength(11);
+    const eye = new Vector3(), look = new Vector3();
+    for (const result of ['sealed', 'chamber'] as const) {
+      for (const t of [282, 287, 300]) {
+        const route = routeSeconds(t, result);
+        w.updateEgypt!(t, result, false);
+        w.update(route, 1, 1/60);
+        egyptView(route, eye, look, result);
+        aten.updateMatrixWorld(true);
+        let ankhs = 0;
+        for (const pose of hands) {
+          expect(pose.visible).toBe(true);
+          const [hand, ankh] = pose.children;
+          const sight = eye.clone().sub(pose.position).normalize();
+          const normal = new Vector3(0, 0, 1).transformDirection(hand.matrixWorld);
+          expect(Math.abs(normal.dot(sight))).toBeLessThan(.35);
+          if (ankh) {
+            ankhs++;
+            expect(new Vector3(0, 1, 0).transformDirection(ankh.matrixWorld).y).toBeGreaterThan(.98);
+          }
+        }
+        expect(ankhs).toBe(3);
+      }
+    }
+    w.dispose();
+  });
+
   it.each(['low','medium','high'] as const)('restores the same scene on replay at %s', quality => {
     const w=createEgypt(quality);
     expect(w.targets).toEqual([]);

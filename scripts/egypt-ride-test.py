@@ -71,7 +71,7 @@ def trial(page, label, quality, watts, reduced, diagnostics):
     detail = page.get_by_label("Egypt detail")
     stats = page.get_by_label("Frame stats")
     click("Settings")
-    expect(settings).to_contain_text("Akhetaten experimental")
+    expect(settings).to_contain_text("Akhetaten ·")
     expect(stats).not_to_be_checked()
     expect(settings).not_to_contain_text("fps")
     detail.select_option(quality)
@@ -85,7 +85,7 @@ def trial(page, label, quality, watts, reduced, diagnostics):
     expect(page.locator(".flight-bottom")).to_contain_text("80 RPM · 45 W")
     hud = page.locator(".flight-hud")
     clock = hud.locator("strong").last
-    guide = page.locator(".target-guide")
+    guide = page.locator(".ride-place")
     canvas = page.locator(".scene-host canvas")
     menu = page.locator(".ride-menu")
 
@@ -118,8 +118,9 @@ def trial(page, label, quality, watts, reduced, diagnostics):
         launch("Play")
 
     elapsed = 0
-    for t, title in [(31, "The Nile"), (61, "The Procession"), (121, "The Old Gods"),
-                     (181, "The Horizon"), (241, "The Aten"), (271, "The Aten"),
+    for t, title in [(31, "The Nile"), (61, "The Procession"), (91, "The Procession"),
+                     (121, "The Old Gods"), (151, "The Old Gods"),
+                     (181, "The Horizon"), (211, "The Horizon"), (241, "The Aten"), (271, "The Aten"),
                      (287, "The Aten"), (289, "The Aten")]:
         # Stop just past boundaries so the display's whole-second rounding is deterministic.
         advance(page, t + .25 - elapsed)
@@ -130,6 +131,10 @@ def trial(page, label, quality, watts, reduced, diagnostics):
             expected = 0 if below else min(t // 30, 9) * 100 + (500 if above and t >= 288 else 0)
             expect(hud.locator("strong").nth(1)).to_have_text(str(expected))
             expect(hud.locator("strong").first).to_have_text(percent)
+            if t <= 271:
+                marker = page.locator(".egypt-points")
+                expect(marker).to_contain_text(f"Pair {t // 30}/9")
+                expect(marker).to_contain_text("Below goal" if below else "Cleared!")
         else:
             expect(page.locator(".egypt-points")).to_have_count(0)
         if t < 270 or not challenge:

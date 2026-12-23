@@ -50,7 +50,7 @@ def simulate(page, url, output, smoke):
     click("Settings")
     settings = page.get_by_role("region", name="Flight settings")
     build = json.loads(Path("dist/build-info.json").read_text())
-    expect(settings).to_contain_text("Akhetaten experimental · " + build["commit"])
+    expect(settings).to_contain_text("Akhetaten · " + build["commit"])
     expect(page.get_by_label("Egypt detail")).to_have_value("medium")
     page.get_by_label("Comfortable power", exact=True).fill("40")
     stats = page.get_by_label("Frame stats")

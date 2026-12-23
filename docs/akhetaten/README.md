@@ -1,16 +1,16 @@
 # Akhetaten · Horizon of the Aten
 
-[Open the isolated preview](https://de43ccee-skycycle.brianpbales.workers.dev/skycycle/) · [Compare 17 frames](gallery.html) · [Test report](verification.md) · [Development journal](journal.md)
+[Open SkyCycle](https://orionrepository.com/skycycle/) · [Compare 17 frames](gallery.html) · [Original preview test report](verification.md) · [Development journal](journal.md)
 
-Experimental branch `experiment/akhetaten` · Ride build **1fea44b** · Prototype 1.42 · Five minutes
+Ancient Egypt · Five minutes · Star challenge or Explore
 
 ![At first light a square sail crosses the reflected sun](frames/after-0.jpg)
 
 ### Ride on the iPhone
 
-1. Open the **preview link in Bluefy**. The different hostname has its own site permissions, settings and local diary. Saved rides here stay separate from the live site's diary. Leave the live site disconnected from the bike.
+1. Open **SkyCycle in Bluefy** at the usual production address. If you previously used the experimental preview, disconnect it from the bike. Its site permissions, settings and diary remain separate from production.
 2. In **Bike diagnostics**, use **Connect Bluetooth bike**, choose the YESOUL GM1 Plus and check that watts and cadence follow your pedalling. To look around without a bike, leave the simulator active.
-3. Choose **Flight simulator → Ancient Egypt → Settings**. Check **Akhetaten experimental · 1fea44b**. Set your usual comfortable power. Start at Medium, the touch-screen default. Reduced effects steadies the camera, stills foliage and water motion, and shortens the ascent.
+3. Choose **Flight simulator → Ancient Egypt → Settings**. The line **Akhetaten** shows the build commit. Set your usual comfortable power. Start at Medium, the touch-screen default. Reduced effects steadies the camera, stills foliage and water motion, and shortens the ascent.
 4. For a performance run, enable **Frame stats · local only** before starting. Close Settings, turn the phone sideways, mirror to the display and select **Full screen → Play**. To reach Settings during an immersive ride, pause first. Resume continues the same ride.
 5. After completion, open **Settings** before another ride. Read the average, slowest complete ten-second window, counts over 34 and 50 ms, and longest frame. A screenshot is enough to keep the result. The counters stay in memory, exclude pauses, and restart on replay. They default to off each time the simulator is mounted. Close settings to view the final scene again.
 6. For a useful comparison, repeat with the same mirroring equipment while the phone is warm. If the slowest windows fall below 30 fps, reset the ride and try Low. Try High when Medium has headroom. Record phone model, iOS and Bluefy versions, mirroring, detail level and reduced-effects setting with the result.
@@ -42,10 +42,12 @@ Experimental branch `experiment/akhetaten` · Ride build **1fea44b** · Prototyp
 
 The ride is a live Three.js scene. The five movements share one continuous route, with time eased near the altar independently of diary distance. The frame interpolates between simulation steps. The existing 60 Hz challenge, bike input, telemetry and recorder remain the source of effort, points and history. No music, production imagery, external models, runtime services or new app dependencies were added.
 
-- **Paint and illumination.** The [Thebes](../../scripts/thebes-atlas.html) and [Amarna](../../scripts/amarna-atlas.html) drawing tools contain the original paths, colour, relief shading and grain. Open locally in Chromium to export each 1536 × 1536 WebP to `src/game/akhetaten`. The two atlases total 1,727,306 bytes. The separate Egypt module, including shaders, is about 35.5 kB gzipped. The game loads them on Play. The gallery and film are outside the deployed assets.
+- **Paint and illumination.** The [Thebes](../../scripts/thebes-atlas.html) and [Amarna](../../scripts/amarna-atlas.html) drawing tools contain the original paths, colour, relief shading and grain. Open locally in Chromium to export each 1536 × 1536 WebP to `src/game/akhetaten`. The two atlases total 1,725,976 bytes. The separate Egypt module, including shaders, is about 35.5 kB gzipped. The game loads them on Play. The gallery and film are outside the deployed assets.
 - **Depth at mobile cost.** Water samples two scales of procedural slopes. The boats use distorted reflection geometry, and small garden pools approximate architecture with reflected sightlines. Footprints and soft contacts are drawn once into light maps. The hall shader integrates a repeating grille pattern along the sightline to suggest dusty shafts without a volume texture or a second scene pass. Haze, the sky gradient, layered rock and the colour of the stone change along the ride.
 - **The gesture.** The rays use a shared dynamic instance buffer for the cores and their soft sleeves. A continuous hand mesh joins the palm, thumb and fingers. A Catmull–Clark subdivision pass rounds the nearest gesture, with simpler shared poses for the distant rays. Occlusion between fingers, reflected colour on the bevelled ankhs and a luminous rim keep small silhouettes readable. Lower settings keep the hands and the complete offering.
 - **Budget.** Static surfaces are batched by area. Repeated sculptures, offerings and columns are instanced and culled in sections. WebGL warms the shaders, atlases and first frame before the clock runs. Adaptive resolution changes pixel density without changing the simulation. Pause and completion retain their last image until a redraw is needed.
+
+The release turns all eleven hands into profile, following the silhouette in the reliefs. Only the hand mesh turns sideways. The ankh follows the pinch between thumb and finger, with its loop facing the rider and its stem hanging vertically.
 
 ![The hand and ankh in the sanctuary](frames/after-287.jpg)
 

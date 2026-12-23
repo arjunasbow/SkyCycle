@@ -533,8 +533,8 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
     </div>
     {showSettings && <div className="panel flight-settings" role="region" aria-label="Flight settings">
       <div className="panel-heading"><h3>Flight settings</h3><button className="text-button" onClick={() => setShowSettings(false)}>Close settings</button></div>
-      <small className="muted">Akhetaten experimental · {BUILD_INFO.commit}</small>
       {isEgypt && <>
+        <small className="muted">Akhetaten · {BUILD_INFO.commit}</small>
         <div className="flight-options egypt-options">
           <label>Egypt detail<select disabled={playRequested} value={egyptQuality} onChange={e => {
             const quality = e.target.value as Quality;
