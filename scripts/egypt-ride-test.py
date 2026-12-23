@@ -171,6 +171,7 @@ def trial(page, label, quality, watts, reduced, diagnostics):
 
     advance(page, 301 - elapsed)
     result = verify_finish(1)
+    page.locator(".ride-menu").evaluate("el => Promise.all(el.getAnimations().map(a=>a.finished))")
     capture("finished")
     click("Settings")
     expect(detail).to_have_value(quality)
@@ -186,6 +187,7 @@ def trial(page, label, quality, watts, reduced, diagnostics):
         click("Full screen")
         expect(page.locator(".flight-workspace")).to_have_class(re.compile("immersive"))
         advance(page, 287)
+        expect(clock).to_have_text(re.compile("00:1[23]"))
         capture("immersive")
         advance(page, 14)
         verify_finish(2)

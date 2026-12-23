@@ -316,7 +316,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
             }
             if (!isEgypt && !isRoad && !isTunnel && wrapCourse(flight, world.targets)) { world.resetTargets(); resetCamera(); }
           }
-        } else accumulator = 0;
+        } else if (!isEgypt) accumulator = 0;
         world.bike.position.set(flight.x, flight.y, flight.z); world.bike.rotation.set(flight.pitch, -flight.heading, -flight.bank, 'YXZ');
         world.updateRace?.(race, modeRef.current === 'arcade', statusRef.current === 'running' ? dt : 0);
         world.updateTunnel?.(flight.elapsed, flow, reducedEffectsRef.current);

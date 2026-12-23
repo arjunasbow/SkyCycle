@@ -124,7 +124,10 @@ export function addAten(scene:T.Scene, noise:T.Texture) {
     time.value=reduced?0:t;
     const grace=sweep(t,273,286)*(1-sweep(t,289,296));
     const breathe=reduced?0:Math.sin(.73*t)*(.12+.07*effort);
-    const retract=1-sweep(t,289,298);
+    // In the courts the gesture settles back into the painted fan. During the
+    // flight the rays withdraw entirely, opening a clear sightline to the wadi.
+    const rest=result==='stars'?0:sweep(t,289,299);
+    const retract=1-(result==='stars'?1:.11)*sweep(t,289,298);
     shafts.visible=t>245&&retract>0;
     soft.visible=shafts.visible&&!reduced;
     for(let i=0;i<hands.length;i++) {
@@ -138,7 +141,7 @@ export function addAten(scene:T.Scene, noise:T.Texture) {
       }
       const reach=j===0?grace:0;
       const spread=6.9*j;
-      const height=8.5+.235*j*j+(j%2===0?1:0)+breathe;
+      const height=8.5+.235*j*j+(j%2===0?1:0)+breathe+rest*(j===0?4.5:1.55);
       const targetD=916-j%2*4+j*1.65;
       const nearD=result==='sealed'?851:885;
       const size=(j===0?3.5:3.05-j*.056)*progress;
