@@ -81,6 +81,11 @@ function family(queen){
  path('M794 495Q734 371 639 369M794 495L762 335M794 495Q799 408 851 384',null,jade,6)
  lotus(651,377,.83,-1.08);lotus(760,344,.93,-.35);lotus(851,387,.81,.65)
 }
+// The thumb separates from the sweep of the fingers in profile.
+function solarHand(){
+ path('M-5 -2C-6 14 -14 24 -13 42Q-12 67 5 87Q10 92 11 85Q1 67 1 43Q10 52 14 65Q21 71 20 60Q17 41 10 29Q5 16 5 -2Z',ochre,ink,2.4)
+ path('M-9 43Q-8 71 8 88M-4 44Q-3 65 10 83',null,ink,1.8)
+}
 function sun(){
  orb(1024,161,96,fire,ochre,8)
  orb(1024,161,87,'#d15c2d',gold,3)
@@ -88,14 +93,12 @@ function sun(){
   const a=j*.193,h=624-54*Math.abs(j)
   local(1024,161,-a,1,1,()=>{
    path('M-7 96L-4 '+h+'H4L7 96Z',gold,red,1.9)
-   local(0,h,0,.78,.78,()=>{
-     path('M-5 0Q-32 19 -23 45L-19 78Q-16 82 -14 77L-14 40L-9 85Q-4 93 -2 83L-5 41L2 84Q6 88 8 80L4 42L14 76Q21 79 19 68L12 31L24 45Q35 47 28 31L5 0Z',ochre,ink,2.5)
-   })
+   local(0,h,0,j>0?-.78:.78,.78,solarHand)
   })
  }
  for(const s of [-1,1])local(1024,161,0,s,1,()=>{
    path('M82 34L393 157L389 164L75 45Z',gold,red,2)
-   local(382,159,-1.23,.84,.83,()=>path('M-6 0L-21 25L-20 73L-14 40L-11 84L-3 40L-2 86L4 43L12 78L13 30L23 45Q28 24 6 0Z',ochre,ink,2.4))
+   local(382,159,-1.23,.84,.83,solarHand)
  })
  loop(574,339,.48);loop(1474,339,.48)
 }

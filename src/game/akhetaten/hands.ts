@@ -210,10 +210,10 @@ function sculpt(holding: boolean, closeUp: boolean) {
     [274,-601,320,54,50], [259,-632,333,49,46], [208,-677,345,48,45],
     [169,-699,348,40,39], [147,-706,345,19,17],
   ] : [
-    [221,-307, 90,85,78], [268,-349,125,72,65], [306,-398,151,60,55],
-    [321,-426,164,63,59], [333,-448,173,56,52], [358,-510,194,50,47],
-    [366,-538,202,53,50], [369,-564,209,49,46], [369,-609,224,47,44],
-    [365,-640,235,38,35], [362,-655,241,19,17],
+    [221,-307, 90,85,78], [256,-353,116,72,65], [277,-406,136,60,55],
+    [286,-436,142,63,59], [290,-460,145,56,52], [292,-526,149,50,47],
+    [290,-556,151,53,50], [288,-581,155,49,46], [281,-620,165,47,44],
+    [274,-650,175,38,35], [266,-665,182,19,17],
   ], true);
   if (holding) samples.push([165, -726, 310, 29, 28]);
   const geometry = smooth(points, faces, closeUp);
@@ -311,10 +311,14 @@ function solarGold(metal: boolean) {
 /** Reuse the two poses via Group.clone(). Mirror across X for the opposite hand. */
 export function createHand(holding: boolean, closeUp = true): T.Group {
   const group = new T.Group();
-  group.add(new T.Mesh(sculpt(holding, closeUp), solarGold(false)));
+  // Turn the hand into the narrow Amarna profile. Keep the ankh in the
+  // picture plane, rotating only its attachment at the pinching fingers.
+  const hand = new T.Mesh(sculpt(holding, closeUp), solarGold(false));
+  hand.rotation.y = holding ? 1.37 : 1.42;
+  group.add(hand);
   if (holding) {
     const pendant = new T.Mesh(ankh(closeUp), solarGold(true));
-    pendant.position.set(.165, -.7, .31);
+    pendant.position.set(.165, -.7, .31).applyQuaternion(hand.quaternion);
     group.add(pendant);
   }
   return group;

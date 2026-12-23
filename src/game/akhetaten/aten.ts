@@ -147,7 +147,7 @@ export function addAten(scene:T.Scene, noise:T.Texture) {
       const nearD=result==='sealed'?851:885;
       const size=(j===0?3.5:3.05-j*.056)*progress;
       // The leading ankh hangs clear of the lower edge of the disc in both courts.
-      wrist.set(side*spread+.52*reach,height+(result==='sealed'?-1.34:-2.06)*reach,-targetD+(targetD-nearD)*reach);
+      wrist.set(side*spread+.95*reach,height+(result==='sealed'?-1.34:-2.06)*reach,-targetD+(targetD-nearD)*reach);
       dir.subVectors(wrist,centre);
       // Start slightly behind the painted lip, so a ray always grows out of the rim.
       const offset=radius*.946/Math.max(.01,Math.hypot(dir.x,dir.y));
@@ -164,8 +164,11 @@ export function addAten(scene:T.Scene, noise:T.Texture) {
       hand.position.copy(wrist);
       hand.scale.set(-side*size,size,size);
       const angle=Math.atan2(wrist.x-centre.x,centre.y-wrist.y);
-      hand.rotation.set(-.14+.24*reach,-side*(.29+.17*Math.sin(j*4)),angle+.07*reach,'ZXY');
-      if(hand.children[1]) hand.children[1].rotation.z=angle*side*.84;
+      const viewDistance=targetD-Math.min(t*3,result==='sealed'?831:868);
+      const yaw=-Math.atan2(wrist.x,viewDistance);
+      const bend=angle+.13*reach;
+      hand.rotation.set(.08,yaw,bend,'YXZ');
+      if(hand.children[1]) hand.children[1].rotation.z=bend*side;
     }
     shafts.instanceMatrix.needsUpdate=true;
   };
