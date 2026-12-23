@@ -3,6 +3,7 @@ import type { Quality } from '../world';
 import { addPalms } from './nile';
 import { Masonry, paintStone, tiles } from './thebes-stone';
 import { seatedKing, sphinx } from './thebes-sculpture';
+import { gardens, incense } from './thebes-air';
 
 const both=[-1,1], alabaster=0xffffff, lapis=0x335991, madder=0xb9432b, gold=0xffd36a, bronze=0xba7241;
 
@@ -81,8 +82,9 @@ function avenue(m:Masonry) {
       m.surface(tiles.offering,0xffd8be,1,1,(u,v)=>[s*27,1+v*10,d+(u-.5)*8]);
     }
     for(const center of [292,313,334]){
-      m.block(s*9.39,.102,center,7.63,.24,16.4,0xeabe89);
-      m.block(s*9.39,.342,center,6.65,.095,15.56,0x557136,tiles.tint,6.65,15.56,.8,tiles.tint);
+      for(const x of [5.06,9.69])m.block(s*x,.08,center,.32,.29,15.6,0xffd5a5);
+      for(const end of [-1,1])m.block(s*7.375,.08,center+end*7.94,4.95,.29,.28,0xffd5a5);
+      m.block(s*11.51,.081,center,3.32,.08,16.16,0x638445,tiles.tint,3.32,16.16,.85,tiles.tint);
     }
   }
   gateway(m,270,24,false);gateway(m,355,26,true);
@@ -121,8 +123,9 @@ function innerGate(m:Masonry) {
 
 function brazier(){
   const m=new Masonry();
-  m.turn(0,.1,0,[[0,.46],[.18,.46],[.32,.19],[1.26,.17],[1.42,.25],[1.61,.55],[1.74,.56],[1.74,.01]],bronze);
-  m.turn(0,1.73,0,[[0,.58],[.12,.58]],gold);
+  m.turn(0,.1,0,[[0,.46],[.18,.46],[.32,.19],[1.26,.17],[1.42,.25],[1.61,.55],[1.74,.56]],0x684d45);
+  m.turn(0,1.83,0,[[0,.58],[.12,.58],[.17,.41],[.19,.01]],gold);
+  for(const height of [.33,1.35])m.turn(0,height,0,[[0,.23],[.08,.23]],gold,tiles.tint,9);
   return m.finish();
 }
 
@@ -144,14 +147,16 @@ export function addThebes(scene:T.Scene,quality:Quality) {
   show(new T.Mesh(oldTown.finish(),material),0,363);
   for(const s of both){
     for(let d=187;d<=243;d+=8){
-      guardians.push([s*7.38,d,-s*.924]);
+      guardians.push([s*7.38,d,-s*1.09]);
       palms.push([s*13,d,7+2.6*Math.cos(d*.8+s)]);
       if(quality!=='low')palms.push([s*20,d+2,9+3.3*Math.sin(d*.7)]);
     }
     for(let d=282;d<350;d+=8)court.push([s*15,d],[s*24,d]);
-    for(const d of [292,313,334])for(const offset of [-4.6,4.6])palms.push([s*9.4,d+offset,8+1.6*Math.sin(d)]);
+    for(const d of [292,313,334])for(const offset of [-4.6,4.6])palms.push([s*11.86,d+offset,8+1.6*Math.sin(d)]);
   }
   addPalms(scene,palms,quality);
+  gardens(scene,quality,material.uniforms.time);
+  show(incense(quality,material.uniforms.time),298,531);
   const lion=sphinx(quality);
   for(let i=0;i<8;i+=2){
     const d=187+i*8;

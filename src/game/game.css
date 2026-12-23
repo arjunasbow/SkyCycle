@@ -196,7 +196,7 @@
 .hit-feedback strong { font-size: 36px; line-height: 1; }
 .hit-feedback span { margin-top: 4px; font-size: 11px; }
 .hit-feedback.egypt-points {
-  top: auto; bottom: 12px; left: 12px; transform: none; display: flex;
+  top: auto; bottom: 42px; left: 12px; transform: none; display: flex;
   gap: 6px; align-items: baseline; padding: 5px 10px; background: #261e1ac4;
 }
 .hit-feedback.egypt-points strong { font-size: 15px; color: #ffdd95; }
@@ -330,6 +330,23 @@
 }
 
 .flight-overlay.ride-finished { background: transparent; }
+.egypt-theme .ride-finished .ride-menu {
+  place-self: end center; color: #fff3d4; background: #1c1925d9;
+  width: auto; max-width: 100%; padding: 10px 16px;
+  animation: court-fade 1.8s ease-out;
+}
+.egypt-theme .ride-finished .ride-menu h2 { font-size: 15px; margin-bottom: 4px; }
+.egypt-theme .ride-finished .ride-menu p { font-size: 12px; margin-bottom: 6px; }
+.egypt-theme .ride-finished .ride-menu .primary { background: #f5d399; color: #392816; }
+@keyframes court-fade { from { opacity: 0; } to { opacity: 1; } }
+.egypt-theme.immersive .hit-feedback.egypt-points { bottom: var(--flight-top); left: var(--flight-left); }
+@media (min-width: 650px) {
+  .egypt-theme .ride-finished .ride-menu { display: flex; align-items: center; gap: 14px; }
+  .egypt-theme .ride-finished .ride-menu h2, .egypt-theme .ride-finished .ride-menu p { margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .egypt-theme .ride-finished .ride-menu { animation: none; }
+}
 .power-setting { min-width: 0; font-size: 12px; }
 .power-buttons { display: flex; align-items: center; justify-content: space-between; gap: 2px; margin-top: 4px; }
 .power-buttons button.secondary { width: 36px; min-height: 40px; padding: 0; font-size: 18px; touch-action: manipulation; }

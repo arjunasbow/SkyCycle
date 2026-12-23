@@ -1,0 +1,129 @@
+import * as T from 'three';
+import { Masonry, tiles } from './thebes-stone';
+import { panel } from './limestone';
+import { addFarPalms, addPalms } from './nile';
+import { Surface, random, paint } from './nile-geometry';
+import { worker } from './nile-craft';
+import type { Quality } from '../world';
+
+type Shadow=(x:number,d:number,w:number,l:number,h:number,contact?:boolean)=>void;
+const cream=0xfff6df, brick=0xd89b67, dark=0x5d3530, blue=0x2d6877;
+const sides=[-1,1];
+
+export function addCity(scene:T.Scene,quality:Quality,material:T.Material,shadow:Shadow) {
+  const rand=random(3551), city=new Masonry(), street=new Masonry();
+  const far:[number,number,number][]=[],palms:[number,number,number][]=[];
+  const workers=new Surface();
+  function house(m:Masonry,x:number,d:number,w:number,h:number,l:number,near:boolean) {
+    const paint=[0xf1c796,0xd3986c,0xf6d9ae,0xffefcf,0xe2af83][Math.floor(rand()*5)];
+    m.block(x,0,d,w,h,l,paint,tiles.tint,w-.43,l-.45,.55,tiles.tint);
+    m.block(x,h,d,w+.16,.32,l+.16,0xffd5a0,tiles.tint,w+.18,l+.18,.82,tiles.tint);
+    shadow(x,d,w,l,h,false);
+    if(rand()>.36){
+      m.block(x+w*.16,h+.31,d+l*.15,w*.45,1.56,l*.52,paint,tiles.tint,w*.42,l*.5,.53,tiles.tint);
+      m.block(x+w*.16,h+1.87,d+l*.15,w*.48,.18,l*.56,cream,tiles.tint);
+    }
+    const front=d-l/2;
+    m.block(x-w*.18,0,front,1.5,2.38,.22,dark,tiles.tint);
+    for(const a of [-.32,-.06,.22])m.block(x+a*w,h-1,front,.73,.61,.09,0x542f2a,tiles.tint);
+    if(!near)return;
+    const s=Math.sign(x),edge=x-w*.5*s;
+    m.block(edge,0,d,.29,2.9,1.8,blue,tiles.tint);
+    m.block(edge-.16*s,0,d,.08,2.48,1.35,0x381c24,tiles.tint);
+    for(const j of sides) {
+      m.block(edge,h-1.6,d+j*l*.29,.16,.99,1.46,0x341e22,tiles.tint);
+      m.block(edge,h-.57,d+j*l*.29,.29,.12,1.78,cream,tiles.tint);
+    }
+    if(rand()>.42) {
+      const centre=edge-s*1.67;
+      for(let j=0;j<7;j++){
+        m.block(centre,3.06,d-2.67+j*.89,3.44,.093,.88,j%2?0xd37447:cream,tiles.tint);
+      }
+      for(const sign of sides)m.block(edge-3.26*s,.03,d+sign*2.52,.118,3.02,.118,dark,tiles.tint);
+      shadow(centre,d,3.46,6,3,false);
+    }
+    for(let i=0;i<4;i++){
+      const a=i/4*Math.PI;
+      m.turn(edge-s*(.8+1.2*Math.sin(a)),.03,d-2.02+Math.cos(a),
+        [[0,.22],[.17,.32],[.55,.29],[.7,.12],[.78,.17]],i%2?brick:0xb06342,tiles.tint,8);
+    }
+  }
+
+  for(const s of sides){
+    for(let d=638;d<1138;d+=14+5*rand()) {
+      if(d>684&&d<713)continue;
+      for(let x=45;x<94;x+=13+rand()*2){
+        if(rand()<.15) {far.push([s*x,d,8+rand()*6]);continue;}
+        house(city,s*(x+rand()*1.8),d,8+rand()*4,3.7+rand()*5.7,9+rand()*3,false);
+      }
+    }
+    for(let d=961;d<1116;d+=17)for(let x=17;x<45;x+=13) {
+      if(rand()>.25)house(city,s*(x+rand()*4),d+rand()*3,9+rand(),3+rand()*3,11,false);
+      else far.push([s*x,d,8+rand()*5]);
+    }
+    for(let i=0;i<61;i++){
+      const d=652+rand()*463;
+      far.push([s*(41+rand()*49),d,6.6+rand()*9]);
+    }
+    for(const d of [632,657,676,690,732,757,782,820,845,875,906,929,944]){
+      for(let i=0;i<4;i++)far.push([s*(32+rand()*6),d+i*3.1,7+rand()*7]);
+    }
+    // A compact pair of occupied residential blocks just off the Royal Road.
+    for(let i=0;i<4;i++){
+      const d=639+i*16.5+(s<0?2:0);
+      house(street,s*(18+rand()*2),d,9.3,4.7+rand()*3,11.3,true);
+      house(street,s*31,d+4,10,5.1+rand()*4,12.7,false);
+      palms.push([s*(8+rand()*1.8),d-5.8,7.6+rand()*5.6]);
+      const px=s*(8.4+rand()*2.2);
+      worker(workers,px,.08,d+1.4,i%2===0);
+      shadow(px,d+1.4,.36,.25,1.65);
+      if(i%2===0){worker(workers,s*9.3,.08,d-1.2,true);shadow(s*9.3,d-1.2,.36,.25,1.65);}
+    }
+    // A round-topped boundary stele at the wadi mouth, before the town.
+    const sx=s*11.7;
+    street.block(sx,0,604,6.7,.68,3.6,brick);
+    street.block(sx,.68,604,5.4,6.37,1.62,cream,s<0?panel.akhenaten:panel.queen);
+    street.surface(panel.petals,cream,28,1,(u,v)=>{
+      const a=(u-.5)*Math.PI;
+      return [sx+2.7*Math.sin(a),7.05+v*2.7*Math.cos(a),603.19];
+    });
+    street.surface(tiles.rock,cream,28,1,(u,v)=>{
+      const a=(u-.5)*Math.PI;
+      return [sx+2.7*Math.sin(a),7.05+2.7*Math.cos(a),603.19+1.62*v];
+    });
+    shadow(sx,604,5.4,2,8.5);
+    // Staggered wind-blown sand fans, kept outside the 7 m track.
+    for(let i=0;i<26;i++){
+      const d=545+rand()*87,extent=6+rand()*17,x=s*(8+extent+rand()*25);
+      const h=rand()*2.9;
+      street.oval(x,-.25,d,extent,h,9+rand()*17,rand()>.5?0xf9bd76:0xefad66,18,8);
+    }
+    for(let i=0;i<108;i++){
+      const x=s*(4.1+rand()*13),d=547+rand()*83,r=.1+rand()**3*.49;
+      street.oval(x,.01,d,r,r*.75,r*.85,i%2?0xce935c:0xedb073,5,4);
+      if(r>.23)shadow(x,d,r*1.2,r*1.2,r,false);
+    }
+    // Palace wings, tree courts and boundary walls frame the sanctuary.
+    for(const d of [762,878]){
+      city.block(s*65,0,d,27,7,30,0xffedcc,tiles.rock);
+      city.block(s*65,7,d,28,1,31,cream,panel.necklace);
+      shadow(s*65,d,27,30,8);
+      for(let j=0;j<6;j++){
+        const x=s*(54+j*4.25);
+        city.block(x,0,d-17,1.2,6.89,1.2,0xffdb94,panel.names);
+      }
+      city.block(s*65,6.88,d-17,26,1.05,3,cream,panel.petals);
+    }
+  }
+  addPalms(scene,palms,quality);
+  addFarPalms(scene,far);
+  const people=workers.mesh(scene,paint());
+  street.surface(tiles.tint,0xe1ad77,1,1,(u,v)=>[u*198-99,.075,540+v*175]);
+  const close=new T.Mesh(street.finish(),material),town=new T.Mesh(city.finish(),material);
+  scene.add(close,town);
+  return (d:number)=>{
+    close.visible=people.visible=d>=416&&d<728;
+    town.visible=d>=450;
+  };
+}
+

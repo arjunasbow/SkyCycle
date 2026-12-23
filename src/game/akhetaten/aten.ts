@@ -84,7 +84,7 @@ export function addAten(scene:T.Scene, noise:T.Texture) {
     // Bring a distant pale disc down into the register of the reliefs.
     const radius=5.9+5.45*open;
     const centre=corona.position;
-    centre.set(-52*(1-sweep(t,181,238)),29+56*(1-sweep(t,176,252))+rise*(reduced?21:63),-940);
+    centre.set(-52*(1-sweep(t,181,238)),33.5+51.5*(1-sweep(t,176,252))+rise*(reduced?21:63),-940);
     corona.scale.setScalar(radius);
     gold.value=open;
     time.value=reduced?0:t;
@@ -103,11 +103,11 @@ export function addAten(scene:T.Scene, noise:T.Texture) {
       }
       const reach=j===0?grace:0;
       const spread=6.9*j;
-      const height=5.5+.24*j*j+(j%2===0?1:0)+breathe;
+      const height=7.4+.22*j*j+(j%2===0?1:0)+breathe;
       const targetD=916-j%2*4+j*1.65;
-      const nearD=result==='sealed'?853:885;
+      const nearD=result==='sealed'?851:885;
       const size=(j===0?3.5:2.72-j*.068)*progress;
-      wrist.set(side*spread+1.06*reach,height+(1.05+breathe)*reach,-targetD+(targetD-nearD)*reach);
+      wrist.set(side*spread+1.06*reach,height+(result==='sealed'?3.76:-.72)*reach,-targetD+(targetD-nearD)*reach);
       dir.subVectors(wrist,centre);
       // Start slightly behind the painted lip, so a ray always grows out of the rim.
       const offset=radius*.946/Math.max(.01,Math.hypot(dir.x,dir.y));
@@ -117,7 +117,7 @@ export function addAten(scene:T.Scene, noise:T.Texture) {
       dir.subVectors(start,wrist);
       const length=dir.length();
       shaft.position.lerpVectors(start,wrist,.5);
-      shaft.scale.set(.085*size,length+.05*size,.085*size);
+      shaft.scale.set(.078*size,length+.05*size,.078*size);
       shaft.quaternion.setFromUnitVectors(up,dir.normalize());
       shaft.updateMatrix();
       shafts.setMatrixAt(i,shaft.matrix);

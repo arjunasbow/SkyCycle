@@ -3,7 +3,7 @@ import type { Quality } from '../world';
 import { bank } from '../egypt-view';
 import { Surface, random, shade, ease, tau, type Random } from './nile-geometry';
 import { addPalms, foliage, spray } from './nile-plants';
-import { craft, flights, worker } from './nile-craft';
+import { craft, farCraft, flights, worker } from './nile-craft';
 
 export { addPalms };
 
@@ -285,13 +285,38 @@ function landing(s:Surface,ao:Surface) {
   shade(ao,x+.44,d+1.18,.69,2,.119,1);
 }
 
+/** Silt berms, irrigated plots and small groups of palms beneath the cliffs. */
+function westBank(parent:T.Group,scene:T.Scene) {
+  const m=foliage(scene),s=new Surface(),green=new Surface(),rand=random(1778);
+  const colours=[0x829342,0x59793d,0x799049,0xb99845,0x997539];
+  for(let d=790;d<1200;) {
+    const span=10+rand()*19;
+    for(let i=0;i<3;i++) {
+      const x=-218-i*12;
+      const crop=colours[Math.floor(rand()*colours.length)];
+      const h=.29+rand()*.31;
+      s.box(x,.01,d+span*.5,11.44,h,span-.64,crop);
+      for(let j=0;j<4;j++)s.box(x-4.2+j*2.8,h+.013,d+span*.5,.34,.047,span-.98,0x8c8431);
+    }
+    if(rand()>.36)for(let i=0;i<4;i++) {
+      spray(green,-228-rand()*12,.14,d+i*3,6.17,8+rand()*6.47,1.12,0xffefc4,'palm');
+    }
+    for(let i=0;i<span;i+=2.31)spray(green,-211.4,.15,d+i,4.27,1.1+rand()*1.34,.94,0x9ca74e,'reeds');
+    d+=span;
+  }
+  s.mesh(parent,m.bark);
+  green.mesh(parent,m.leaves);
+}
+
 export function addNile(scene:T.Scene,quality:Quality) {
   const low=quality==='low', texture=ripples(), rand=random(39422);
   const clock={value:0}, day={value:0};
-  const vessels=new T.Group();
-  scene.add(vessels);
+  const vessels=new T.Group(), evening=new T.Group(), flock=new T.Group();
+  scene.add(vessels,evening,flock);
   river(scene,texture,clock,day);
-  const boats=craft(vessels,clock,texture), birds=flights(vessels,clock);
+  const boats=craft(vessels,clock,texture), birds=flights(flock,clock);
+  const sails=farCraft(evening);
+  westBank(evening,scene);
   for(let i=0;i<3;i++) thicket(scene,60*i-5,60*i+55,rand,low);
   farms(scene,rand,low);
   const trees:[number,number,number][]=[];
@@ -323,9 +348,15 @@ export function addNile(scene:T.Scene,quality:Quality) {
     plants.time.value=clock.value;
     plants.sunrise.value=day.value;
     vessels.visible=seconds<82;
-    if(vessels.visible) {
-      boats(clock.value);
-      birds(clock.value);
+    evening.visible=seconds>270;
+    flock.visible=vessels.visible||evening.visible;
+    if(vessels.visible) boats(clock.value);
+    if(evening.visible) {
+      const t=reduced ? 0 : seconds-292;
+      sails.position.z=t*.49;
+      birds(t,true);
+    } else if(vessels.visible) {
+      birds(clock.value,false);
     }
   };
 }

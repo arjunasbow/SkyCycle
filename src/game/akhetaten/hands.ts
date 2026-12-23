@@ -27,7 +27,7 @@ function smooth(points: T.Vector3[], faces: number[][], closeUp: boolean) {
     });
   });
   points.forEach((p, i) => {
-    const n = degree[i] || 1;
+    const n = degree[i];
     add(sums[i].divideScalar(n * n).addScaledVector(p, 1 - 2 / n));
   });
   const splits = new Map<number, number>();
@@ -114,6 +114,7 @@ function sculpt(holding: boolean, closeUp: boolean) {
     [-521,-213, 175,   2, 55,  0, 1],
   ].map(([y, left, right, cz, depth, thenar, arch], row) =>
     Array.from({ length: 20 }, (_, i) => {
+      if (row === 5 && i === 8) return -1; // Interior of the thumb opening
       const j = i < 10 ? i : 18 - i;
       const t = (j - 4) / 4;
       const x = (left + right) / 2 + (right - left) / 2 * t;

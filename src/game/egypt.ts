@@ -4,6 +4,7 @@ import { routeSeconds, type EgyptResult } from './egypt-challenge';
 import { addThebes } from './akhetaten/thebes';
 import { addNile } from './akhetaten/nile';
 import { addAtmosphere, addCliffs, mineralNoise } from './akhetaten/atmosphere';
+import { addSanctuary } from './akhetaten/sanctuary';
 import { addAten } from './akhetaten/aten';
 export { egyptChapter, egyptView, egyptFov, EGYPT_SPEED } from './egypt-view';
 
@@ -14,6 +15,7 @@ export function createEgypt(quality: Quality = 'high'): World {
   const cliffs=addCliffs(scene,quality,noise);
   const river=addNile(scene,quality);
   const thebes=addThebes(scene,quality);
+  const sanctuary=addSanctuary(scene,quality,noise);
   const aten=addAten(scene,noise);
   const sand=new T.Mesh(new T.PlaneGeometry(2000,2400).rotateX(-Math.PI/2),new T.MeshLambertMaterial({color:0xe9b178}));
   sand.position.set(0,-.12,-567);
@@ -35,6 +37,7 @@ export function createEgypt(quality: Quality = 'high'): World {
       cliffs(3*time);
       river(elapsed,reduced);
       thebes(elapsed,reduced);
+      sanctuary(elapsed,time*3,reduced,result,energy);
       aten(elapsed,result,reduced,energy);
     },
     dispose() {

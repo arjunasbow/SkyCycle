@@ -159,12 +159,15 @@ export function paintStone(){
 
       // Transform the sun's skewed path into a horizontal line through the clerestory.
       vec3 projectLight(vec3 p) {
-        return vec3(p.x,p.y+(p.x+10.5),-p.z-.38*(p.x+10.5)-365.);
+        return vec3(p.x,p.y+1.79*(p.x+10.5),-p.z-.72*(p.x+10.5)-365.);
       }
       // Integral of the repeated grille pattern, four openings per ten-metre bay.
       float openings(float d) {
-        float t=clamp(mod(d,10.)-2.,0.,6.);
-        return 4.*floor(d/10.)+floor(t/1.5)+clamp((mod(t,1.5)-.25),0.,1.);
+        float u=mod(d,40.);
+        float t=clamp(u-2.,0.,6.);
+        float other=clamp(u-22.,0.,6.);
+        return 5.2*floor(d/40.)+floor(t/1.5)+clamp((mod(t,1.5)-.25),0.,1.)
+          +.30*(floor(other/1.5)+clamp((mod(other,1.5)-.25),0.,1.));
       }
       float sunRay(vec3 b) {
         vec3 a=projectLight(cameraPosition), r=b-a;
@@ -183,7 +186,7 @@ export function paintStone(){
         // the eye happens to graze a window plane almost exactly edge-on.
         vec3 mid=a+r*(end+start)*.5;
         float scatter=smoothstep(14.7,15.95,mid.y)*(1.-smoothstep(18.9,20.2,mid.y));
-        return (1.-exp(-.091*opticalDepth))*max(0.,.76-.069*mid.x)*scatter;
+        return (1.-exp(-.132*opticalDepth))*max(0.,.76-.05*mid.x)*scatter*exp(-travel*.014);
       }
 
       void main(){
@@ -225,19 +228,21 @@ export function paintStone(){
           float stripe=1.-smoothstep(.38,.62,abs(mod(bay-2.,1.5)-.75));
           float windowLight=stripe*step(2.,bay)*step(bay,8.)*step(0.,q.z)*step(q.z,160.)*step(-10.6,q.x);
           windowLight*=smoothstep(14.55,14.92,q.y)*(1.-smoothstep(20.,20.35,q.y));
-          vec3 daylight=vec3(1.,.69,.33)*max(0.,dot(n,vec3(-.68,.68,.26)));
+          float block=mod(q.z,40.);
+          windowLight*=block<10.?1.:block>=20.&&block<30.?.30:0.;
+          vec3 daylight=vec3(1.,.69,.33)*max(0.,dot(n,vec3(-.46,.82,.33)));
           float twilight=1.-.6*smoothstep(458.,525.,d);
           vec3 shade=mix(vec3(.054,.034,.052),vec3(.095,.12,.204),.5+.5*n.y);
           vec3 ambient=twilight*(shade+.089*daylight);
           ambient*=1.-.72*smoothstep(7.,23.,abs(p.x));
           if(p.y<.2){
             float ao=length(vec2(abs(p.x)-6.4,mod(d,10.)-5.));
-            ambient*=.18+.82*smoothstep(1.7,4.85,ao);
+            ambient*=.07+.93*smoothstep(1.7,4.85,ao);
           }
           vec3 burner=vec3(abs(p.x)-3.35,p.y-1.96,mod(d-383.+15.,30.)-15.);
           vec3 ember=vec3(1.,.41,.066)*1.18/(.44+dot(burner,burner));
           vec3 interior=stone*(ambient+daylight*windowLight*2.4+ember);
-          interior+=vec3(.476,.301,.145)*sunRay(q)*twilight;
+          interior+=vec3(.79,.52,.225)*sunRay(q)*twilight;
           rgb=mix(rgb,interior,h);
         }
         gl_FragColor=vec4(rgb,1.);

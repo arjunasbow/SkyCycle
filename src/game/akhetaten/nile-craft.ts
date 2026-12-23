@@ -181,7 +181,44 @@ export function craft(parent:T.Group,clock:{value:number},texture:T.Texture) {
   };
 }
 
-/** Egrets in two loose flights. uv holds wing extension and phase. */
+/** Distant sails catch the evening light in the closing aerial view. The whole
+ * flotilla shares one mesh, including the dark water beneath each hull. */
+export function farCraft(parent:T.Group) {
+  const s=new Surface();
+  for(const [x,d,size,a] of [
+    [-125,866,1,.02], [-178,911,1.08,-.24], [-133,935,.69,.34],
+    [-163,1001,.84,-.09], [-195,1027,.58,.29], [-127,1048,.76,.14]
+  ]) {
+    const c=Math.cos(a)*size, b=Math.sin(a)*size;
+    const p=(u:number,y:number,v:number):Point=>[x+u*c-v*b,size*y,d+u*b+v*c];
+    for(let i=0;i<10;i++) {
+      const lo=i*.2-1, hi=lo+.2;
+      const rim=(f:number,side:number,y=0)=>p((1-f**4)*1.76*side,1.17+2.45*f**4+y,9*f);
+      s.face(rim(lo,-1),rim(hi,-1),rim(hi,1),rim(lo,1),0xb16a3d);
+      for(const side of [-1,1]) {
+        s.face(rim(lo,side,-1.34),rim(hi,side,-1.34),rim(hi,side),rim(lo,side),rope,.56,.91);
+        s.face(rim(lo,side,-.21),rim(hi,side,-.21),rim(hi,side),rim(lo,side),ochre);
+      }
+      const cloth=(f:number,y:number):Point=>p(f*(6.9-.068*y),y-.33*f*f,-.97*Math.sin((y-3.8)*.385));
+      for(const [bottom,top,colour] of [[3.8,4.27,madder],[4.27,8.2,linen],[8.2,11.6,linen],[11.6,12,madder]]) {
+        s.face(cloth(lo,bottom),cloth(hi,bottom),cloth(hi,top),cloth(lo,top),colour,.78+.19*lo,1.31);
+      }
+    }
+    s.rod(p(0,1.16,0),p(0,12.58,0),.16,cedar,.11,4);
+    for(const v of [-5.1,4.52]) {
+      s.rod(p(.1,1.17,v),p(.1,2.1,v),.27,linen,.17,4);
+      s.rod(p(.1,2.1,v),p(.1,2.8,v),.19,rope,.154,4);
+      s.rod(p(-.53,1.17,v*.69),p(-.53,1.96,v*.69),.38,0x96432e,.27,4);
+    }
+    for(const side of [-1,1]) {
+      s.rod(p(0,12.48,0),p(0,2.52,side*7.8),.064,rope,.064,3);
+      s.face(p(0,.034,-8.7),p(1.95*side,.034,-2),p(2.31*side,.034,5.47),p(0,.034,10),0x2d6570,.31,.89);
+    }
+  }
+  return s.mesh(parent,paint());
+}
+
+/** Egrets in loose flights. uv holds wing extension and phase. */
 export function flights(parent:T.Group,clock:{value:number}) {
   const birds=paint(),rand=random(1791);
   birds.onBeforeCompile=shader=>{
@@ -192,7 +229,7 @@ export function flights(parent:T.Group,clock:{value:number}) {
         transformed.y += uv.x * wing * .72;
         transformed.z -= uv.x * uv.x * .14 * cos(flightTime*10.8+uv.y);`);
   };
-  const flocks=[7,13,9].map((n,k)=>{
+  const flocks=[7,13,9].map(n=>{
     const s=new Surface();
     for(let i=0;i<n;i++) {
       const side=i%2?1:-1;
@@ -211,16 +248,22 @@ export function flights(parent:T.Group,clock:{value:number}) {
         s.tri(p+2,p+3,p+4);
       }
     }
-    const mesh=s.mesh(parent,birds);
-    mesh.scale.setScalar(k===1?1.41:1.11);
-    return mesh;
+    return s.mesh(parent,birds);
   });
-  return (time:number)=>{
+  return (time:number,evening:boolean)=>{
+    birds.color.setHex(evening?0x765049:0xffffff);
     for(let i=0;i<flocks.length;i++) {
+      flocks[i].scale.setScalar((i===1?1.41:1.11)*(evening?1.79:1));
+      if(evening) {
+        const x=-163-i*21+time*7.33;
+        flocks[i].position.set(x,47+i*8+time*1.1+Math.sin(time*.49),-894-i*87-time*.61);
+        continue;
+      }
       const t=time-i*19;
       const x=(t-9)*5.35;
       flocks[i].position.set(x,(i===1?13:6.5)+t*.092+Math.sin(t*.5),-49-i*58-t*.12);
-      flocks[i].visible=Math.abs(x)<102;
+      // Let the camera frustum cull the flock. A fixed x cutoff can switch
+      // birds on in plain sight during the early turn toward the river.
     }
   };
 }

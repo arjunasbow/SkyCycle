@@ -26,7 +26,8 @@ export function egyptView(t: number, eye: Vector3, look: Vector3, result?: Egypt
   const motion = reduced ? .35 : 1;
   const crest = s(d,541,590) - s(d,592,661);
   const x = bank(d) + 7 * crest * motion + ascent*32*motion;
-  const y = 2.45 + 2.05*(1-s(d,6,56)) + .62*s(d,177,273) + .75*s(d,355,414) - 1.24*s(d,485,535)
+  const outer = result === 'sealed' ? s(t,270,276.8) : 0;
+  const y = 2.45 + outer*2.85 + 2.05*(1-s(d,6,56)) + .62*s(d,177,273) + .75*s(d,355,414) - 1.24*s(d,485,535)
     + crest*(4+4*motion) + .54*s(d,695,730) + ascent*(reduced ? 34 : 83);
   // Long, held changes of attention. Angles in degrees relative to the causeway.
   const pan = -27 - 8*s(d,0,40) + 41*s(d,40,107) - 6*s(d,107,153);
@@ -36,8 +37,8 @@ export function egyptView(t: number, eye: Vector3, look: Vector3, result?: Egypt
   const tilt = -3 + 6*s(d,85,172) + 11*(s(d,216,248)-s(d,249,276))
     + 7*(s(d,297,330)-s(d,330,358)) + 16*(s(d,367,410)-s(d,422,485))
     - 3*s(d,476,530) - 8*crest + 9*(s(d,644,692)-s(d,695,724))
-    + 4*(s(d,732,757)-s(d,758,785)) + 5*s(d,786,825) + 4*s(d,831,861);
-  const pitch = ((reduced ? tilt*.65 + 2.6*s(d,748,817) : tilt) - (reduced ? 14 : 24)*ascent)*Math.PI/180;
+    + 4*(s(d,732,757)-s(d,758,785)) + 5*s(d,786,825) + 6*s(d,831,861) + 2.4*outer;
+  const pitch = ((reduced ? tilt*.65 + 2.6*s(d,748,817) : tilt) - (reduced ? 15 : 26)*ascent)*Math.PI/180;
   eye.set(x,y,-rail + ascent*(reduced ? 36 : 105));
   look.set(x+15*Math.sin(yaw), y+15*Math.tan(pitch),eye.z-15*Math.cos(yaw));
 }
