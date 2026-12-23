@@ -140,6 +140,41 @@
   pointer-events: none;
 }
 .target-guide { top: 90px; right: 16px; display: flex; align-items: center; gap: 8px; }
+.ride-place {
+  position: absolute;
+  top: var(--flight-top, 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  min-height: 40px;
+  display: grid;
+  align-items: center;
+  text-align: center;
+  pointer-events: none;
+  color: #fff;
+  text-shadow: 0 1px 3px #000, 0 0 6px #000b;
+  font-size: 15px;
+  line-height: 1.2;
+  font-weight: 600;
+}
+@media (max-width: 700px) {
+  .ride-place { font-size: 13px; max-width: 140px; }
+  .flight-view:has(.ride-place) .flight-hud { gap: 8px; padding-inline: 8px; }
+  .immersive:has(.ride-place) .flight-actions button { font-size: 12px; padding-inline: 9px; }
+}
+@media (max-width: 600px) {
+  .flight-workspace:not(.immersive) .ride-place {
+    left: auto;
+    right: 10px;
+    transform: none;
+    max-width: calc(100% - 205px);
+  }
+  /* Leave the centre of the controls row free for the chapter on phones. */
+  .immersive:has(.ride-place) .flight-actions { width: 100%; justify-content: space-between; }
+  .immersive .ride-place { max-width: calc(100% - 2 * max(var(--flight-left), var(--flight-right)) - 208px); }
+  .immersive .flight-view:has(.ride-place) .flight-hud { top: calc(var(--flight-top) + 50px); }
+  .immersive .flight-view:has(.ride-place) .flight-warning { top: calc(var(--flight-top) + 112px); }
+}
 .target-guide b { font-size: 20px; }
 .race-sprint { top: 90px; left: 16px; }
 .race-pack {
@@ -202,6 +237,7 @@
 .hit-feedback.egypt-points strong { font-size: 15px; color: #ffdd95; }
 .hit-feedback.egypt-points span { margin-top: 0; }
 .egypt-options { margin-top: 10px; }
+.hit-feedback.marker { background: #103f92ef; }
 .hit-feedback.balloon { background: #81452eef; }
 .score-changed { animation: score-bump .6s ease-out; }
 @keyframes hit-fade { 75% { opacity: 1; } 100% { opacity: 0; } }
@@ -352,3 +388,14 @@
 .power-buttons button.secondary { width: 36px; min-height: 40px; padding: 0; font-size: 18px; touch-action: manipulation; }
 .power-buttons strong { white-space: nowrap; }
 .power-setting small { font-size: 11px; }
+
+.dawn-finish .ride-menu {
+  place-self: safe end center;
+  width: fit-content;
+  padding: 10px 18px;
+  color: #fff;
+  background: #070e24cb;
+  box-shadow: none;
+}
+.dawn-finish .ride-menu h2 { color: #ffdf9c; font-size: 20px; margin-bottom: 4px; }
+.dawn-finish .ride-menu p { margin-bottom: 6px; }

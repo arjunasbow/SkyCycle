@@ -1,10 +1,12 @@
+import { addCosmicDawn } from './cosmic-dawn';
+import { CHECKPOINT_COUNT, GATE_TIME } from './pace-challenge';
 import * as THREE from 'three';
 import { companionOffset } from './companion-motion';
 import type { Quality } from './world';
 import { addParadiseBird } from './paradise-bird';
 import { addLotusHeart } from './lotus-heart';
 import { addMandalaEncounter, encounterGapAt, lotusDistanceAt } from './mandala-encounter';
-import { chamberAt, chapterAt, CHAPTER_LENGTH, corridorRadius, distanceAt, JOURNEY_LENGTH, lotusOpening, routeX, routeY, type FlowState } from './kaleidoscope';
+import { LOTUS_DISTANCE, LOTUS_PASS, markerDistance, chamberAt, chapterAt, CHAPTER_LENGTH, corridorRadius, distanceAt, JOURNEY_LENGTH, lotusOpening, routeX, routeY, type FlowState } from './kaleidoscope';
 
 // A broad illuminated band sweeps from the distance toward the rider every four seconds.
 // Smooth chapter gates keep the glass and garden quiet, including chapter transitions.
@@ -28,6 +30,17 @@ export function addKaleidoscope(scene: THREE.Scene, quality: Quality) {
   rings.name = 'kaleidoscope-rings'; rings.frustumCulled = false; scene.add(rings);
   const frames = new THREE.InstancedMesh(new THREE.TorusGeometry(1, .012, 4, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), count);
   frames.name = 'kaleidoscope-frames'; frames.frustumCulled = false; scene.add(frames);
+  // A small blue diamond on the right leaves the route and flower unobstructed.
+  const checkpoints = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1),
+    new THREE.MeshBasicMaterial({ color: 0x429aff }), CHECKPOINT_COUNT);
+  checkpoints.name = 'lotus-checkpoints';
+  for (let i = 0; i < CHECKPOINT_COUNT; i++) {
+    const d = markerDistance(i + 1);
+    const marker = new THREE.Matrix4().makeScale(.55, 1, .55);
+    marker.setPosition(routeX(d) + 5.8, routeY(d) + .8, 110 - d);
+    checkpoints.setMatrixAt(i, marker);
+  }
+  scene.add(checkpoints);
   const glassMaterial = new THREE.ShaderMaterial({
     uniforms: { time: { value: 0 } }, side: THREE.DoubleSide, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 patternUV; void main(){ patternUV=uv; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.0); }',
@@ -79,6 +92,7 @@ export function addKaleidoscope(scene: THREE.Scene, quality: Quality) {
   }
   const lotusHeart = addLotusHeart(lotus, quality, petalGeometry);
   const encounterScenery = addMandalaEncounter(scene, quality);
+  const dawn = addCosmicDawn(scene, quality, encounterScenery);
   const { bird, wings, tail } = addParadiseBird(scene, quality);
   bird.visible = false;
   bird.traverse(object => { object.frustumCulled = false; });
@@ -114,20 +128,31 @@ export function addKaleidoscope(scene: THREE.Scene, quality: Quality) {
   const batches = [rings, frames, glass, ribbons, lights, beacons];
   return { update(time: number, bike: THREE.Vector3, flow: FlowState, reduced: boolean) {
     const distance = distanceAt(bike.z), first = Math.floor((distance - 60) / 5) * 5;
+    const timed = flow.bloom !== undefined;
+    const through = timed && time >= LOTUS_PASS && flow.bloom === 1;
+    const cosmos = timed && (flow.bloom ?? 0) > 0;
+    checkpoints.visible = timed && !through;
+    // Let the distant return tunnel recede before the final checkpoint.
+    const fade = timed ? THREE.MathUtils.smoothstep(time, GATE_TIME - 5, GATE_TIME) : 0;
+    const tunnel = fade < 1;
+    const gapAt = (d: number) => timed && d > LOTUS_DISTANCE ? Math.max(fade, encounterGapAt(d)) : encounterGapAt(d);
+    rings.visible = frames.visible = glass.visible = lights.visible = beacons.visible = tunnel;
+    encounterScenery.mandala.visible = !cosmos;
+    lotus.visible = !through || time < LOTUS_PASS + 1.5;
     glassMaterial.uniforms.time.value = reduced ? 0 : time;
-    ribbons.visible = flow.charge >= 15;
+    ribbons.visible = tunnel && flow.charge >= 15;
     for (let i = 0; i < 48; i++) {
       const d = Math.floor((distance - 60) / 15) * 15 + i * 15;
       const phase = ((d % JOURNEY_LENGTH) + JOURNEY_LENGTH) % JOURNEY_LENGTH;
-      const blend = THREE.MathUtils.smoothstep(phase, 1380, 1500) * (1 - THREE.MathUtils.smoothstep(phase, 2050, 2220)) * (1 - encounterGapAt(d));
+      const blend = THREE.MathUtils.smoothstep(phase, 1380, 1500) * (1 - THREE.MathUtils.smoothstep(phase, 2050, 2220)) * (1 - gapAt(d));
       place(routeX(d), routeY(d), 110 - d, blend > .001 ? corridorRadius(d) * 1.05 : .001, blend > .001 ? 14 : .001, blend > .001 ? corridorRadius(d) * 1.05 : .001);
       dummy.rotation.x = Math.PI / 2; dummy.updateMatrix(); glass.setMatrixAt(i, dummy.matrix);
-      place(routeX(d), routeY(d), 110 - d, encounterGapAt(d) > .95 ? .001 : corridorRadius(d) * 1.12 * (1 + encounterGapAt(d) * 4));
+      place(routeX(d), routeY(d), 110 - d, gapAt(d) > .95 ? .001 : corridorRadius(d) * 1.12 * (1 + gapAt(d) * 4));
       dummy.rotation.z = d * .012 + (reduced ? 0 : time * .08); dummy.updateMatrix(); ribbons.setMatrixAt(i, dummy.matrix);
     }
     for (let i = 0; i < count; i++) {
       const d = first + i * 5, x = routeX(d), y = routeY(d), z = 110 - d, chamber = chamberAt(d), chapter = chapterAt(d);
-      const gap = encounterGapAt(d), sparse = gap > .95 || chamber > .35 && i % 4 !== 0;
+      const gap = gapAt(d), sparse = gap > .95 || chamber > .35 && i % 4 !== 0;
       const ripple = Math.max(0, 1 - Math.abs(d - distance - (time - flow.ripple) * 85) / 25) * Math.max(0, 1 - (time - flow.ripple) / 5);
       const wave = Math.max(0, 1 - Math.abs(d - distance - (time - flow.wave) * 110) / 40) * Math.max(0, 1 - (time - flow.wave) / 7);
       const radius = corridorRadius(d);
@@ -143,7 +168,7 @@ export function addKaleidoscope(scene: THREE.Scene, quality: Quality) {
     }
     for (let i = 0; i < detailCount; i++) {
       const d = first + (i / detailCount) * count * 5, chapter = chapterAt(d), angle = i * 2.39996 + (reduced ? 0 : time * .045), radius = corridorRadius(d) + 2 + Math.sin(i * 17) * 1.5;
-      place(routeX(d) + Math.cos(angle) * radius, routeY(d) + Math.sin(angle) * radius, 110 - d, (chapter === 3 ? .7 : .28) * (1 - encounterGapAt(d)), (chapter === 3 ? 2.8 : .28) * (1 - encounterGapAt(d)), .28 * (1 - encounterGapAt(d)));
+      place(routeX(d) + Math.cos(angle) * radius, routeY(d) + Math.sin(angle) * radius, 110 - d, (chapter === 3 ? .7 : .28) * (1 - gapAt(d)), (chapter === 3 ? 2.8 : .28) * (1 - gapAt(d)), .28 * (1 - gapAt(d)));
       dummy.rotation.z = angle - Math.PI / 2; dummy.updateMatrix(); lights.setMatrixAt(i, dummy.matrix); colour(d + 90, time, flow.charge, reduced); lights.setColorAt(i, tint);
     }
     for (let i = 0; i < particleCount; i++) {
@@ -152,24 +177,27 @@ export function addKaleidoscope(scene: THREE.Scene, quality: Quality) {
     }
     geometry.attributes.position.needsUpdate = true; dust.visible = !reduced || flow.charge >= 5;
     (dust.material as THREE.PointsMaterial).size = flow.charge >= 30 ? .35 : .22;
-    const lotusDistance = lotusDistanceAt(distance);
+    const lotusDistance = timed ? LOTUS_DISTANCE : lotusDistanceAt(distance);
     lotus.position.set(routeX(lotusDistance), routeY(lotusDistance), 110 - lotusDistance);
-    const opening = lotusOpening(lotusDistance - distance, flow.charge);
-    lotusHeart.update(lotusDistance - distance, opening);
+    const opening = flow.bloom ?? lotusOpening(lotusDistance - distance, flow.charge);
+    petalCore.emissive.setHex(0xff548e).multiplyScalar((flow.bloom ?? 0) * .38);
+    lotusHeart.update(lotusDistance - distance, opening, flow.bloom);
     for (let i = 0; i < petals.length; i++) {
       const p = petals[i]; p.position.y = 5 + opening * (p.userData.layer ? 19 : 22); p.rotation.x = -1.35 + opening * (p.userData.layer ? 1.6 : 1.8);
     }
     lotus.rotation.z = reduced ? 0 : Math.sin(time * .06) * .12;
     petalMaterial.color.setHSL(.93 - opening * .025, .5, .6 + opening * .08);
     encounterScenery.update(distance, time, reduced);
+    dawn.update(time, distance, cosmos, reduced);
+    if (through) dust.visible = false;
     for (let i = 0; i < beacons.count; i++) {
       const d = Math.floor((distance - 30) / 12) * 12 + i * 12;
-      place(routeX(d), routeY(d) - corridorRadius(d) * .55, 110 - d, encounterGapAt(d) > .1 ? 1 : .001);
+      place(routeX(d), routeY(d) - corridorRadius(d) * .55, 110 - d, gapAt(d) > .1 ? 1 - fade : .001);
       dummy.updateMatrix(); beacons.setMatrixAt(i, dummy.matrix);
     }
     stars.position.copy(bike);
-    // Reward a fresh uninterrupted streak, not the charge/multiplier's grace period.
-    const earnedBird = flow.inside && flow.streak + 1e-8 >= 30;
+    // The companion rejoins for the crossing even if the rider has begun cooling down.
+    const earnedBird = cosmos || (flow.inside && flow.streak + 1e-8 >= 30);
     if (time < previousBirdTime || time === 0 && !earnedBird) birdPresence = 0;
     const birdDt = Math.max(0, Math.min(.1, time - previousBirdTime)); previousBirdTime = time;
     birdPresence = reduced ? (earnedBird ? 1 : 0) : THREE.MathUtils.clamp(birdPresence + birdDt * (earnedBird ? .5 : -1), 0, 1);
@@ -179,10 +207,20 @@ export function addKaleidoscope(scene: THREE.Scene, quality: Quality) {
     const heading = Math.atan2(routeX(distance + 20) - routeX(distance), 20);
     bird.position.set(bike.x + Math.cos(heading)*birdOffset.x-Math.sin(heading)*birdOffset.z,bike.y+birdOffset.y,bike.z+Math.sin(heading)*birdOffset.x+Math.cos(heading)*birdOffset.z);
     bird.rotation.set(Math.cos(t*1.8)*.045,-heading+Math.sin(t*.7)*.12,Math.cos(t*.7)*.075);
+    if (through) {
+      const turn = THREE.MathUtils.smoothstep(time, LOTUS_PASS + 1, LOTUS_PASS + 9);
+      bird.position.x += turn * (25 + 80 * turn);
+      bird.position.y += turn * (14 + 51 * turn);
+      bird.position.z -= turn * (10 + 145 * turn);
+      bird.rotation.z -= Math.sin(turn * Math.PI) * .55;
+      bird.rotation.y -= turn * .65;
+      bird.visible = turn < 1;
+      bird.scale.setScalar(1 - turn ** 3);
+    } else bird.scale.setScalar(1);
     // Wings stay outstretched throughout the glide, including arrival and departure.
     wings[0].rotation.z = -.06;
     wings[1].rotation.z = -wings[0].rotation.z;
     tail.rotation.x = reduced ? 0 : Math.sin(t*1.8-.8)*.06;
     for (const batch of batches) { batch.instanceMatrix.needsUpdate = true; if (batch.instanceColor) batch.instanceColor.needsUpdate = true; }
-  }, dispose() { encounterScenery.dispose(); } };
+  }, dispose() { dawn.dispose(); encounterScenery.dispose(); } };
 }

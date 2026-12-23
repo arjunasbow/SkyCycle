@@ -22,6 +22,20 @@ describe('Star challenge', () => {
     expect(quest).toMatchObject({columns:9, score:900, result:'chamber', percent:100});
   });
 
+  it('reports all nine pairs once, including a shortfall hidden by the overall average', () => {
+    const {quest}=ride();
+    const passes = [];
+    for (let tick=1; tick<=300*60; tick++) {
+      const pass = quest.step(tick<=1800 ? 1.2 : tick<=3600 ? .9999 : 1);
+      if (pass) passes.push({tick, ...pass});
+    }
+    expect(passes).toEqual(Array.from({length:9}, (_,i) => ({
+      tick: (i+1)*1800, index: i+1, percent: i===0 ? 120 : i===1 ? 99.9 : 100
+    })));
+    expect(quest.columns).toBe(8);
+    expect(quest.percent).toBeGreaterThan(100);
+  });
+
   it('allows an above-target stretch to make up for a missed pair', () => {
     const {quest,pedal}=ride();
     pedal(30,0);
