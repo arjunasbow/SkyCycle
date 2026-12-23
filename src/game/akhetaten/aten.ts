@@ -105,6 +105,7 @@ export function addAten(scene:T.Scene, noise:T.Texture) {
   const palm=createHand(false,false), offering=createHand(true,false);
   const hands=Array.from({length:11},(_,i)=>{
     const hand=i===5?createHand(true):(Math.abs(i-5)===3?offering:palm).clone();
+    hand.name=i===5?'Breath of life':'Hand '+i;
     group.add(hand);
     return hand;
   });
@@ -169,4 +170,3 @@ export function addAten(scene:T.Scene, noise:T.Texture) {
     shafts.instanceMatrix.needsUpdate=true;
   };
 }
-

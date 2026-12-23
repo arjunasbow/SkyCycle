@@ -38,4 +38,3 @@ export class RideFrames {
       + ' · ' + this.slow + ' over 34 ms · ' + this.stalls + ' over 50 ms · peak ' + this.longest.toFixed(0) + ' ms';
   }
 }
-

@@ -76,4 +76,3 @@ export function createEgypt(quality: Quality = 'high'): World {
     }
   };
 }
-

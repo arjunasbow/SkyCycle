@@ -53,4 +53,3 @@ export function addEgyptRewards(scene:T.Scene, material:T.Material) {
     }
   };
 }
-

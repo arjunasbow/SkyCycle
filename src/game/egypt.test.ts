@@ -77,10 +77,16 @@ describe('Akhetaten', () => {
     };
     const start=reset();
     const aten=w.scene.getObjectByName('Aten')!;
+    const hand=aten.getObjectByName('Breath of life')!;
     expect(aten.visible).toBe(false);
     for(const result of ['sealed','stars','chamber',undefined] as const) {
       w.updateEgypt!(287,result,true); w.update(routeSeconds(287,result),0,1/60);
-      expect(aten.visible).toBe(true);
+      expect(aten.visible && hand.visible).toBe(true);
+      const near=hand.position.z;
+      // Even at the closed door the gesture finishes on the five-minute clock.
+      w.updateEgypt!(300,result,true); w.update(routeSeconds(300,result),0,1/60);
+      expect(hand.visible).toBe(result!=='stars');
+      if(result!=='stars') expect(hand.position.z).toBeLessThan(near);
       expect(reset()).toBe(start);
       expect(aten.visible).toBe(false);
     }
@@ -96,4 +102,3 @@ it('reports frame gaps over active windows and excludes pauses',()=>{
   stats.sample(99999);stats.sample(100039);stats.sample(100099);
   expect(stats.summary()).toContain('worst 10 s 50.0 fps · 2 over 34 ms · 1 over 50 ms · peak 60 ms');
 });
-

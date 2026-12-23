@@ -118,5 +118,3 @@ with sync_playwright() as p:
     page.evaluate('dispose()')
     browser.close()
     if errors: raise RuntimeError('\n'.join(errors)[:4000])
-
-

@@ -174,4 +174,3 @@ export function addCliffs(scene:T.Scene, quality:Quality, noise:T.Texture) {
     cliffs.visible=d<373||d>483;
   };
 }
-

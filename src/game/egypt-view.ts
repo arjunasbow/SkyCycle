@@ -42,4 +42,3 @@ export function egyptView(t: number, eye: Vector3, look: Vector3, result?: Egypt
   eye.set(x,y,-rail + ascent*(reduced ? 36 : 105));
   look.set(x+15*Math.sin(yaw), y+15*Math.tan(pitch),eye.z-15*Math.cos(yaw));
 }
-

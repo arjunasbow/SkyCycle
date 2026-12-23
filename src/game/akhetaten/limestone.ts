@@ -126,4 +126,3 @@ export function limestone(noise:T.Texture,quality:Quality,pigment:T.Texture|null
   });
   return {material,uniforms,shadow};
 }
-

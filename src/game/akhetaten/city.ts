@@ -160,4 +160,3 @@ export function addCity(scene:T.Scene,quality:Quality,material:T.Material,shadow
     plantation.visible=town.visible=d>=450;
   };
 }
-

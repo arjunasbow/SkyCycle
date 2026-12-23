@@ -206,7 +206,7 @@ function thicket(scene:T.Scene,start:number,end:number,rand:Random,low:boolean) 
   }
   stems.mesh(scene,m.bark);
   ao.mesh(scene,m.ao);
-  
+
   for(let j=0;j<(low?140:389);j++) {
     const d=start+rand()*(end-start);
     const x=bank(d)+(j%2?1:-1)*(3.16+rand()*1.41);

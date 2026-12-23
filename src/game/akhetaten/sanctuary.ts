@@ -248,4 +248,3 @@ export function addSanctuary(scene:T.Scene,quality:Quality,noise:T.Texture,paint
     }
   };
 }
-
