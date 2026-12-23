@@ -1,0 +1,169 @@
+<!doctype html>
+<meta charset="UTF-8">
+<title>Akhetaten · pigment and incised relief study</title>
+<button onclick="save()">Download amarna.webp</button><br>
+<canvas id="stone" width="2048" height="2048" style="width:min(1024px,100%)"></canvas>
+<script>
+// Original drawings. Coordinates are deliberately shared with the Theban
+// masonry builder so that the two sanctuaries need only one set of tools.
+const c=document.querySelector('canvas'),g=c.getContext('2d')
+let seed=741
+const rand=()=>(seed=seed*16807%2147483647)/2147483647
+const ochre='#bd642e',blue='#244867',jade='#238580', gold='#e6ac45',fire='#b24122',
+  red='#94402c',cream='#fff0c8',ink='#442723',yellow='#e5b977',stone='#f6e1bb'
+function rect(x,y,w,h,t){g.fillStyle=t;g.fillRect(x,y,w,h)}
+function path(p,color=null,stroke=ink,width=4) {
+ const sh=new Path2D(p)
+ if(color){g.fillStyle=color;g.fill(sh)}
+ if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke(sh)}
+}
+function orb(x,y,r,t,edge=ink,w=3,ry=r) {
+ g.beginPath();g.ellipse(x,y,r,ry,0,0,Math.PI*2);g.fillStyle=t;g.fill()
+ if(edge){g.lineWidth=w;g.strokeStyle=edge;g.stroke()}
+}
+function local(x,y,a,s,t,f) {g.save();g.translate(x,y);g.rotate(a);g.scale(s,t);f();g.restore()}
+function band(x,y,w,h) {
+ rect(x,y,w,h,ink);rect(x,y+3,w,h-6,gold)
+ for(let i=0;i<w-9;i+=48) {
+   rect(x+i+4,y+6,32,h-12,[blue,jade,fire,blue][(i/48)%4])
+   rect(x+i+38,y+6,9,h-12,cream)
+ }
+}
+function lotus(x,y,size,angle=0) {
+ local(x,y,angle,size,size,()=>{
+  for(let i=-3;i<=3;i++)local(0,0,i*.32,1,1,()=>{
+    path('M0 0Q-22 -35 0 -88Q23 -41 0 0Z',i%2===0?blue:jade,ink,2)
+    path('M0 -7L0 -72',null,cream,2.4)
+  })
+  path('M-34 -21Q0 3 34 -21L0 8Z',gold,ink,3)
+ })
+}
+function loop(x,y,s) {
+ local(x,y,0,s,s,()=>{
+  path('M0 0C-48 -58 -12 -83 0 -83C23 -84 32 -50 0 0ZM0 -3V72M-30 4H30',null,ink,18)
+  path('M0 0C-48 -58 -12 -83 0 -83C23 -84 32 -50 0 0ZM0 -3V72M-30 4H30',null,gold,10)
+ })
+}
+function family(queen){
+ const skin=queen?'#dca366':'#b9623e'
+ // Broad collar, diaphanous pleats, raised inner and outer arms.
+ path('M373 869Q338 780 356 691Q350 623 283 546Q336 444 455 500L514 592L753 545L780 579L724 597L474 678Z',skin)
+ path('M228 946Q288 783 228 695Q157 513 280 492L384 510Q410 534 449 601Q488 630 454 667Q437 731 488 807Q541 894 476 976H197Z',skin)
+ path('M222 958Q312 784 228 684Q177 559 259 505Q368 519 429 581Q398 713 486 800L503 960Z',cream,ochre)
+ for(let i=0;i<14;i++)path('M'+(236+10*i)+' 538 Q'+(321+i*5)+' 755 '+(229+i*20)+' 954',null,yellow,4)
+ path('M321 498L319 348L437 394Q387 475 422 511Q382 572 321 498Z',skin)
+ for(let i=0;i<6;i++)path('M'+(232+i*11)+' 505Q418 '+(754-i*29)+' '+(460-i*9)+' 548L418 475L320 443Z',[blue,cream,jade,fire,gold,skin][i],ink,2)
+ // Convex cheek, softly sloping chin, painted kohl line and blue crown.
+ path('M277 264Q377 139 494 230L510 285Q531 321 554 331Q556 343 526 345Q521 355 540 358L530 368Q542 375 521 382L519 396Q511 433 459 414L385 379L357 401L305 389Z',skin)
+ path('M518 345Q507 334 494 346 M491 367Q517 359 534 365Q510 377 491 367',red,ink,2.8)
+ path('M396 279Q477 249 494 285Q460 259 396 279Z',ink)
+ path('M382 285Q430 292 449 283Q479 280 495 302Q477 313 444 303Z',cream,ink,5)
+ orb(466,295,9,ink);orb(470,291,2,cream,null)
+ path('M441 305Q467 318 489 309M402 367Q445 389 465 377',null,red,2)
+ path('M366 285Q352 255 332 283Q317 310 352 341Q366 347 370 320L355 306Q344 280 366 285Z',skin)
+ orb(356,346,10,gold)
+ if(queen){
+   path('M295 327Q280 228 184 96Q320 45 491 88L511 252Q389 216 295 327Z',blue)
+   path('M204 117Q336 76 493 111L494 132Q336 98 219 147Z',gold)
+   path('M273 253Q364 178 504 207L508 231Q383 192 286 279Z',jade)
+   for(let i=0;i<16;i++)orb(278+i*14,264-49*Math.sin(i*.142),6,gold,null)
+ }else{
+   path('M136 352Q187 224 246 107Q311 -4 494 124L508 236Q380 206 309 310L296 409Z',blue)
+   for(let i=0;i<7;i++)for(let j=0;j<4;j++)orb(278+25*i,127+j*27-i,6,jade,gold,2)
+   path('M144 339Q196 215 258 104L265 117Q203 219 163 339L280 390L292 286Q371 204 504 227L505 243Q382 231 310 306L294 413Z',gold)
+ }
+ path('M504 254Q477 193 506 165Q530 140 536 162Q526 180 514 171Q538 230 504 254Z',gold)
+ orb(516,163,3,ink)
+ path('M268 567Q227 603 306 674L475 804Q517 836 555 789L766 554L745 527L501 713L347 566Q313 536 268 567Z',skin)
+ path('M704 555L729 597L742 582L718 542Z',jade)
+ path('M738 536Q759 502 762 474Q775 457 781 503L868 470Q901 469 879 483L807 516L889 487Q912 488 885 503L813 534L865 515Q893 514 864 534L778 571L752 566Z',skin)
+ // Stems held above an offering platter
+ path('M794 495Q734 371 639 369M794 495L762 335M794 495Q799 408 851 384',null,jade,6)
+ lotus(651,377,.83,-1.08);lotus(760,344,.93,-.35);lotus(851,387,.81,.65)
+}
+function sun(){
+ orb(1024,161,96,fire,ochre,8)
+ orb(1024,161,87,'#d15c2d',gold,3)
+ for(let j=-5;j<=5;j++){
+  const a=j*.193,h=624-54*Math.abs(j)
+  local(1024,161,-a,1,1,()=>{
+   path('M-7 96L-4 '+h+'H4L7 96Z',gold,red,1.9)
+   local(0,h,0,.78,.78,()=>{
+     path('M-5 0Q-32 19 -23 45L-19 78Q-16 82 -14 77L-14 40L-9 85Q-4 93 -2 83L-5 41L2 84Q6 88 8 80L4 42L14 76Q21 79 19 68L12 31L24 45Q35 47 28 31L5 0Z',ochre,ink,2.5)
+   })
+  })
+ }
+ for(const s of [-1,1])local(1024,161,0,s,1,()=>{
+   path('M82 34L393 157L389 164L75 45Z',gold,red,2)
+   local(382,159,-1.23,.84,.83,()=>path('M-6 0L-21 25L-20 73L-14 40L-11 84L-3 40L-2 86L4 43L12 78L13 30L23 45Q28 24 6 0Z',ochre,ink,2.4))
+ })
+ loop(574,339,.48);loop(1474,339,.48)
+}
+g.lineJoin=g.lineCap='round'
+rect(0,0,2048,2048,stone)
+local(20,0,0,1,1,()=>family(false));local(2028,0,0,-1,1,()=>family(true))
+sun()
+path('M853 960L920 851L888 805H1160L1128 851L1193 960Z',gold)
+for(let i=0;i<6;i++)orb(916+43*i,773,24,i%2?red:ochre,ink,2,38)
+rect(843,804,362,22,blue)
+for(const s of [-1,1])for(let i=0;i<3;i++) {
+ const x=1024+s*(295+75*i)
+ path('M'+x+' 946V837',null,jade,5);lotus(x,840,.74,.27*s)
+}
+band(0,18,2048,35);band(0,954,2048,48)
+// Alternating petals for the capitals, fluted blue and yellow painted shafts.
+for(let i=0;i<8;i++){
+ const x=i*128
+ rect(x,1024,128,512,i%2?'#43928a':'#53978a')
+ path('M'+x+' 1030q134 299 64 492q-70 -193 -64 -492Z',blue,gold,5)
+ path('M'+(x+64)+' 1465v-174',null,cream,6)
+ lotus(1056+i*64,1250,.46)
+ rect(1054+i*64,1253,5,280,jade)
+}
+band(0,1030,1024,32);band(0,1488,1024,34)
+for(let i=0;i<4;i++){
+ let x=1598+128*i
+ path('M'+x+' 1037l59 203l-59 274l-59 -274Z',i%2?blue:jade,gold,5)
+ orb(x,1218,36,fire,cream,4)
+}
+for(const y of [1060,1132,1378,1440])band(1024,y,512,36)
+// Limestone beds and a separate, smaller pavement module
+for(const x of [0,512]){
+ const h=x?256:128
+ for(let j=0;j<512/h;j++)for(let i=-1;i<2;i++){
+   const a=x+i*256+(j%2)*128,b=1536+j*h
+   rect(a,b,256,h,rand()>.5?'#fae7cd':'#f5e1c5')
+   rect(a,b,256,2,'#b3987a');rect(a,b+2,256,2,'#fff6dc')
+   rect(a,b,2,h,'#b3987a');rect(a+2,b,2,h,'#fff6dc')
+ }
+}
+rect(1024,1536,1024,512,stone)
+for(let i=0;i<2;i++)local(1152+i*256,1792,0,1,1,()=>{
+  path('M-86 -126A86 86 0 0 1 86 -126V126A86 86 0 0 1 -86 126Z',cream,ochre,12)
+  path('M-103 210H103',null,ochre,14)
+  orb(0,-126,46,fire,gold,7)
+  loop(0,9,.78);lotus(0,160,.69)
+})
+for(let i=0;i<4;i++) {
+ let x=1600+128*i
+ lotus(x,1763,.98);lotus(x,1891,.83,Math.PI)
+}
+for(let y of [1550,1600,1783,1835,1992])band(1536,y,512,40)
+// Bake a raking-light bevel at pigment boundaries, aggregate and plaster mottling.
+const data=g.getImageData(0,0,2048,2048),a=data.data,copy=a.slice()
+let noise=Float32Array.from({length:65536},()=>rand()-.5)
+function sample(x,y){return noise[(x&255)+256*(y&255)]}
+for(let y=0;y<2048;y++)for(let x=0;x<2048;x++) {
+ let i=4*(2048*y+x)
+ let relief=(copy[i+8197]-copy[i-8195])*.31||0
+ let dust=(rand()-.5)*24+sample(x>>1,y>>1)*8+sample(x>>3,y>>3)*5+sample(x>>5,y>>5)*4+relief
+ for(let j=0;j<3;j++)a[i+j]=a[i+j]*.92+15+dust
+}
+g.putImageData(data,0,0)
+function exportMap(){
+ const out=document.createElement('canvas');out.width=out.height=1536
+ out.getContext('2d').drawImage(c,0,0,1536,1536)
+ return out.toDataURL('image/webp',.87)
+}
+function save(){const a=document.createElement('a');a.download='amarna.webp';a.href=exportMap();a.click()}
+</script>

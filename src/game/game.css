@@ -195,6 +195,13 @@
 .hit-feedback { display: grid; animation: hit-fade 1.4s ease-out forwards; }
 .hit-feedback strong { font-size: 36px; line-height: 1; }
 .hit-feedback span { margin-top: 4px; font-size: 11px; }
+.hit-feedback.egypt-points {
+  top: auto; bottom: 12px; left: 12px; transform: none; display: flex;
+  gap: 6px; align-items: baseline; padding: 5px 10px; background: #261e1ac4;
+}
+.hit-feedback.egypt-points strong { font-size: 15px; color: #ffdd95; }
+.hit-feedback.egypt-points span { margin-top: 0; }
+.egypt-options { margin-top: 10px; }
 .hit-feedback.balloon { background: #81452eef; }
 .score-changed { animation: score-bump .6s ease-out; }
 @keyframes hit-fade { 75% { opacity: 1; } 100% { opacity: 0; } }

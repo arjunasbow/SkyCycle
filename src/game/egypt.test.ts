@@ -1,59 +1,79 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { DEFAULT_RIDE_SECONDS } from './flight';
-import { egyptChapter, egyptView } from './egypt';
-import { createWorld } from './world';
+import { createEgypt, egyptChapter, egyptFov, egyptView } from './egypt';
+import { routeSeconds } from './egypt-challenge';
+import { RideFrames } from './egypt-diagnostics';
 
-describe('Ancient Egypt', () => {
-  it('travels forward for five minutes and visits each chapter only once', () => {
-    const eye = new Vector3(), look = new Vector3(), chapters: string[] = [];
+describe('Akhetaten', () => {
+  it('moves continuously along one axis through all five movements', () => {
+    const eye = new Vector3(), look = new Vector3(), chapters = new Set<string>();
     let lastZ = Infinity;
     for (let t = 0; t <= DEFAULT_RIDE_SECONDS; t += .25) {
       egyptView(t, eye, look);
       expect(eye.z).toBeLessThan(lastZ);
       expect(look.z).toBeLessThan(eye.z);
       lastZ = eye.z;
-      const name = egyptChapter(t);
-      if (chapters[chapters.length - 1] !== name) chapters.push(name);
+      chapters.add(egyptChapter(t));
     }
-    expect(chapters).toEqual(['The Nile', 'The river landing', 'Temple of the Lotus',
-      'Hall of the Sun', 'Twin Sphinxes', 'The pyramid causeway', 'The ascending gallery', 'Chamber of the Stars']);
-    expect(eye.toArray()).toEqual([0, 8.5, -900]);
+    expect([...chapters]).toEqual(['The Nile', 'The Procession', 'The Old Gods', 'The Horizon', 'The Aten']);
+    expect(eye.z).toBeLessThan(-860);
   });
 
-  it('frames both guardians first and turns toward the right face', () => {
+  it('keeps the gate in front of riders below goal and the open court in view', () => {
     const eye = new Vector3(), look = new Vector3();
-    egyptView(210,eye,look);
-    expect(look.x).toBe(0);
-    egyptView(227,eye,look);
-    expect(look.x).toBeGreaterThan(12);
-    expect(look.y).toBeGreaterThan(eye.y+8);
-  });
-
-  it('ascends continuously through the apex only for the bonus ending', () => {
-    const eye = new Vector3(), look = new Vector3(), prev = new Vector3();
-    egyptView(288,prev,look,'stars');
-    for(let frame=1;frame<=720;frame++) {
-      egyptView(288+frame/60,eye,look,'stars');
-      expect(eye.y).toBeGreaterThan(prev.y);
-      expect(eye.distanceTo(prev)).toBeLessThan(.65);
-      if(frame===420) expect(eye.toArray()).toEqual([0,130,-935]);
-      prev.copy(eye);
-    }
+    egyptView(routeSeconds(300,'sealed'),eye,look,'sealed');
+    expect(-eye.z).toBeGreaterThan(810);
+    expect(-eye.z).toBeLessThan(839);
+    expect(look.y).toBeGreaterThan(eye.y);
     egyptView(300,eye,look,'chamber');
-    expect(eye.toArray()).toEqual([0,8.5,-900]);
+    expect(-eye.z).toBeGreaterThan(839);
+    expect(eye.y).toBeLessThan(4);
   });
 
-  it('has no collectibles and restores the riverside on replay', () => {
-    const world = createWorld('high', 'egypt');
-    expect(world.targets).toEqual([]);
-    const visible = () => world.scene.children.filter(child => child.visible).length;
-    const start = visible();
-    world.update(300, 0, 0);
-    expect(visible()).toBeLessThan(start);
-    world.update(0, 0, 0);
-    expect(visible()).toBe(start);
-    world.dispose();
-    expect(world.scene.children).toHaveLength(0);
+  it('rises smoothly only for the bonus, with a gentler reduced ascent', () => {
+    for(const reduced of [true,false]){
+      const eye = new Vector3(), look = new Vector3(), prev = new Vector3();
+      egyptView(288,prev,look,'stars',reduced);
+      for(let frame=1;frame<=720;frame++) {
+        const t=288+frame/60;
+        egyptView(t,eye,look,'stars',reduced);
+        expect(eye.y).toBeGreaterThan(prev.y);
+        expect(eye.distanceTo(prev)).toBeLessThan(.5);
+        expect(look.z).toBeLessThan(eye.z);
+        if(reduced) expect(egyptFov(t,true)).toBe(55);
+        prev.copy(eye);
+      }
+      expect(eye.y).toBeCloseTo(reduced ? 37.12 : 86.12);
+    }
+  });
+
+  it.each(['low','medium','high'] as const)('restores the same scene on replay at %s', quality => {
+    const w=createEgypt(quality);
+    expect(w.targets).toEqual([]);
+    const reset=()=>{
+      w.updateEgypt!(0,'riding',false); w.update(0,0,0);
+      return w.scene.children.filter(c=>c.visible).length;
+    };
+    const start=reset();
+    const aten=w.scene.getObjectByName('Aten')!;
+    expect(aten.visible).toBe(false);
+    for(const result of ['sealed','stars','chamber',undefined] as const) {
+      w.updateEgypt!(287,result,true); w.update(routeSeconds(287,result),0,1/60);
+      expect(aten.visible).toBe(true);
+      expect(reset()).toBe(start);
+      expect(aten.visible).toBe(false);
+    }
+    w.dispose();
+    expect(w.scene.children).toHaveLength(0);
   });
 });
+
+it('reports frame gaps over active windows and excludes pauses',()=>{
+  const stats=new RideFrames();
+  for(let i=1;i<=501;i++)stats.sample(i*20);
+  stats.pause();
+  stats.sample(99999);stats.sample(100039);stats.sample(100099);
+  expect(stats.summary()).toContain('worst 10 s 50.0 fps · 2 over 34 ms · 1 over 50 ms · peak 60 ms');
+});
+

@@ -1,6 +1,6 @@
 import { daylightGeometry } from './daylight';
 import * as THREE from 'three';
-import { graphicsPixelCap, type GraphicsMode } from './graphics-settings';
+import { AdaptiveResolution, graphicsPixelCap, type GraphicsMode } from './graphics-settings';
 import type { Quality, Environment } from './world';
 export interface Graphics {
   renderer: THREE.WebGLRenderer | import('three/webgpu').WebGPURenderer;
@@ -13,7 +13,9 @@ export interface Graphics {
 }
 export async function createGraphics(mode: GraphicsMode, quality: Quality, environment: Environment = 'kaleidoscope'): Promise<Graphics> {
   let notice = '';
-  if (mode === 'cinematic') {
+  // The Nile reflections, cliff strata and solar corona share a WebGL shader path.
+  const egypt = environment === 'egypt';
+  if (!egypt && mode === 'cinematic') {
     try {
       const { createCinematic } = await import('./cinematic');
       return await createCinematic(quality, environment);
@@ -22,15 +24,22 @@ export async function createGraphics(mode: GraphicsMode, quality: Quality, envir
     }
   }
   const renderer = new THREE.WebGLRenderer({ antialias: quality === 'high', powerPreference: 'high-performance', alpha: false });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, graphicsPixelCap(quality)));
+  const adaptive = new AdaptiveResolution(Math.min(window.devicePixelRatio, graphicsPixelCap(quality)));
+  renderer.setPixelRatio(adaptive.ratio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = egypt ? 1.05 : 1.15;
   const sky = environment === 'road' ? new THREE.Mesh(daylightGeometry(), new THREE.MeshBasicMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, vertexColors: true
   })) : undefined;
   return { renderer, label: 'WebGL', notice,
-    async prepare(scene, camera) { if (sky) scene.add(sky); renderer.compile(scene, camera); },
-    render(scene, camera) { sky?.position.copy(camera.position); renderer.render(scene, camera); },
+    async prepare(scene, camera) { if (sky) scene.add(sky);
+      if (egypt) await renderer.compileAsync(scene, camera);
+      else renderer.compile(scene, camera); },
+    render(scene, camera, _elapsed, _reduced, dt) {
+      if (egypt && adaptive.sample(dt)) renderer.setPixelRatio(adaptive.ratio);
+      sky?.position.copy(camera.position);
+      renderer.render(scene, camera);
+    },
     dispose() { renderer.dispose(); }
   };
 }
