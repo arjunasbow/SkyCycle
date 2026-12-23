@@ -227,9 +227,10 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
       world.bike.position.set(flight.x, flight.y, flight.z);
       world.updateTunnel?.(flight.elapsed, flow, reducedEffectsRef.current);
       const activeEngine = { reset() { if (frames.current) frames.current = new RideFrames(); journal.current?.reset(); quest = newChallenge(); ringsCollected = 0; balloonsCollected = 0; flight = initialFlight(); flow = initialFlow(); valleyCompanion = initialValleyCompanion(); world.resetValley?.(); world.resetSpace?.(); race = initialRace(); roadLap = 0; setPassNotice(undefined); passExpiry = 0; race.riders.forEach((rider, i) => { passSides[i] = Math.sign(rider.distance - race.distance); }); if (isRoad) racePose(race, flight); score = 0; setHitFeedback(undefined); setStats(previous => ({ ...previous, ...egyptStats(), score: 0, elapsed: 0, flow: 0, multiplier: 1, inside: true, position: isRoad ? racePosition(race) : undefined, distance: 0 })); world.resetTargets(); resetCamera(); accumulator = 0; } };
-      const resize = () => { const { width, height } = container.getBoundingClientRect(); renderer.setSize(Math.max(1, width), Math.max(1, height)); camera.aspect = width / Math.max(height, 1); camera.updateProjectionMatrix(); };
+      let needsDraw = true, lastReduced = reducedEffectsRef.current;
+      const resize = () => { needsDraw = true; const { width, height } = container.getBoundingClientRect(); renderer.setSize(Math.max(1, width), Math.max(1, height)); camera.aspect = width / Math.max(height, 1); camera.updateProjectionMatrix(); };
       resize();
-      try { await graphics.prepare(world.scene, camera); }
+      try { await graphics.prepare(world.scene, camera, world.ready); }
       catch (error) {
         disposeScene();
         if (cancelled) return;
@@ -259,6 +260,10 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
           else frames.current.sample(timestamp);
         }
         if (document.hidden) return;
+        // Hold the rendered frame through pause and completion, including the final vista.
+        if (isEgypt && statusRef.current !== 'running' && !needsDraw && lastReduced === reducedEffectsRef.current) return;
+        needsDraw = false;
+        lastReduced = reducedEffectsRef.current;
         if (statusRef.current === 'running') {
           const k = keys.current, touch = controls.current;
           const input = { steer: clamp(touch.steer + tiltValue.current.steer + (k.has('arrowright') || k.has('d') ? 1 : 0) - (k.has('arrowleft') || k.has('a') ? 1 : 0), -1, 1), pitch: clamp(touch.pitch + tiltValue.current.pitch + (k.has('arrowup') || k.has('w') ? 1 : 0) - (k.has('arrowdown') || k.has('s') ? 1 : 0), -1, 1) };
@@ -319,8 +324,10 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
         world.updateSpace?.(flight.elapsed, valleyCompanion, reducedEffectsRef.current);
         const effortForAnimation = source.current?.effort(Date.now(), calibrationRef.current) ?? 0;
         const riderCadence = cyclingCadence(bikeStateRef.current, Date.now(), calibrationRef.current.referenceCadence * effortForAnimation);
-        const routeTime = isEgypt ? routeSeconds(flight.elapsed, quest?.result) : flight.elapsed;
-        world.updateEgypt?.(flight.elapsed, quest?.result, reducedEffectsRef.current, effortForAnimation);
+        // Interpolate the camera on high-refresh screens. Scoring stays on exact 60 Hz ticks.
+        const sceneTime = isEgypt ? Math.min(DEFAULT_RIDE_SECONDS, flight.elapsed + accumulator) : flight.elapsed;
+        const routeTime = isEgypt ? routeSeconds(sceneTime, quest?.result) : flight.elapsed;
+        world.updateEgypt?.(sceneTime, quest?.result, reducedEffectsRef.current, effortForAnimation);
         world.update(routeTime, statusRef.current === 'running' ? flight.thrust : .08, !isRoad && statusRef.current !== 'running' ? 0 : dt, riderCadence);
         let cameraRoll = 0;
         if (isEgypt) {

@@ -36,7 +36,7 @@ export function addAtmosphere(scene:T.Scene, noise:T.Texture) {
   const hemi=new T.HemisphereLight();
   const uniforms={
     sky:{value:new T.Color()}, horizon:{value:fog.color}, sun:{value:new T.Vector3()},
-    clouds:{value:noise}, dawn:{value:0}, time:{value:0}, disc:{value:1},
+    clouds:{value:noise}, dawn:{value:0}, time:{value:0}, disc:{value:1}, dusk:{value:0},
   };
   const dome=new T.Mesh(new T.SphereGeometry(1300,40,20),new T.ShaderMaterial({
     uniforms,side:T.BackSide,depthWrite:false,
@@ -49,18 +49,18 @@ export function addAtmosphere(scene:T.Scene, noise:T.Texture) {
     fragmentShader:`
       varying vec3 vDir;
       uniform vec3 sky, horizon, sun;
-      uniform float dawn, time, disc;
+      uniform float dawn, time, disc, dusk;
       uniform sampler2D clouds;
       void main(){
         vec3 d=normalize(vDir);
         float h=max(.0,d.y), dist=length(d-sun);
-        vec3 col=mix(sky,horizon,exp(-4.2*h));
-        col=mix(col,vec3(.045,.15,.3),smoothstep(.15,.89,h)*.60);
+        vec3 col=mix(sky,horizon,exp(-(4.2+5.6*dusk)*h));
+        col=mix(col,vec3(.035,.10,.26),smoothstep(.15,.89,h)*.53);
         vec2 uv=d.xz/(h+.075)*vec2(.07,.19)+vec2(time*.00029,0.);
         float v=texture2D(clouds,uv).g;
         float veil=texture2D(clouds,uv*2.9).g;
         float cirrus=smoothstep(.55,.82,v*.74+veil*.26)*smoothstep(.04,.31,h);
-        col=mix(col,vec3(1.,.84,.68),cirrus*(.18+dawn*.32));
+        col=mix(col,vec3(1.,.84,.68),cirrus*(.18+dawn*.32-dusk*.26));
         col+=disc*vec3(1.,.49,.18)*(.28*exp(-3.2*dist)+.58*exp(-12.*dist)+1.4*exp(-50.*dist));
         col+=disc*vec3(2.,1.4,.74)*(1.-smoothstep(.032,.035,dist));
         gl_FragColor=vec4(col,1.);
@@ -80,11 +80,14 @@ export function addAtmosphere(scene:T.Scene, noise:T.Texture) {
     const amarna=ease(d,518,550);
     const sunset=ease(d,666,846);
     blend(fog.color,0xffc892,0xffe2b7,morning).lerp(tmp.setHex(0xa28066),inside);
+    const portal=ease(d,447,517)*(1-ease(d,517,555));
+    fog.color.lerp(tmp.setHex(0xffdfae),portal*.52);
     fog.color.lerp(tmp.setHex(0xf4cab0),amarna).lerp(tmp.setHex(0xf7a871),sunset*.77);
     fog.near=30-25*inside+12*amarna;
-    fog.far=260-139*inside+83*amarna+200*lift;
-    blend(uniforms.sky.value,0x6991b1,0x317bae,morning).lerp(tmp.setHex(0x356991),amarna).lerp(tmp.setHex(0x524c85),sunset);
+    fog.far=260-139*inside+83*amarna+200*lift+portal*19;
+    blend(uniforms.sky.value,0x6991b1,0x317bae,morning).lerp(tmp.setHex(0x356991),amarna).lerp(tmp.setHex(0x282e5d),sunset);
     uniforms.dawn.value=1-morning+sunset;
+    uniforms.dusk.value=sunset;
     uniforms.time.value=reduced?0:time;
     uniforms.disc.value=1-ease(d,320,357);
     sun.position.set(-.52+.06*morning-.26*inside,.19+.46*morning-.07*inside,-1+.35*morning+.94*inside);
@@ -102,7 +105,7 @@ export function addAtmosphere(scene:T.Scene, noise:T.Texture) {
 export function addCliffs(scene:T.Scene, quality:Quality, noise:T.Texture) {
   const positions:number[]=[], indices:number[]=[], colours:number[]=[];
   const strata=[[0,-40,.69],[.19,-18,.76],[.29,-10,.85],[.37,-8,.73],[.42,-6,.84],[.46,-5,.9],
-    [.47,-5.7,.64],[.58,-4,.79],[.61,-2,.9],[.62,-2.8,.74],[.85,-1,.88],[.94,1,.97],[1,2,1],[1.04,18,.93]];
+    [.47,-5.7,.64],[.58,-4,.79],[.61,-2,.9],[.62,-2.8,.74],[.85,-1,.88],[.94,1,.97],[1,2,1],[1.013,5,.93]];
   function range(count:number,path:(i:number)=>[number,number,number,number,number]) {
     const n=strata.length;
     for(let i=0;i<=count;i++) {
@@ -129,9 +132,10 @@ export function addCliffs(scene:T.Scene, quality:Quality, noise:T.Texture) {
   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   geo.setAttribute('color',new T.Float32BufferAttribute(colours,3));
   geo.setIndex(indices);geo.computeVertexNormals();
+  const dusk={value:0};
   const mat=new T.ShaderMaterial({
     side:T.DoubleSide,vertexColors:true,
-    uniforms:{clouds:{value:noise},horizon:{value:scene.fog!.color}},
+    uniforms:{dusk,clouds:{value:noise},horizon:{value:scene.fog!.color}},
     vertexShader:`
       varying vec3 p, col;
       varying float mist;
@@ -149,17 +153,25 @@ export function addCliffs(scene:T.Scene, quality:Quality, noise:T.Texture) {
       varying float mist;
       uniform sampler2D clouds;
       uniform vec3 horizon;
+      uniform float dusk;
       void main(){
         vec2 uv=vec2(p.x+p.z,p.y);
         vec3 g=texture2D(clouds,uv*vec2(.012,.002)).rgb;
         float layer=texture2D(clouds,uv*vec2(.001,.023)+g.g*.03).b;
         vec3 rock=col*(.54+.43*g.g+.22*g.r+.24*layer);
-        gl_FragColor=vec4(mix(rock,horizon,mist),1.);
+        vec3 cliff=mix(rock,horizon,mist);
+        float strata=texture2D(clouds,vec2(uv.x*.004,uv.y*.1+g.g*.11)).b;
+        cliff*=.84+.32*strata;
+        cliff=mix(cliff,cliff*vec3(.35,.25,.46)+vec3(.051,.025,.054),dusk);
+        gl_FragColor=vec4(cliff,1.);
         #include <colorspace_fragment>
       }`
   });
   const cliffs=new T.Mesh(geo,mat);
   scene.add(cliffs);
-  return (d:number)=>{cliffs.visible=d<373||d>503;};
+  return (d:number,lift:number)=>{
+    dusk.value=ease(d,655,848)*(1-.59*lift);
+    cliffs.visible=d<373||d>483;
+  };
 }
 

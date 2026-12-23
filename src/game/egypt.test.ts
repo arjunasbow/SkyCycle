@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { DEFAULT_RIDE_SECONDS } from './flight';
 import { createEgypt, egyptChapter, egyptFov, egyptView } from './egypt';
-import { routeSeconds } from './egypt-challenge';
+import { COLUMN_COUNT, COLUMN_SECONDS, routeSeconds } from './egypt-challenge';
 import { RideFrames } from './egypt-diagnostics';
 
 describe('Akhetaten', () => {
@@ -46,6 +46,26 @@ describe('Akhetaten', () => {
       }
       expect(eye.y).toBeCloseTo(reduced ? 37.12 : 86.12);
     }
+  });
+
+  it('crosses each lit pair on its scoring tick and hides them all in Explore', () => {
+    const w=createEgypt('low');
+    const eye=new Vector3(), look=new Vector3();
+    for(let i=1;i<=COLUMN_COUNT;i++){
+      const time=i*COLUMN_SECONDS;
+      const pair=w.scene.getObjectByName('Column '+i)!;
+      w.updateEgypt!(time,'riding',false,1);
+      w.update(time,1,1/60);
+      egyptView(time,eye,look);
+      expect(pair.visible && pair.parent!.visible).toBe(true);
+      expect(pair.position.x).toBeCloseTo(eye.x);
+      expect(pair.position.z).toBeCloseTo(eye.z);
+      expect(pair.children).toHaveLength(2);
+      w.updateEgypt!(time,undefined,false,1);
+      w.update(time,1,1/60);
+      expect(pair.parent!.visible).toBe(false);
+    }
+    w.dispose();
   });
 
   it.each(['low','medium','high'] as const)('restores the same scene on replay at %s', quality => {

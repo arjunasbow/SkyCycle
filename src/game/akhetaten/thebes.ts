@@ -129,8 +129,8 @@ function brazier(){
   return m.finish();
 }
 
-export function addThebes(scene:T.Scene,quality:Quality) {
-  const material=paintStone();
+export function addThebes(scene:T.Scene,quality:Quality,paint:T.Texture|null) {
+  const material=paintStone(paint);
   const sections:{mesh:T.Object3D;start:number;end:number}[]=[];
   function show(mesh:T.Object3D,start:number,end:number) {
     scene.add(mesh);sections.push({mesh,start,end});
@@ -154,7 +154,8 @@ export function addThebes(scene:T.Scene,quality:Quality) {
     for(let d=282;d<350;d+=8)court.push([s*15,d],[s*24,d]);
     for(const d of [292,313,334])for(const offset of [-4.6,4.6])palms.push([s*11.86,d+offset,8+1.6*Math.sin(d)]);
   }
-  addPalms(scene,palms,quality);
+  const grove=addPalms(scene,palms,quality);
+  sections.push({mesh:grove,start:0,end:361});
   gardens(scene,quality,material.uniforms.time);
   show(incense(quality,material.uniforms.time),298,531);
   const lion=sphinx(quality);

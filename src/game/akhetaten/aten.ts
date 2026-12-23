@@ -31,7 +31,10 @@ export function addAten(scene:T.Scene, noise:T.Texture) {
         float g=texture2D(grain,p*.57+time*.001).g;
         float w=max(.001,fwidth(r));
         float outside=max(0.,r-1.);
-        float halo=.65*exp(-outside*2.35)+.17*exp(-outside*.89);
+        float halo=.68*exp(-outside*2.22)+.27*exp(-outside*.85);
+        float radial=texture2D(grain,a*.91-time*.00075).b;
+        halo+=.12*radial*radial*exp(-outside*.85);
+        halo*=1.-smoothstep(2.4,3.,outside);
         halo*=.76+.39*n;
         float core=1.-smoothstep(1.-w,1.+w,r);
         vec3 hue=mix(vec3(1.,.72,.34),vec3(1.,.92,.55),exp(-outside*4.));
@@ -40,7 +43,12 @@ export function addAten(scene:T.Scene, noise:T.Texture) {
         disc=mix(disc,vec3(1.,.93,.52),smoothstep(.93,.99,r));
         float band=smoothstep(.88,.9,r)*(1.-smoothstep(.9,.92,r));
         disc-=vec3(.04,.14,.03)*band*intensity;
-        float rays=sin(atan(a.y,a.x)*68.)*.5+.5;
+        float phase=atan(a.y,a.x+.00001);
+        float rays=sin(phase*68.)*.5+.5;
+        float trace=smoothstep(.79,.81,r)*(1.-smoothstep(.82,.84,r));
+        disc+=vec3(.1,.146,.071)*trace*intensity;
+        float ticks=smoothstep(.12,.78,sin(phase*46.));
+        disc+=vec3(.0,.13,.09)*ticks*intensity*smoothstep(.81,.88,r)*(1.-smoothstep(.87,.9,r));
         disc+=vec3(0.,.04,.025)*rays*smoothstep(.68,.91,r)*intensity;
         disc=mix(vec3(1.,.95,.72),disc,.19+.81*intensity);
         gl_FragColor=vec4(mix(hue,disc,core),mix(halo,1.,core));
@@ -52,7 +60,7 @@ export function addAten(scene:T.Scene, noise:T.Texture) {
     vertexShader:`
       varying vec3 v;
       void main(){
-        v=normalMatrix*mat3(instanceMatrix)*normal;
+        v=normalMatrix*mat3(instanceMatrix)*vec3(normal.x,0.,normal.z);
         gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
       }`,
     fragmentShader:`
@@ -63,11 +71,37 @@ export function addAten(scene:T.Scene, noise:T.Texture) {
         gl_FragColor=vec4(c,1.);
       }`
   });
-  const beam=new T.CylinderGeometry(1.85,1,1,9,1,true);
+  const beam=new T.CylinderGeometry(1.38,1,1,9,1,true);
   const shafts=new T.InstancedMesh(beam,light,11);
   shafts.frustumCulled=false;
   shafts.instanceMatrix.setUsage(T.DynamicDrawUsage);
-  group.add(shafts);
+  // A soft translucent sleeve around each solid ray. It uses the same
+  // instance buffer, so it remains attached when the rays tilt toward the eye.
+  const mist=new T.ShaderMaterial({
+    transparent:true,blending:T.AdditiveBlending,depthWrite:false,
+    vertexShader:`
+      varying float facing;
+      varying float along;
+      void main(){
+        vec3 n=normalize(normalMatrix*mat3(instanceMatrix)*vec3(normal.x,0.,normal.z));
+        vec4 mv=modelViewMatrix*instanceMatrix*vec4(position,1.);
+        facing=dot(n,normalize(-mv.xyz));
+        along=uv.y;
+        gl_Position=projectionMatrix*mv;
+      }`,
+    fragmentShader:`
+      varying float facing;
+      varying float along;
+      void main(){
+        float falloff=pow(max(0.,facing),4.)*smoothstep(.0,.26,along)*(1.-smoothstep(.83,1.,along));
+        gl_FragColor=vec4(1.,.51,.125,falloff*.19);
+      }`
+  });
+  const soft=new T.InstancedMesh(new T.CylinderGeometry(12,5,1,14,4,true),mist,11);
+  soft.frustumCulled=false;
+  soft.instanceMatrix=shafts.instanceMatrix;
+  soft.renderOrder=3;
+  group.add(shafts,soft);
   const palm=createHand(false,false), offering=createHand(true,false);
   const hands=Array.from({length:11},(_,i)=>{
     const hand=i===5?createHand(true):(Math.abs(i-5)===3?offering:palm).clone();
@@ -88,10 +122,11 @@ export function addAten(scene:T.Scene, noise:T.Texture) {
     corona.scale.setScalar(radius);
     gold.value=open;
     time.value=reduced?0:t;
-    const grace=sweep(t,274,287)*(1-sweep(t,288,295));
+    const grace=sweep(t,273,286)*(1-sweep(t,289,296));
     const breathe=reduced?0:Math.sin(.73*t)*(.12+.07*effort);
-    const retract=1-sweep(t,288,297);
+    const retract=1-sweep(t,289,298);
     shafts.visible=t>245&&retract>0;
+    soft.visible=shafts.visible&&!reduced;
     for(let i=0;i<hands.length;i++) {
       const index=i-5, j=Math.abs(index), side=Math.sign(index)||1;
       const progress=sweep(t,245+(5-j)*2.65,268+(5-j)*2.7)*retract;
@@ -103,11 +138,12 @@ export function addAten(scene:T.Scene, noise:T.Texture) {
       }
       const reach=j===0?grace:0;
       const spread=6.9*j;
-      const height=7.4+.22*j*j+(j%2===0?1:0)+breathe;
+      const height=8.5+.235*j*j+(j%2===0?1:0)+breathe;
       const targetD=916-j%2*4+j*1.65;
       const nearD=result==='sealed'?851:885;
-      const size=(j===0?3.5:2.72-j*.068)*progress;
-      wrist.set(side*spread+1.06*reach,height+(result==='sealed'?3.76:-.72)*reach,-targetD+(targetD-nearD)*reach);
+      const size=(j===0?3.5:3.05-j*.056)*progress;
+      // The leading ankh hangs clear of the lower edge of the disc in both courts.
+      wrist.set(side*spread+.52*reach,height+(result==='sealed'?-1.34:-2.06)*reach,-targetD+(targetD-nearD)*reach);
       dir.subVectors(wrist,centre);
       // Start slightly behind the painted lip, so a ray always grows out of the rim.
       const offset=radius*.946/Math.max(.01,Math.hypot(dir.x,dir.y));
@@ -117,14 +153,14 @@ export function addAten(scene:T.Scene, noise:T.Texture) {
       dir.subVectors(start,wrist);
       const length=dir.length();
       shaft.position.lerpVectors(start,wrist,.5);
-      shaft.scale.set(.078*size,length+.05*size,.078*size);
+      shaft.scale.set(.073*size,length+.05*size,.073*size);
       shaft.quaternion.setFromUnitVectors(up,dir.normalize());
       shaft.updateMatrix();
       shafts.setMatrixAt(i,shaft.matrix);
       hand.position.copy(wrist);
       hand.scale.set(-side*size,size,size);
       const angle=Math.atan2(wrist.x-centre.x,centre.y-wrist.y);
-      hand.rotation.set(-.14+.24*reach,-side*(.29+.17*Math.sin(j*4)),angle+.12*reach,'ZXY');
+      hand.rotation.set(-.14+.24*reach,-side*(.29+.17*Math.sin(j*4)),angle+.07*reach,'ZXY');
       if(hand.children[1]) hand.children[1].rotation.z=angle*side*.84;
     }
     shafts.instanceMatrix.needsUpdate=true;

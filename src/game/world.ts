@@ -23,6 +23,7 @@ export function terrainHeight(x: number, z: number) {
 }
 const colors = { ground: 0x96af7c, tree: 0x466e55, trunk: 0x716b4d, water: 0x62aaa3, roof: 0xbc7054, cream: 0xece1bb, gold: 0xf5b54b };
 export interface World {
+  ready?: Promise<THREE.Texture[]>;
   updateEgypt?: (time: number, result: import('./egypt-challenge').EgyptResult | undefined, reduced: boolean, effort?: number) => void;
   scene: THREE.Scene; bike: THREE.Group; propeller: THREE.Group; wheels: THREE.Mesh[]; targets: Target[]; targetObjects: THREE.Object3D[]; updateSpace?: (time: number, state: ValleyCompanionState, reduced: boolean) => void; resetSpace?: () => void; updateValley?: (time: number, state: ValleyCompanionState, reduced: boolean) => void; resetValley?: () => void; updateTunnel?: (time: number, flow: FlowState, reduced: boolean) => void; updateRace?: (race: RaceState, timed: boolean, dt?: number) => void; update: (time: number, thrust: number, dt: number, cadence?: number) => void; resetTargets: () => void; celebrate: (index: number) => void; dispose: () => void; }
 export function createWorld(quality: Quality, environment: Exclude<Environment, 'egypt'> = 'valley', valleyStyle: ValleyStyle = 'enhanced', cinematic = false): World {

@@ -52,16 +52,16 @@ function botanicAtlas() {
   // Opposite shore. Different rotations and scales break the skyline.
   ctx.fillStyle='#705344'; ctx.beginPath();
   ctx.moveTo(881,0);ctx.lineTo(899,0);ctx.lineTo(906,358);ctx.lineTo(893,358);ctx.fill();
-  for(let i=0;i<26;i++) {
-    const a=i/25*Math.PI*1.38-.6;
-    const x=900+Math.cos(a)*(68+rand()*47), y=283+Math.sin(a)*(129+rand()*85);
+  for(let i=0;i<21;i++) {
+    const a=i/20*Math.PI*1.17-.26;
+    const x=900+Math.cos(a)*(68+rand()*47), y=335+Math.sin(a)*(86+rand()*77);
     for(let j=0;j<8;j++) {
       const t=rand();
-      const p=900+(x-900)*t, q=360+(y-360)*t+80*t*(1-t)*4;
-      blade(p,q,p+Math.cos(a)*21,q-27-rand()*12,6,0,'#688858');
+      const p=900+(x-900)*t, q=360+(y-360)*t+54*t*(1-t)*4;
+      blade(p,q,p+Math.cos(a)*21,q-29-rand()*19,5,0,'#4b684d');
     }
-    ctx.lineWidth=rand()*6+5; ctx.strokeStyle=rand()>.37?'#61834e':'#788745';
-    ctx.beginPath();ctx.moveTo(900,360);ctx.quadraticCurveTo(900+(x-900)*.5,(360+y)*.5+139,x,y);ctx.stroke();
+    ctx.lineWidth=rand()*4+4; ctx.strokeStyle=rand()>.37?'#476348':'#697946';
+    ctx.beginPath();ctx.moveTo(900,360);ctx.quadraticCurveTo(900+(x-900)*.5,(360+y)*.5+110,x,y);ctx.stroke();
   }
   const map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace;
@@ -196,7 +196,10 @@ export function addPalms(scene:T.Scene, trees:Palm[], quality:Quality) {
   m.leaves.alphaToCoverage=quality==='high';
   const rand=random(1343+trees.length);
   for(const tree of trees) palm(trunks,leaves,ao,rand,tree,quality==='low');
-  trunks.mesh(scene,m.bark);
-  leaves.mesh(scene,m.leaves);
-  ao.mesh(scene,m.ao);
+  const grove=new T.Group();
+  scene.add(grove);
+  trunks.mesh(grove,m.bark);
+  leaves.mesh(grove,m.leaves);
+  ao.mesh(grove,m.ao);
+  return grove;
 }

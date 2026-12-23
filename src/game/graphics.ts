@@ -6,7 +6,7 @@ export interface Graphics {
   renderer: THREE.WebGLRenderer | import('three/webgpu').WebGPURenderer;
   label: string;
   notice: string;
-  prepare(scene: THREE.Scene, camera: THREE.Camera): Promise<void>;
+  prepare(scene: THREE.Scene, camera: THREE.Camera, textures?: Promise<THREE.Texture[]>): Promise<void>;
   render(scene: THREE.Scene, camera: THREE.Camera, elapsed: number, reduced: boolean, dt: number): void;
   onFailure?(handler: () => void): void;
   dispose(): void;
@@ -32,9 +32,14 @@ export async function createGraphics(mode: GraphicsMode, quality: Quality, envir
     side: THREE.BackSide, depthWrite: false, fog: false, vertexColors: true
   })) : undefined;
   return { renderer, label: 'WebGL', notice,
-    async prepare(scene, camera) { if (sky) scene.add(sky);
-      if (egypt) await renderer.compileAsync(scene, camera);
-      else renderer.compile(scene, camera); },
+    async prepare(scene, camera, textures) {
+      if (sky) scene.add(sky);
+      if (egypt) {
+        // Upload the painted courts before the clock starts, including in Explore.
+        const [, atlases] = await Promise.all([renderer.compileAsync(scene, camera), textures]);
+        atlases?.forEach(texture => renderer.initTexture(texture));
+      } else renderer.compile(scene, camera);
+    },
     render(scene, camera, _elapsed, _reduced, dt) {
       if (egypt && adaptive.sample(dt)) renderer.setPixelRatio(adaptive.ratio);
       sky?.position.copy(camera.position);

@@ -24,53 +24,62 @@ function column() {
   return b.finish();
 }
 
-// One bowl with an open blue water lily, buds and radiating leaves.
-function bouquet(m:Masonry,x:number,y:number,d:number,scale:number) {
-  const profile=[[0,.22],[.15,.42],[.4,.51],[.6,.24],[.79,.18],[.85,.29]];
-  m.turn(x,y,d,profile.map(([a,b])=>[a*scale,b*scale]),0x40918c,tiles.tint,10);
-  m.turn(x,y+.8*scale,d,[[0,.285*scale],[.07*scale,.285*scale]],honey,tiles.tint,10);
-  for(let j=0;j<7;j++){
-    const a=2.4*j, r=(.1+j*.077)*scale;
-    const h=(1.87-j*.128)*scale;
+// Water lilies have pointed, cupped petals, a ring of stamens and a closed calyx.
+// A single turned vessel supports them. Repeated settings share the same mesh.
+function bouquet(m:Masonry,x:number,y:number,d:number,scale:number,low=false) {
+  const profile=[[0,.22],[.08,.24],[.24,.39],[.39,.42],[.5,.38],[.66,.19],[.77,.16],[.83,.24]];
+  m.turn(x,y,d,profile.map(([a,b])=>[a*scale,b*scale]),0x247582,tiles.tint,low?8:14);
+  for(const [a,r] of [[.07,.26],[.4,.422],[.49,.391],[.79,.215]]) {
+    m.turn(x,y+a*scale,d,[[0,r*scale],[.037*scale,(r+(a===.79?.049:0))*scale]],honey,tiles.tint,low?8:14);
+  }
+  for(let j=0;j<(low?4:6);j++){
+    const a=2.4*j, r=(.04+j*.117)*scale, h=(1.74-j*.109)*scale;
     const px=x+r*Math.cos(a),pd=d+r*Math.sin(a);
-    m.surface(tiles.tint,0x547645,1,1,(u,v)=>[x+(u-.5)*.078*scale+(px-x)*v,y+.78*scale+(h-.78*scale)*v,d+(pd-d)*v]);
-    const n=j===0?10:5;
+    m.surface(tiles.tint,0x45723d,1,1,(u,v)=>[x+(u-.5)*.064*scale+(px-x)*v,y+.78*scale+(h-.78*scale)*v,d+(pd-d)*v]);
+    const n=j===0?(low?9:18):low?5:9;
     for(let i=0;i<n;i++){
-      const b=2*Math.PI*i/n;
-      const petal=j<3?(i%2?0xa9d2fa:0x5e86dd):j%2?0xffdda1:0xed8362;
-      m.surface(tiles.tint,petal,1,2,(u,v)=>{
-        const lift=.36*v*scale;
-        const arc=(.45+.32*v)*lift;
-        const w=(u-.5)*(.02+Math.sin(v*Math.PI)*.21)*scale;
+      const b=2*Math.PI*i/(n-(n===18?9:0))+(i>=9?.32:0);
+      const petal=j<3?(i%2?0xa8c6fe:0x5c82db):j%2?0xffdda1:0xef795a;
+      const openness=(j===0?(i>=9?.29:.48):j===1?.36:.29)*scale;
+      m.surface(tiles.tint,petal,1,low?2:3,(u,v)=>{
+        const lift=(.24*v+.21*v*v+(i>=9?.066:0)*v)*scale;
+        const arc=(.32*v+.68*v*v)*openness;
+        const w=(u-.5)*(.009+Math.sin(v*Math.PI)*.24)*scale;
         return [px+arc*Math.cos(b)-w*Math.sin(b),y+h+lift,pd+arc*Math.sin(b)+w*Math.cos(b)];
-      },.7,1.9);
+      },.54,2.1);
     }
-    m.oval(px,y+h+.064*scale,pd,.112*scale,.16*scale,.112*scale,honey,5,3);
+    m.oval(px,y+h+.13*scale,pd,.112*scale,.19*scale,.112*scale,honey,5,3);
   }
 }
 
-function offerings(kind:number) {
+function offerings(kind:number,low:boolean) {
   const b=new Masonry();
   b.block(0,.1,0,1.79,.21,1.8,ivory);
   b.block(0,.31,0,1.55,1.04,1.5,ivory,kind===1?panel.inlay:tiles.rock,1.31,1.27,.53);
   b.block(0,1.35,0,1.5,.15,1.5,honey,tiles.tint,1.81,1.81);
   b.block(0,1.5,0,1.98,.21,1.98,ivory,tiles.tint);
-  b.turn(0,1.71,0,[[0,.43],[.06,.48],[.16,.79],[.18,.74],[.07,0]],kind?ochre:honey,tiles.tint,10);
-  if(kind===1)bouquet(b,0,1.8,0,.81);
+  b.turn(0,1.71,0,[[0,.43],[.06,.48],[.16,.79],[.18,.74],[.07,0]],kind?ochre:honey,tiles.tint,kind?16:9);
+  if(kind) b.turn(0,1.863,0,[[0,.79],[.038,.78]],honey,tiles.tint,16);
+  if(kind===1)bouquet(b,0,1.8,0,.81,low);
   else if(kind===2) {
-    for(let i=0;i<5;i++){
-      const a=i*2.51;
-      b.oval(Math.sin(a)*.36,i===4?2.12:1.98,Math.cos(a)*.38,.22,.33,.2,0xe29341,7,4,a*.05);
+    for(let i=0;i<3;i++){
+      const x=(i-1)*.39;
+      b.oval(x,2.02,.08,.23,.33,.2,0xe29341,9,6,x*.42);
+      b.oval(x+.03,2.27,.06,.044,.035,.15,0xffd69a,6,3,-x*.42);
+    }
+    for(let j=0;j<3;j++)for(let i=0;i<6-2*j;i++) {
+      b.oval((i-2.5+j)*.145,1.91+j*.12,-.33,.092,.093,.092,i%2?0x693040:0x803b4d,5,3);
     }
   } else {
-    for(let j=0;j<3;j++) b.oval((j-1)*.39,2,0,.23,.17,.4,j%2?red:0xffbc47,7,4);
+    for(let j=0;j<3;j++) b.oval((j-1)*.39,2,0,.23,.17,.4,j%2?red:0xffbc47,low?5:7,low?3:4);
   }
   return b.finish();
 }
 
-export function addSanctuary(scene:T.Scene,quality:Quality,noise:T.Texture) {
-  const {shadow,material,uniforms}=limestone(noise,quality);
+export function addSanctuary(scene:T.Scene,quality:Quality,noise:T.Texture,paint:T.Texture|null) {
+  const {shadow,material,uniforms}=limestone(noise,quality,paint);
   const rewards=addEgyptRewards(scene,material);
+  const low=quality==='low';
   const city=addCity(scene,quality,material,shadow);
   const court=new T.Group();
   scene.add(court);
@@ -89,8 +98,17 @@ export function addSanctuary(scene:T.Scene,quality:Quality,noise:T.Texture) {
     for(const s of sides) {
       const x=s*(passage+w*.5);
       const taper=h*.115;
-      b.block(x,.1,d,w,h,depth,ivory,outer?panel.royal:(s<0?panel.akhenaten:panel.queen),
+      b.block(x,.1,d,w,h,depth,ivory,outer?panel.royal:(s<0?panel.kingStele:panel.queenStele),
         w-taper,depth-taper,.77);
+      // Torus moulding along both battered corners and the lower lip.
+      for(const sign of sides){
+        b.surface(tiles.tint,0xffdb9c,10,1,(u,v)=>{
+          const a=u*Math.PI*2;
+          const inset=v*taper*.5;
+          return [x+sign*(w*.5-inset-.04)+.21*Math.sin(a),.12+h*v,
+            d-depth*.5+inset+.03-.21*Math.cos(a)];
+        });
+      }
       b.block(x,h+.1,d,w-taper+.29,.37,depth-taper+.29,honey,tiles.tint);
       b.block(x,h+.47,d,w-taper+.36,1.15,depth-taper+.36,ivory,panel.petals,
         w-taper+1.23,depth-taper+1.23);
@@ -108,8 +126,15 @@ export function addSanctuary(scene:T.Scene,quality:Quality,noise:T.Texture) {
       }
     }
     const lintel=passage*2+2;
+    b.block(0,.59*h-.14,d,lintel+.38,.19,depth+1.25,blue,tiles.tint);
     b.block(0,.59*h,d,lintel,1.39,depth+.76,ivory,panel.necklace);
     b.block(0,.59*h+1.39,d,lintel+.6,.53,depth+1.5,honey,tiles.tint);
+    for(const s of sides) {
+      for(let j=0;j<2;j++) {
+        const off=j*.26;
+        b.block(s*(passage-.35+off),.11,d-depth*.5-.53,.144,.59*h-.25,.18,j?blue:honey,tiles.tint);
+      }
+    }
     shadow(0,d,lintel,depth,.6*h,false);
   }
   pylon(718,16.3,25.6,6,6.6,true);
@@ -142,7 +167,7 @@ export function addSanctuary(scene:T.Scene,quality:Quality,noise:T.Texture) {
     }
     for(const [first,last,width] of [[728,765,17],[784,830,13],[848,891,18],[900,925,25]]){
       for(let d=first;d<=last;d+=5.2) for(let x=6.1;x<width;x+=4.45){
-        const type=x<7?1:1+Math.round(d/5+x)%2;
+        const type=(Math.round(d/5+x)+(s===1?1:0))%3===0?2:1;
         const kind=x>10||d>897?0:type;
         tables[kind].push([x*s,d]);
         shadow(x*s,d,1.8,1.8,kind===1?3:2);
@@ -151,16 +176,26 @@ export function addSanctuary(scene:T.Scene,quality:Quality,noise:T.Texture) {
     for(const d of [730,758,785,808,828,849,876]){
       b.block(s*3.97,.1,d,1.27,.25,1.26,honey);
       b.block(s*3.97,.35,d,.87,.79,.87,ivory,panel.inlay);
-      bouquet(b,s*3.97,1.14,d,.82);
+      bouquet(b,s*3.97,1.14,d,.82,low);
       shadow(s*3.97,d,1.21,1.21,2.55);
     }
   }
 
   for(const [x,d] of columns)shadow(x,d,2.6,2.6,12.67);
-  copies(column(),columns);
-  const small=copies(offerings(0),tables[0]);
-  const flowers=copies(offerings(1),tables[1]);
-  const bread=copies(offerings(2),tables[2]);
+  // Group by court for culling. High-frequency flower detail only needs to be
+  // submitted in the approaching courts and again in the final elevated view.
+  const sections:{mesh:T.InstancedMesh,start:number,end:number}[]=[];
+  function cluster(g:T.BufferGeometry,sites:Site[],range:number){
+    for(const first of [700,776,840,900]){
+      const end=first===700?776:first===776?840:first===840?900:940;
+      const active=sites.filter(([,d])=>d>=first&&d<end);
+      if(active.length)sections.push({mesh:copies(g,active),start:first-range,end});
+    }
+  }
+  cluster(column(),columns,265);
+  cluster(offerings(0,low),tables[0],185);
+  cluster(offerings(1,low),tables[1],185);
+  cluster(offerings(2,low),tables[2],185);
 
   // Buff limestone paving and nested borders, all strips share edges.
   for(let d=715;d<940;d+=5){
@@ -196,6 +231,11 @@ export function addSanctuary(scene:T.Scene,quality:Quality,noise:T.Texture) {
   court.add(new T.Mesh(b.finish(),material));
 
   return (t:number,d:number,reduced:boolean,result:EgyptResult|undefined,effort:number)=>{
+    // The effort markers share the court material, including at the start of a replay.
+    uniforms.time.value=reduced?0:t;
+    uniforms.evening.value=smooth(t,221,282);
+    uniforms.energy.value=effort;
+    uniforms.glory.value=smooth(t,267,287);
     rewards(t,!!result,effort);
     city(d);
     court.visible=d>442;
@@ -203,12 +243,9 @@ export function addSanctuary(scene:T.Scene,quality:Quality,noise:T.Texture) {
     const angle=Math.PI*.5* smooth(t,GATE_TIME,GATE_TIME+6.6);
     doors[0].rotation.y=result==='sealed'?0:angle;
     doors[1].rotation.y=-doors[0].rotation.y;
-    small.visible=d>562;
-    bread.visible=flowers.visible=d>584;
-    uniforms.time.value=reduced?0:t;
-    uniforms.evening.value=smooth(t,221,282);
-    uniforms.energy.value=effort;
-    uniforms.glory.value=smooth(t,267,287);
+    for(const {mesh,start,end} of sections){
+      mesh.visible=(d>=start&&d<=end+4)||(t>=288&&result==='stars'&&end>=840);
+    }
   };
 }
 

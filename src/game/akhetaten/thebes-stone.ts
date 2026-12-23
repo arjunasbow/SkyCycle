@@ -1,5 +1,4 @@
 import * as T from 'three';
-import atlas from './thebes-paint.webp';
 
 type Point = [x:number, y:number, d:number];
 type Tile = [x:number,y:number,width:number,height:number];
@@ -117,8 +116,7 @@ function courtLight(){
   return map;
 }
 
-export function paintStone(){
-  const map=typeof document==='undefined'?null:new T.TextureLoader().load(atlas);
+export function paintStone(map:T.Texture|null){
   if(map){map.colorSpace=T.SRGBColorSpace;map.anisotropy=4}
   const material=new T.ShaderMaterial({
     uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),pigment:{value:map},courtyard:{value:courtLight()},time:{value:0}},
@@ -245,6 +243,10 @@ export function paintStone(){
           interior+=vec3(.79,.52,.225)*sunRay(q)*twilight;
           rgb=mix(rgb,interior,h);
         }
+        // Warm spill from the final door reaches back along the centre aisle.
+        vec2 fromDoor=vec2(max(0.,abs(p.x)-2.5),max(0.,p.y-7.5));
+        float spill=exp(-length(fromDoor)*.37)*smoothstep(502.,538.,d);
+        rgb+=vec3(.44,.19,.04)*spill;
         gl_FragColor=vec4(rgb,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

@@ -25,7 +25,7 @@ export function egyptView(t: number, eye: Vector3, look: Vector3, result?: Egypt
   const ascent = result === 'stars' ? MathUtils.smootherstep(t, ASCENT_TIME, 300) : 0;
   const motion = reduced ? .35 : 1;
   const crest = s(d,541,590) - s(d,592,661);
-  const x = bank(d) + 7 * crest * motion + ascent*32*motion;
+  const x = bank(d) + 4.5 * (s(d,544,584)-s(d,590,628)) * motion + ascent*32*motion;
   const outer = result === 'sealed' ? s(t,270,276.8) : 0;
   const y = 2.45 + outer*2.85 + 2.05*(1-s(d,6,56)) + .62*s(d,177,273) + .75*s(d,355,414) - 1.24*s(d,485,535)
     + crest*(4+4*motion) + .54*s(d,695,730) + ascent*(reduced ? 34 : 83);

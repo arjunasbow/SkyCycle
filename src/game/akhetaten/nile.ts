@@ -13,7 +13,7 @@ export function addFarPalms(scene:T.Scene, trees:[x:number,d:number,height:numbe
     spray(s,x,0,d,h*.56,h,0,0xffefc4,'palm');
     spray(s,x,0,d,h*.56,h,Math.PI/2,0xe6eac5,'palm');
   }
-  s.mesh(scene,foliage(scene).leaves);
+  return s.mesh(scene,foliage(scene).leaves);
 }
 
 const shore = (d:number) => bank(d)-6-94*ease(d,124,305)+.41*Math.sin(d*.52)+.23*Math.sin(d*.89);

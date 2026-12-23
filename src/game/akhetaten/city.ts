@@ -27,6 +27,12 @@ export function addCity(scene:T.Scene,quality:Quality,material:T.Material,shadow
     m.block(x-w*.18,0,front,1.5,2.38,.22,dark,tiles.tint);
     for(const a of [-.32,-.06,.22])m.block(x+a*w,h-1,front,.73,.61,.09,0x542f2a,tiles.tint);
     if(!near)return;
+    for(const j of sides) {
+      m.block(x-w*.18+j*.88,0,front-.154,.21,2.77,.25,0xffcf97,tiles.tint);
+    }
+    m.block(x-w*.18,2.71,front-.15,2.1,.29,.26,blue,panel.edge);
+    m.block(x-w*.18,3.0,front-.18,2.23,.14,.4,cream,tiles.tint);
+    m.block(x,h-.16,d,w+.07,.14,l+.05,rand()>.5?0x9b4838:blue,tiles.tint);
     const s=Math.sign(x),edge=x-w*.5*s;
     m.block(edge,0,d,.29,2.9,1.8,blue,tiles.tint);
     m.block(edge-.16*s,0,d,.08,2.48,1.35,0x381c24,tiles.tint);
@@ -36,6 +42,13 @@ export function addCity(scene:T.Scene,quality:Quality,material:T.Material,shadow
     }
     if(rand()>.42) {
       const centre=edge-s*1.67;
+      m.block(centre,.045,d+1.49,2.55,.61,1.13,0xa55730,panel.stalks);
+      m.block(centre,.65,d+1.49,2.69,.13,1.32,0xc98b4a);
+      for(let j=0;j<3;j++){
+        m.turn(centre+j*.8-.8,.79,d+1.49,[[0,.24],[.14,.36],[.18,.32]],0xc36a3c,tiles.tint,9);
+        for(let i=0;i<6;i++)m.oval(centre+j*.8-.8+.19*Math.sin(i*1.256),.95+(i===5?.13:0),d+1.49+.18*Math.cos(i*1.256),.14,.14,.14,
+          [0xe8a537,0x9b3525,0xa1ad43][j],6,4);
+      }
       for(let j=0;j<7;j++){
         m.block(centre,3.06,d-2.67+j*.89,3.44,.093,.88,j%2?0xd37447:cream,tiles.tint);
       }
@@ -53,7 +66,7 @@ export function addCity(scene:T.Scene,quality:Quality,material:T.Material,shadow
     for(let d=638;d<1138;d+=14+5*rand()) {
       if(d>684&&d<713)continue;
       for(let x=45;x<94;x+=13+rand()*2){
-        if(rand()<.15) {far.push([s*x,d,8+rand()*6]);continue;}
+        if((x>=58&&x<81&&((d>736&&d<781)||(d>852&&d<897)))||rand()<.15) {far.push([s*x,d,8+rand()*6]);continue;}
         house(city,s*(x+rand()*1.8),d,8+rand()*4,3.7+rand()*5.7,9+rand()*3,false);
       }
     }
@@ -74,15 +87,20 @@ export function addCity(scene:T.Scene,quality:Quality,material:T.Material,shadow
       house(street,s*(18+rand()*2),d,9.3,4.7+rand()*3,11.3,true);
       house(street,s*31,d+4,10,5.1+rand()*4,12.7,false);
       palms.push([s*(8+rand()*1.8),d-5.8,7.6+rand()*5.6]);
-      const px=s*(8.4+rand()*2.2);
+      const px=s*(7.5+rand()*1.7);
       worker(workers,px,.08,d+1.4,i%2===0);
       shadow(px,d+1.4,.36,.25,1.65);
-      if(i%2===0){worker(workers,s*9.3,.08,d-1.2,true);shadow(s*9.3,d-1.2,.36,.25,1.65);}
+      if(i%2===0){
+        worker(workers,s*9.3,.08,d-1.2,true);
+        workers.lathe(s*9.3,.08,d-1.2,[[.09,.21],[.87,.14],[1.29,.19]],i===0?0xf5dfbe:0x5aab98);
+        workers.lathe(s*9.3,.08,d-1.2,[[1.3,.2],[1.39,.14]],0xd7a432);
+        shadow(s*9.3,d-1.2,.36,.25,1.65);
+      }
     }
     // A round-topped boundary stele at the wadi mouth, before the town.
     const sx=s*11.7;
     street.block(sx,0,604,6.7,.68,3.6,brick);
-    street.block(sx,.68,604,5.4,6.37,1.62,cream,s<0?panel.akhenaten:panel.queen);
+    street.block(sx,.68,604,5.4,6.37,1.62,cream,s<0?panel.kingStele:panel.queenStele);
     street.surface(panel.petals,cream,28,1,(u,v)=>{
       const a=(u-.5)*Math.PI;
       return [sx+2.7*Math.sin(a),7.05+v*2.7*Math.cos(a),603.19];
@@ -96,13 +114,27 @@ export function addCity(scene:T.Scene,quality:Quality,material:T.Material,shadow
     for(let i=0;i<26;i++){
       const d=545+rand()*87,extent=6+rand()*17,x=s*(8+extent+rand()*25);
       const h=rand()*2.9;
-      street.oval(x,-.25,d,extent,h,9+rand()*17,rand()>.5?0xf9bd76:0xefad66,18,8);
+      street.oval(x,-.25,d,extent,h,Math.min(d-541,9+rand()*17),rand()>.5?0xf9bd76:0xefad66,18,8);
     }
     for(let i=0;i<108;i++){
       const x=s*(4.1+rand()*13),d=547+rand()*83,r=.1+rand()**3*.49;
       street.oval(x,.01,d,r,r*.75,r*.85,i%2?0xce935c:0xedb073,5,4);
       if(r>.23)shadow(x,d,r*1.2,r*1.2,r,false);
     }
+    // The rear plantation and long, low enclosure close the ceremonial axis.
+    for(let i=0;i<13;i++) {
+      const d=960+i*9.7;
+      far.push([s*(8+rand()),d,6.6+rand()*2.2]);
+      shadow(8*s,d,1,1,6,false);
+      city.block(s*9.1,.027,d,5.6,.18,8.48,i%2?0x9b9e50:0x9aab63,tiles.tint);
+      city.block(s*12.2,0,d,.67,1.21,9.7,cream,tiles.tint);
+    }
+    city.block(s*23,0,941,33,3.2,2.1,cream);
+    city.block(s*23,3.2,941,33,.29,2.38,0xd8924e,tiles.tint);
+    shadow(s*23,941,33,2.1,3.2);
+    city.block(s*8,0,941,5.81,5.1,3.12,cream,panel.names,5.23,2.77);
+    city.block(s*8,5.1,941,5.92,.56,3.14,0xd8924e,tiles.tint);
+    shadow(s*8,941,5.81,3.12,5.1);
     // Palace wings, tree courts and boundary walls frame the sanctuary.
     for(const d of [762,878]){
       city.block(s*65,0,d,27,7,30,0xffedcc,tiles.rock);
@@ -115,15 +147,17 @@ export function addCity(scene:T.Scene,quality:Quality,material:T.Material,shadow
       city.block(s*65,6.88,d-17,26,1.05,3,cream,panel.petals);
     }
   }
-  addPalms(scene,palms,quality);
-  addFarPalms(scene,far);
+  city.surface(tiles.tint,0xe7b476,1,1,(u,v)=>[u*196-98,.035,715+v*423]);
+  const avenue=addPalms(scene,palms,quality);
+  const plantation=addFarPalms(scene,far);
   const people=workers.mesh(scene,paint());
   street.surface(tiles.tint,0xe1ad77,1,1,(u,v)=>[u*198-99,.075,540+v*175]);
   const close=new T.Mesh(street.finish(),material),town=new T.Mesh(city.finish(),material);
   scene.add(close,town);
   return (d:number)=>{
     close.visible=people.visible=d>=416&&d<728;
-    town.visible=d>=450;
+    avenue.visible=d>=416&&d<742;
+    plantation.visible=town.visible=d>=450;
   };
 }
 

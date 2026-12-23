@@ -1,5 +1,5 @@
 """Capture actual WebGL frames. Run Vite on port 5189. Requires Python Playwright, Edge and Pillow."""
-import argparse, base64, json
+import argparse, base64, json, os, subprocess
 from pathlib import Path
 from io import BytesIO
 from PIL import Image, ImageDraw
@@ -13,6 +13,7 @@ parser.add_argument('--times',default='0,15,37,56,72,83,98,114,124,141,159,176,1
 parser.add_argument('--ride',default='stars',choices=['stars','explore','sealed','chamber'])
 parser.add_argument('--reduced',action='store_true')
 parser.add_argument('--profile',type=int,default=0,help='RAF samples at each viewpoint')
+parser.add_argument('--film',choices=['preview','sweep'],help='Encode an edited excerpt or a 10 fps continuity sweep. Set FFMPEG if needed.')
 parser.add_argument('--port',type=int,default=5189)
 args=parser.parse_args()
 out=Path('.local/akhetaten')/args.label
@@ -38,7 +39,7 @@ with sync_playwright() as p:
       const cam=new PerspectiveCamera(60,width/height,.3,1700);
       r.setSize(width,height);
       document.body.replaceChildren(r.domElement);
-      await g.prepare(w.scene,cam);
+      await g.prepare(w.scene,cam,w.ready);
       const gl=r.getContext(), ext=gl.getExtension('WEBGL_debug_renderer_info');
       window.draw=t=>{
         const result=ride==='explore'?undefined:t<270?'riding':ride;
@@ -72,6 +73,31 @@ with sync_playwright() as p:
     }""",{'width':width,'height':height,'quality':args.quality,'ride':args.ride,'reduced':args.reduced})
     print(info,flush=True)
     page.wait_for_load_state('networkidle')
+    if args.film:
+        sweep=args.film=='sweep'
+        fps=10 if sweep else 30
+        shots=[(0,300,1)] if sweep else [
+            (0,6,1.2),(27,32,1.5),(61,69,1.6),(78,84,1.6),(97,102,1.5),
+            (121,132,1.7),(157,163,1.5),(172,182,1.7),(193,198,1.5),(215,222,1.6),
+            (241,248,1.5),(267,276,1.4),(279,300,1)]
+        cmd=[os.environ.get('FFMPEG','ffmpeg'),'-hide_banner','-loglevel','error','-y',
+             '-f','image2pipe','-vcodec','mjpeg','-framerate',str(fps),'-i','-',
+             '-vf',f'fps={fps},format=yuv420p','-an','-vcodec','libx264','-preset','fast','-crf','20',
+             '-movflags','+faststart',str(out/'Akhetaten.mp4')]
+        with subprocess.Popen(cmd,stdin=subprocess.PIPE) as encoder:
+            for start,end,speed in shots:
+                print('Rendering',start,end,flush=True)
+                count=round(fps*(end-start)/speed)
+                for i in range(count):
+                    t=start+(end-start)*i/count
+                    row=page.evaluate('shot',t)
+                    encoder.stdin.write(base64.b64decode(row['src'].split(',')[1]))
+            encoder.stdin.close()
+            assert encoder.wait()==0
+        if errors: raise RuntimeError('\\n'.join(errors)[:4000])
+        page.evaluate('dispose()')
+        browser.close()
+        raise SystemExit
     data=[]
     sw,sh=480,round(480*height/width)
     sheet=Image.new('RGB',(sw*2,sh*((len(times)+1)//2)))
