@@ -1,6 +1,6 @@
 # Akhetaten · Horizon of the Aten
 
-[Open SkyCycle](https://orionrepository.com/skycycle/) · [River study](river.jpg) · [1.58 contact sheet](horizon.jpg) · [Earlier comparison gallery](gallery.html) · [Original preview test report](verification.md) · [Development journal](journal.md)
+[Open SkyCycle](https://orionrepository.com/skycycle/) · [Temple light comparison](temple-light.jpg) · [River study](river.jpg) · [1.58 contact sheet](horizon.jpg) · [Earlier comparison gallery](gallery.html) · [Original preview test report](verification.md) · [Development journal](journal.md)
 
 Ancient Egypt · Five minutes · Star challenge or Explore
 
@@ -30,7 +30,7 @@ Ancient Egypt · Five minutes · Star challenge or Explore
 | 0:00–1:00 · The Nile | Ride north with the river on the left. The sun rises behind the pylons across the grain fields. After the first marker the road curves east toward the avenue. |
 | 1:00–2:00 · The Procession | The paired forms grow from crouching lions to seated kings. High banners and obelisks pull the eye up. Lily pools briefly bring the reflection from the river back into the frame. |
 | 2:00–3:00 · The Old Gods | Tall flowering capitals rise over darker side aisles. A repeated band of light crosses the path. The field of view narrows toward the last door. |
-| 3:00–4:00 · The Horizon | The road opens onto the plain. The royal portraits pass at cycling eye height. The sun is still small. |
+| 3:00–4:00 · The Horizon | The rider stays at cycling eye height on the centreline. The paired royal portraits frame the distant sanctuary. The sun is still small. |
 | 4:00–5:00 · The Aten | Painted rays precede eleven descending rays in the open air. Beyond the gate the rider comes to rest. The hand holds the ankh still for two seconds. Its loop surrounds the rider in light before the first lift. |
 | 5:00–5:26 · Earned panorama | Still facing east, the camera glides west over the temple, the town, the landing and a linen sail. It holds for three seconds with the sun in the break in the escarpment. |
 
