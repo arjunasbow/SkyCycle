@@ -73,7 +73,8 @@ function makeMaterials() {
   const time = { value:0 }, sunrise = { value:0 };
   const surface = { value:null as T.Texture | null };
   const leaves = new T.MeshBasicMaterial({
-    vertexColors:true, map:botanicAtlas(), side:T.DoubleSide, alphaTest:.34
+    vertexColors:true, map:botanicAtlas(), side:T.DoubleSide, alphaTest:.025,
+    transparent:true, depthWrite:false, forceSinglePass:true
   });
   leaves.onBeforeCompile = shader => {
     shader.uniforms.leafTime = time;
@@ -92,7 +93,8 @@ function makeMaterials() {
       float sun=smoothstep(.04,.44,c.g);
       c *= mix(vec3(.50,.62,.86),vec3(.93,.94,.98),sunrise);
       c += vec3(.19,.084,.013)*sun;
-      diffuseColor.rgb=c;`);
+      diffuseColor.rgb=c;
+      diffuseColor.a=smoothstep(.04,.77,diffuseColor.a);`);
   };
   const bark=paint();
   bark.onBeforeCompile=shader=>{
@@ -193,7 +195,8 @@ function palm(trunk:Surface,leaves:Surface,shadows:Surface,rand:Random,
 
 export function addPalms(scene:T.Scene, trees:Palm[], quality:Quality) {
   const m=foliage(scene), trunks=new Surface(), leaves=new Surface(), ao=new Surface();
-  m.leaves.alphaToCoverage=quality==='high';
+  // Coverage comes from the mipmapped silhouette on every detail level.
+  // A hard binary cutout made subpixel leaflets blink on non-MSAA displays.
   const rand=random(1343+trees.length);
   for(const tree of trees) palm(trunks,leaves,ao,rand,tree,quality==='low');
   const grove=new T.Group();
