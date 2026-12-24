@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Amber Valley · Asphalt painter</title>
+<style>body{background:#242d32;color:#f6edce;font:16px sans-serif}a{color:inherit}canvas{width:512px;display:block;margin:10px auto}</style>
+<a download="road-asphalt.webp">Save the two road finishes as WebP</a>
+<canvas width="1024" height="2048"></canvas>
+<script>
+// Open locally and save to src/game/amber/road-asphalt.webp. The two
+// halves tile along the road and share a neutral seam at the gutter.
+const canvas = document.querySelector('canvas'), c = canvas.getContext('2d');
+const W=canvas.width, H=canvas.height;
+let seed=808871;
+const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+function rect(x,y,w,h,fill) {
+  c.fillStyle=fill; c.fillRect(x,y,w,h);
+}
+function poly(points,fill,line=0){
+  c.beginPath(); points.forEach(([x,y])=>c.lineTo(x,y));
+  if(line){c.lineWidth=line;c.strokeStyle=fill;c.stroke()}
+  else{c.fillStyle=fill;c.fill()}
+}
+function disc(x,y,r,fill) {
+  c.fillStyle=fill;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+}
+function cover(x,y) {
+  disc(x,y,18,'#706e68');
+  disc(x,y,15,'#41494a'); disc(x,y,13,'#6a6d69');
+  disc(x,y,11,'#484e4d');
+  for(let i=-3;i<=3;i++) {
+    const r=Math.sqrt(90-8*i*i);
+    rect(x+i*2.7,y-r,1,2*r,'#6c706c');
+  }
+  disc(x,y,4,'#75746b');disc(x,y,2,'#3a4242');
+}
+for(let k=0;k<2;k++){
+  c.save();c.translate(k*512,0);c.beginPath();c.rect(0,0,512,H);c.clip();
+  rect(0,0,512,H,'#686d70');
+  const g=c.createLinearGradient(0,0,512,0);
+  for(const [a,f] of [[0,'#938c7599'],[.09,'#79735022'],[.19,'#22242f22'],[.235,'#beb6a914'],[.33,'#2026321b'],
+    [.475,'#aea89c0e'],[.53,'#797a7318'],[.64,'#141b2016'],[.75,'#bdc1bb10'],[.81,'#3034441f'],[.89,'#8a806b23'],[1,'#a6a78292']])g.addColorStop(a,f);
+  rect(0,0,512,H,g);
+  // Aggregate patches, seams, repaired cracks and old tar spills.
+  for(let i=0;i<140;i++){
+    const x=rng()*500, y=rng()*H, rx=8+rng()*38, ry=11+rng()*67;
+    const points=Array.from({length:10},(_,i)=>[x+rx*Math.cos(i*.628)*(.9+.28*rng()),y+ry*Math.sin(i*.628)*(.9+.25*rng())]);
+    poly(points,rng()<.5?'#1812120b':'#decfbb0a');
+  }
+  for(let i=0;i<27;i++) {
+    let x=rng()*512, y=rng()*H, a=rng()*Math.PI*2, points=[[x,y]];
+    for(let n=0;n<11+rng()*26;n++){
+      a+=(rng()-.5)*.8;
+      x+=Math.sin(a)*(3+rng()*13);y+=Math.cos(a)*(3+rng()*14);
+      points.push([x,y]);
+    }
+    poly(points,'#21222416',4);poly(points,'#272e3044',1);
+  }
+  if(!k)for(let y=0;y<H;y+=256)rect(253.6,y+49,4.8,94,'#dad7c4');
+  if(k) {
+    cover(113,233);cover(364,1288);
+    rect(0,800,189,37,'#221b1d13');
+  }
+  for(const side of [-1,1]){
+    c.save(); c.translate(side<0?512:0,0);c.scale(side,1);
+    if(k){
+      // Carved granite channels and occasional iron drain covers.
+      rect(0,0,23,H,'#585b58');rect(4,0,18,H,'#848077');
+      for(let y=0;y<H;y+=16){
+        rect(6,y+.5,14,15,rng()<.5?'#ada698':'#9e9c92');
+        rect(7,y+1,13,1,'#cfbda83b');
+      }
+      for(let y=90;y<H;y+=684){
+        rect(4,y,22,32,'#393f3e');rect(5,y+1,20,30,'#61615d');
+        for(let i=0;i<7;i++)rect(7,y+i*4+3,16,2.1,'#202a2d');
+      }
+    }else{
+      rect(0,0,15,H,'#857b68');rect(28,0,4.6,H,'#e1decc');
+      rect(33,0,1.3,H,'#d1cfb682');
+      for(let i=0;i<180;i++)rect(26+rng()*5,rng()*H,1+3*rng(),1+5*rng(),'#55596066');
+    }
+    for(let i=0;i<300;i++){
+      const x=6+Math.pow(rng(),2)*51,y=rng()*H;
+      poly([[x,y],[x+2.6,y+1],[x+4,y-1],[x+1,y-2]],rng()<.5?'#d1ad48a6':'#93581584');
+    }
+    c.restore();
+  }
+  c.restore();
+}
+// Periodic, low-amplitude clumps plus a fine grain. All tones are
+// baked here so anisotropic mip filtering works on every renderer.
+const field = new Float32Array(W*H);
+for(let f=4;f<=512;f*=2){
+  const grid=Float32Array.from({length:f*f*2},()=>rng()-.5);
+  for(let j=0;j<H;j++){
+    const y=j*f/W, v=y%1, iy=Math.floor(y)*f, ny=(iy+f)%grid.length;
+    for(let i=0;i<W;i++){
+      const x=i*f/W, u=x%1, ix=Math.floor(x), nx=(ix+1)%f;
+      field[i+j*W]+=((grid[iy+ix]*(1-u)+grid[iy+nx]*u)*(1-v)+(grid[ny+ix]*(1-u)+grid[ny+nx]*u)*v)*7;
+    }
+  }
+}
+const image=c.getImageData(0,0,W,H), b=image.data;
+for(let i=0;i<W*H;i++){
+  const g=field[i]+(rng()-.5)*31+(rng()<.045?(rng()-.5)*65:0);
+  b[i*4]+=g;b[i*4+1]+=g;b[i*4+2]+=g;
+}
+c.putImageData(image,0,0);
+document.querySelector('a').href=canvas.toDataURL('image/webp',.79);
+</script>
+</html>
