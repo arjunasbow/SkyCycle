@@ -24,19 +24,31 @@ function water(time:T.IUniform) {
       void main(){
         vec3 p=vPosition;
         float d=-p.z;
-        float ripple=.61*sin(32.*d+time*1.6+p.x*2.)+.39*cos(47.*d+p.x*6.-time*1.77);
+        // A grazing pixel can cover several ripples. Suppress unresolved
+        // wavelengths before they distort the reflected architecture.
+        vec2 phase=vec2(5.2,12.6)*d+vec2(1.7,-2.3)*p.x+time*vec2(.72,-.93);
+        vec2 weight=1.-smoothstep(vec2(.48),vec2(2.6),fwidth(phase));
+        float ripple=dot(weight*vec2(.68,.32),sin(phase));
         vec3 ray=p-cameraPosition;
-        float depth=-ray.z/abs(ray.x);
-        float atColumn=d+(15.-abs(p.x))*depth+.37*ripple;
-        float atPalm=d+(11.86-abs(p.x))*depth+.14*ripple;
-        float column=1.-smoothstep(1.05,1.37,abs(mod(atColumn-282.+4.,8.)-4.));
-        float tree=1.-smoothstep(.19,.35,abs(abs(mod(atPalm-292.+10.5,21.)-10.5)-4.6));
+        float depth=-ray.z/max(.1,abs(ray.x));
+        float atColumn=d+(15.-abs(p.x))*depth;
+        float atPalm=d+(11.86-abs(p.x))*depth;
+        // Measure before wrapping or adding the filtered ripple. Nested
+        // derivatives of the ripple's pixel footprint are undefined in GLSL.
+        float wc=.23+.76*fwidth(atColumn);
+        float wt=.13+.76*fwidth(atPalm);
+        atColumn+=.23*ripple;
+        atPalm+=.09*ripple;
+        float column=1.-smoothstep(1.21-wc,1.21+wc,abs(mod(atColumn-278.,8.)-4.));
+        column=mix(column,.30,smoothstep(.9,2.4,wc));
+        float tree=1.-smoothstep(.27-wt,.27+wt,abs(abs(mod(atPalm-281.5,21.)-10.5)-4.6));
+        tree*=1.-smoothstep(.17,.58,wt);
         vec3 under=vec3(.009,.117,.127);
         vec3 reflection=mix(vec3(.065,.19,.207),vec3(.49,.392,.25),column);
         reflection=mix(reflection,vec3(.047,.036,.021),tree*.7);
         float fresnel=pow(1.-clamp(-ray.y/length(ray),.0,1.),3.);
         vec3 c=mix(under,reflection,fresnel);
-        c+=vec3(.32,.23,.105)*smoothstep(.82,.99,ripple)*fresnel;
+        c+=vec3(.105,.078,.043)*smoothstep(.34,1.,ripple)*fresnel;
         float edge=min(2.225-abs(abs(p.x)-7.375),7.8-abs(mod(d-292.+10.5,21.)-10.5));
         c*=.43+.57*smoothstep(.02,.69,edge);
         gl_FragColor=vec4(c,1.);

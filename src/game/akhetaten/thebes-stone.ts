@@ -167,6 +167,14 @@ export function paintStone(map:T.Texture|null){
         return 5.2*floor(d/40.)+floor(t/1.5)+clamp((mod(t,1.5)-.25),0.,1.)
           +.30*(floor(other/1.5)+clamp((mod(other,1.5)-.25),0.,1.));
       }
+      // Box-filter the projected slits over the pixel's footprint. The
+      // integral preserves their average brightness even several bays away.
+      float floorLight(float z,float footprint) {
+        float halfWidth=.14+.74*min(footprint,20.);
+        float lo=clamp(z-halfWidth,0.,160.);
+        float hi=clamp(z+halfWidth,0.,160.);
+        return clamp((openings(hi)-openings(lo))/(2.*halfWidth),0.,1.);
+      }
       float sunRay(vec3 b) {
         vec3 a=projectLight(cameraPosition), r=b-a;
         vec3 inv=1./(r+vec3(.00001));
@@ -192,15 +200,28 @@ export function paintStone(map:T.Texture|null){
         if(!gl_FrontFacing)n=-n;
         vec3 p=vPosition;
         float d=-p.z;
-        vec3 pigmentColour=texture2D(pigment,vUV).rgb;
+        // The narrow inscriptions on the plinths sweep sideways fastest.
+        // Leave the large paintings and the tops of the pylons in focus.
+        float plinth=(1.-smoothstep(1.56,1.73,p.y))*(1.-smoothstep(264.,266.,d))
+          *smoothstep(3.,4.,abs(p.x))*(1.-abs(n.y));
+        float bias=.13+.33*abs(n.y)+plinth*(.48+.38*(1.-smoothstep(5.,16.,vFogDepth)));
+        vec3 pigmentColour=texture2D(pigment,vUV,bias).rgb;
         // A second, differently scaled layer of the sandstone tile supplies grain
         // and masonry courses under the coloured plaster, even on stairs and shafts.
-        vec2 st=vec2(p.x+d,p.y)*vec2(.078,.082);
-        if(abs(n.y)>.69)st=vec2(p.x,d)*.11;
+        vec2 wall=vec2(p.x+d,p.y)*vec2(.078,.082);
+        vec2 paving=vec2(p.x,d)*.11;
+        bool horizontal=abs(n.y)>.69;
+        vec2 st=horizontal?paving:wall;
+        vec2 sx=mix(dFdx(wall),dFdx(paving),float(horizontal));
+        vec2 sy=mix(dFdy(wall),dFdy(paving),float(horizontal));
         float stoneFade=1.-smoothstep(28.,94.,length(cameraPosition-p));
-        float grain=texture2D(pigment,(vec2(4.,4.)+504.*fract(st))/2048.).r;
-        float mortar=min(abs(fract(st.y*4.)-.50),abs(fract(st.x*2.+floor(st.y*4.)*.5)-.50));
-        float course=.84+.16*smoothstep(.0,.015,mortar);
+        // Differentiate the unwrapped tile so a seam never samples the entire atlas.
+        vec2 uvGrain=(vec2(4.,4.)+504.*fract(st))/2048.;
+        float grain=textureGrad(pigment,uvGrain,sx*.25,sy*.25).r;
+        vec2 span=(abs(sx)+abs(sy))*vec2(2.,4.);
+        vec2 lines=abs(fract(vec2(st.x*2.+floor(st.y*4.)*.5,st.y*4.))-.5);
+        vec2 joint=(1.-smoothstep(vec2(0.),.015+span,lines))*.015/(.015+span);
+        float course=1.-.16*max(joint.x,joint.y);
         float unpainted=1.-.94*smoothstep(.0,.42,length(pigmentColour-.5));
         vec3 stone=mix(pigmentColour,vec3(.69,.46,.27),.054+.024*unpainted)*vTint;
         stone*=mix(1.,(.29+.94*grain)*course,stoneFade*.79);
@@ -215,19 +236,19 @@ export function paintStone(map:T.Texture|null){
         // The lower colonnade is in deep shade, with a warmer pool on the central axis.
         float colonnade=smoothstep(274.,281.,d)*(1.-smoothstep(346.,353.,d))*smoothstep(10.,19.,abs(p.x));
         day*=mix(vec3(1.),vec3(.34,.4,.5),colonnade);
-        if(p.y<.2 && d<360.) {
-          float mask=texture2D(courtyard,vec2(p.x/80.+.5,(d-168.)/192.)).r;
-          day*=mix(vec3(.055,.078,.16),vec3(1.),mask*mask);
+        vec2 floorUV=vec2(p.x/80.+.5,(d-168.)/192.);
+        vec2 dx=dFdx(floorUV),dy=dFdy(floorUV);
+        if(p.y<.28 && d<360.) {
+          float mask=textureGrad(courtyard,floorUV,dx,dy).r;
+          day*=mix(vec3(.055,.078,.16),vec3(1.),mix(mask*mask,1.,smoothstep(.12,.28,p.y)));
         }
         vec3 rgb=stone*day;
+        vec3 q=projectLight(p);
+        vec2 footprint=fwidth(q.yz);
         if(h>0.){
-          vec3 q=projectLight(p);
-          float bay=mod(q.z,10.);
-          float stripe=1.-smoothstep(.38,.62,abs(mod(bay-2.,1.5)-.75));
-          float windowLight=stripe*step(2.,bay)*step(bay,8.)*step(0.,q.z)*step(q.z,160.)*step(-10.6,q.x);
-          windowLight*=smoothstep(14.55,14.92,q.y)*(1.-smoothstep(20.,20.35,q.y));
-          float block=mod(q.z,40.);
-          windowLight*=block<10.?1.:block>=20.&&block<30.?.30:0.;
+          float windowLight=floorLight(q.z,footprint.y)*smoothstep(-10.65,-10.45,q.x);
+          float blur=.21+min(2.,footprint.x*.68);
+          windowLight*=smoothstep(14.74-blur,14.74+blur,q.y)*(1.-smoothstep(20.18-blur,20.18+blur,q.y));
           vec3 daylight=vec3(1.,.69,.33)*max(0.,dot(n,vec3(-.46,.82,.33)));
           float twilight=1.-.6*smoothstep(458.,525.,d);
           vec3 shade=mix(vec3(.054,.034,.052),vec3(.095,.12,.204),.5+.5*n.y);

@@ -97,13 +97,19 @@ export function limestone(noise:T.Texture,quality:Quality,pigment:T.Texture|null
         // A grazing copper edge lifts the near profile from the surrounding shade.
         float rim=1.-abs(dot(n,normalize(cameraPosition-p)));
         lit+=vec3(.47,.185,.051)*rim*rim*rim*evening*smoothstep(.18,1.,p.y);
+        // Compute gradients before branching, and before clamping to the light map.
+        // This keeps the penumbra stable across slab and plinth boundaries.
+        vec2 plane=vec2(p.x,d);
+        vec2 dx=dFdx(plane),dy=dFdy(plane);
         if(p.y<.24 && d>530.){
-          vec2 lightUV=vec2(p.x+135.,d-530.)/vec2(270.,540.);
-          float visibility=texture2D(shade,clamp(lightUV,.003,.997)).r;
+          vec2 size=vec2(270.,540.);
+          vec2 lightUV=(plane+vec2(135.,-530.))/size;
+          float visibility=textureGrad(shade,clamp(lightUV,.003,.997),dx/size,dy/size).r;
           visibility=mix(visibility,1.,smoothstep(.46,.51,max(abs(lightUV.x-.5),abs(lightUV.y-.5))));
           lit*=mix(vec3(.11,.135,.205),vec3(1.),visibility*visibility);
           if(d<714.||d>940.||abs(p.x)>30.){
-            vec3 sand=texture2D(mineral,p.xz*.023).rgb;
+            vec2 scale=vec2(.023,-.023);
+            vec3 sand=textureGrad(mineral,plane*scale,dx*scale,dy*scale).rgb;
             float road=1.-smoothstep(3.,4.9,abs(p.x)+sand.g*1.12-.46);
             rock*=.65+.54*sand.g+.23*road;
             rock*=1.-.086*(1.-smoothstep(.09,.26,abs(abs(p.x)-1.44+(.5-sand.g)*.42)));

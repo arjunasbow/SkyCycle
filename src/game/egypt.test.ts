@@ -26,6 +26,20 @@ describe('Akhetaten', () => {
     expect(eye.z).toBe(-852);
   });
 
+  it('keeps the stelae and temple approach straight down the middle', () => {
+    const eye=new Vector3(), look=new Vector3();
+    for(const reduced of [true,false]){
+      for(let t=180;t<=260;t+=.25) {
+        egyptView(t,eye,look,'riding',reduced);
+        expect(eye.x).toBe(0);
+        expect(eye.y).toBe(2.05);
+        expect(eye.z).toBeCloseTo(-3*t);
+        expect(look.x).toBeCloseTo(0);
+        expect(look.z).toBeLessThan(eye.z);
+      }
+    }
+  });
+
   it('keeps the gate in front of riders below goal and the open court in view', () => {
     const eye = new Vector3(), look = new Vector3();
     egyptView(routeSeconds(300,'sealed'),eye,look,'sealed');

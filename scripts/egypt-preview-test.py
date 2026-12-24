@@ -35,7 +35,7 @@ def verify_files(context, base):
     return assets
 
 
-def simulate(page, url, output, smoke):
+def simulate(page, url, output, smoke, quality):
     failures, loaded = [], []
     page.on("pageerror", lambda e: failures.append(str(e)))
     page.on("console", lambda m: failures.append((m.text, m.location)) if m.type == "error" else None)
@@ -52,6 +52,7 @@ def simulate(page, url, output, smoke):
     build = json.loads(Path("dist/build-info.json").read_text())
     expect(settings).to_contain_text("Akhetaten · " + build["commit"])
     expect(page.get_by_label("Egypt detail")).to_have_value("medium")
+    page.get_by_label("Egypt detail").select_option(quality)
     page.get_by_label("Comfortable power", exact=True).fill("40")
     stats = page.get_by_label("Frame stats")
     expect(stats).not_to_be_checked()
@@ -92,6 +93,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url")
     parser.add_argument("--smoke", action="store_true")
+    parser.add_argument("--quality", choices=["low", "medium", "high"], default="medium")
     args = parser.parse_args()
     base = args.url.rstrip("/") + "/"
     dest = urlparse(base)
@@ -105,7 +107,7 @@ if __name__ == "__main__":
         try:
             assets = verify_files(page.context, base)
             (out / "assets.json").write_text(json.dumps(assets, indent=2))
-            result = simulate(page, base, out, args.smoke)
+            result = simulate(page, base, out, args.smoke, args.quality)
             (out / "report.json").write_text(json.dumps(result, indent=2))
         except Exception:
             page.screenshot(path=out / "failure.png")
