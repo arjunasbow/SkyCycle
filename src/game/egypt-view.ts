@@ -59,18 +59,16 @@ export function egyptView(t: number, eye: Vector3, look: Vector3, result?: Egypt
   const motion = reduced ? .35 : 1;
   const west = ascent>0 ? returnToRiver(t) : 0;
   const settle = ascent>0 ? MathUtils.smootherstep(t,304,315) : 0;
-  const x = roadX(d) + 4.5 * (s(d,544,584)-s(d,590,628)) * motion + ascent*(26*motion*(1-settle)+settle*2) + 10*s(t,316,323)*ascent;
+  const x = roadX(d) + ascent*(26*motion*(1-settle)+settle*2) + 10*s(t,316,323)*ascent;
   const outer = outside ? s(t,270,276.8) : 0;
   const y = 2.05 + ascent*((reduced ? 44 : 79)*(1-settle)+settle*(14+4*s(t,316,323)));
   // Long, held changes of attention. Angles in degrees relative to the causeway.
   const pan = -114 + 67*s(d,3,48) - 35*s(d,49,89) + 82*s(d,88,163);
   const yaw = (pan + motion*(8*(s(d,182,201)-s(d,208,239)) - 9*(s(d,285,308)-s(d,314,343))
-    - 19*(s(d,543,590)-s(d,596,642)) + 11*(s(d,633,655)-s(d,662,693))
-    - 9*(s(d,729,744)-s(d,749,767)) - 7*ascent*(1-settle))) * Math.PI/180;
+    - 7*ascent*(1-settle))) * Math.PI/180;
   const tilt = -3 + 8*(s(d,16,51)-s(d,56,89)) + 6*s(d,85,172) + 11*(s(d,216,248)-s(d,249,276))
     + 7*(s(d,297,330)-s(d,330,358)) + 16*(s(d,367,410)-s(d,422,485))
-    - 3*s(d,476,530) + 6*(s(d,548,591)-s(d,596,626)) + 9*(s(d,644,692)-s(d,695,724))
-    + 4*(s(d,732,757)-s(d,758,785)) + 5*s(d,786,825) + 6*s(d,831,858) + 3.8*outer;
+    - 3*s(d,476,530) + 5*s(d,786,825) + 6*s(d,831,858) + 3.8*outer;
   const angle = reduced ? tilt*.65 + 2.6*s(d,748,817) : tilt;
   const downward = (reduced ? 21 : 29)*(1-settle)+settle*(19-5*s(t,316,323));
   const pitch = (angle-downward*ascent)*Math.PI/180;

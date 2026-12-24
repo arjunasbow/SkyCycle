@@ -47,7 +47,7 @@ function headdress(m:Masonry,y:number,d:number,r:number,low:boolean) {
 
 export function sphinx(quality:Quality) {
   const m=new Masonry(), low=quality==='low',n=low?8:12;
-  m.block(0,.1,0,2.44,.22,6.45,0xbb896e);
+  m.block(0,.05,0,2.44,.27,6.45,0xbb896e);
   m.block(0,.32,0,2.19,.61,6.24,0xfff1db,tiles.glyphs,2.04,6.1,.55,tiles.titles);
   m.block(0,.93,0,2.37,.16,6.42,0xd18d5e);
   function body(x:number,sections:number[][],color:number) {

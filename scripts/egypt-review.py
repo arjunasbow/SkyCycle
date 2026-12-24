@@ -14,7 +14,8 @@ parser.add_argument('--ride',default='stars',choices=['stars','explore','sealed'
 parser.add_argument('--reduced',action='store_true')
 parser.add_argument('--profile',type=int,default=0,help='RAF samples at each viewpoint')
 parser.add_argument('--shimmer',action='store_true',help='Count one-frame brightness reversals over 60 steps at each viewpoint. Requires NumPy.')
-parser.add_argument('--film',choices=['preview','sweep','river'],help='Encode the trailer, a 10 fps sweep or both river passages in real time. Set FFMPEG if needed.')
+parser.add_argument('--temple-check',action='store_true',help='Measure rapid luminance reversals on the avenue, beside the pools and on the hall floor from raw WebGL pixels.')
+parser.add_argument('--film',choices=['preview','sweep','river','temple'],help='Encode the trailer, a 10 fps sweep or real-time river or temple excerpts. Set FFMPEG if needed.')
 parser.add_argument('--port',type=int,default=5189)
 args=parser.parse_args()
 out=Path('.local/akhetaten')/args.label
@@ -54,6 +55,33 @@ with sync_playwright() as p:
         r.render(w.scene,cam);
         return r.info.render;
       }
+      // Test-only readback. The boxes include moving edges, petals and
+      // reeds, so use identical times and dimensions for both revisions.
+      window.templeCheck=t=>{
+        const rgba=new Uint8Array(width*height*4);
+        const prev=new Int16Array(width*height),diff=new Int16Array(width*height);
+        let reversals25=0,reversals55=0,pixels=0;
+        for(let f=0;f<=60;f++){
+          draw(t+f/60);
+          gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
+          for(let y=0;y<height*.43;y++) for(let x=0;x<width;x++){
+            const v=1-y/height, offset=Math.abs(x/width-.5);
+            if(t<90 ? (v<.565||v>.81||offset<.2) :
+               t<114 ? (v<.584||v>.80||offset<.19) : (offset>.15||v<.605))continue;
+            const k=y*width+x,p=4*k;
+            const brightness=(rgba[p]*54+rgba[p+1]*183+rgba[p+2]*19)>>8;
+            const delta=brightness-prev[k];
+            if(f>=2 && diff[k]*delta<0){
+              const mag=Math.min(Math.abs(diff[k]),Math.abs(delta));
+              if(mag>25)reversals25++;
+              if(mag>55)reversals55++;
+            }
+            if(f===0)pixels++;
+            diff[k]=delta;prev[k]=brightness;
+          }
+        }
+        return {pixels, reversals25:+(reversals25/59).toFixed(2),reversals55:+(reversals55/59).toFixed(2)};
+      }
       window.shot=t=>{
         const {calls,triangles}=draw(t);
         return {t,calls,triangles,...r.info.memory,src:r.domElement.toDataURL('image/jpeg',.955)};
@@ -84,6 +112,8 @@ with sync_playwright() as p:
             (241,248,1.5),(267,end_time,1)]
         if args.film=='river':
             shots=[(0,61,1),(190,198,1),(277,end_time,1)]
+        if args.film=='temple':
+            shots=[(62,68,1),(94,105,1),(122,132,1),(188,205,1),(220,229,1)]
         cmd=[os.environ.get('FFMPEG','ffmpeg'),'-hide_banner','-loglevel','error','-y',
              '-f','image2pipe','-vcodec','mjpeg','-framerate',str(fps),'-i','-',
              '-vf',f'fps={fps},format=yuv420p','-an','-vcodec','libx264','-preset','fast','-crf','20',
@@ -113,6 +143,7 @@ with sync_playwright() as p:
         small=Image.open(BytesIO(b)).resize((sw,sh),Image.Resampling.LANCZOS)
         ImageDraw.Draw(small).text((7,6),f'{t:g}',fill='white',stroke_width=1,stroke_fill='black')
         sheet.paste(small,((i%2)*sw,(i//2)*sh))
+        if args.temple_check: row.update(page.evaluate('templeCheck',t))
         if args.shimmer:
             import numpy as np
             # Same JPEG readback, route times, viewport and quality for both builds.
