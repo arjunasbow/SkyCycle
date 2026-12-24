@@ -1,0 +1,28 @@
+# Amber Valley • Studio journal
+
+Work on `experiment/amber-valley-renaissance` only. Baseline `2900ced`. Keep release branches and hosting unchanged.
+
+## 24 December • Survey and layout
+
+The old aerial world uses a straight, 2,560 m repeating flight strip, decorative race and a 48 m ribbon of water. Its road counterpart uses another 2,600 m strip, independent terrain and a movable finish line. The five-minute race already measures distance separately and the 60 Hz flight model can operate in a moving route frame. Keep the input, controls, goal calibration, recorded distance, effort and opponent decisions independent of presentation. Both views will use one geographic survey, mapped in metres. The new scene will load on demand. Retain the old scenes for reproducible before/after checks during the experiment.
+
+The two supplied views inform the silhouettes. At Dürnstein look for a bright vertical blue-white accent against dark forest, long tile roofs at several heights, small irregular lanes, the tiled nave rising above the abbey and the high ruin behind it. At Aggstein give as much attention to the split crags, steep green apron and void beyond the courtyard as to the stonework. The gorge should open to pale limestone and a cool lake, with airy overlapping blue ridges. Afternoon light from the southwest, cream plaster highlights, blue-violet shade, natural limestone and a mostly green September. Theatrical scale belongs to the architecture and geography. Keep the closest human details at rider scale.
+
+### Shared survey
+
+Three.js, y up, east is +x, upstream is **u = −z**. Coordinates below are (x,u). River level y=0. Afternoon sun direction toward (−0.78, 0.62, 0.50) in Three world coordinates. Static objects may cast and receive, with local contact shadows for grounding. Prefer merged indexed opaque batches by district, mipmapped textures with conservative contrast and art-directed colour variation. Both WebGPU and WebGL must work without raw GLSL-only dependencies. Keep all assets local. Root scene disposal owns attached geometries, materials and textures. Geographic exports live in `src/game/amber/geography.ts`. All functions return Three z, and accept Three z unless named u. `ground(x,z)`, `river(u)` returning {x,half}, `roadAt(metres,lane=0)` returning {x,y,z,heading,grade,curvature}, heading from −Z toward +X in radians. Positive lane is rider right. Grade is dy/ds. `CIRCUIT` gives arc length, `station(x,z)` the nearest road distance, `roadGap(x,z)` the unsigned centreline separation. `HALF_ROAD` = 7.6 m. Deck y is the centre of the asphalt. Gentle crown of .08 m out to the edge. Terrain tucks under asphalt by .20 m. Ground, road, bridge and village grading belong to this survey.
+
+- Ride from the market square (150,1020), y=7, heading downstream along the quay at x=150. A straight from u=1150 to u=890. Gateway centred at (150,910). The promenade lies west of the road, waterline x=119 between u=850 and 1200. Abbey, church, inn and stepped houses to the east on a shelf y=6.8 from x=128 to 240 and u=860 to 1180. Leave a 10 m setback each side of the road, more at the square. Smaller ruin centre (331,1080) on a high knob. Vineyard terraces rise around this shelf.
+- Course through orchards and across a secondary crossing at u=680 onto the west bank, to the airfield edge near (−305,650), then forest. Swing northeast onto the long stone bridge, crossing at (0,1460), y=13, straight from x=−146 to +146. Up the terraced east bank to the viaduct outlook near (280,1610), turn back through the vines, descend into town from u=1180. Fixed festival arch at u=1006. Scored riding ends at 300 seconds wherever the rider is. Follow with a brief unscored ceremonial arrival at the permanent town line in the recorded order. No change to measured distance or the pack.
+- Airfield launch meadow near (−320,−330). Village on the eastern bank, reciprocal flypast above the main bridge, then through an arch of the railway viaduct on the eastern side of the valley. Railway deck y=54, u=1810, flight opening centred x=210. Then a climbing sweep to a great castle astride the ridge x=160, u=2890…3100, floor y=160. Fly upstream along x=160 through the gate at u=2920, cross the court and leave over the drop at u=3070. Gorge, cascade, then lake beyond u=4440. A look back down the entire valley after breaking cloud. Lower lake cruise for the other ending.
+- Canonical review harness will run on local Vite port 5194. Capture both perspectives, low/reduced and high, motion and sustained riding. Keep evidence separate from game assets.
+
+### Working list
+
+- [ ] Survey, river, terrain, routes, banks, shared landmark clearances
+- [ ] Settlement, castle, bridge structures, train and shipping
+- [ ] Light, water, sky, mountain profiles, trees, orchards, vines and meadows
+- [ ] Course, airborne controls, targets, reciprocal encounters and endings
+- [ ] Cyclists, asphalt, spectators, fixed arrival and place labels
+- [ ] Integrated play, graphics fallback, resource lifecycle, pause, replay and diary
+- [ ] Visual passes, motion checks, automated coverage, profiles, gallery and review notes
