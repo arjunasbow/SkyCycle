@@ -1,22 +1,22 @@
 import * as T from 'three';
 import type { Quality } from '../world';
-import { bank } from '../egypt-view';
+import { bank, BANK_ORIGIN, EAST_BANK, roadEast, roadX, heading } from '../egypt-view';
 import { Surface, random, shade, ease, tau, type Random } from './nile-geometry';
 import { addPalms, foliage, spray } from './nile-plants';
 import { craft, farCraft, flights, worker } from './nile-craft';
 
 export { addPalms };
 
-export function addFarPalms(scene:T.Scene, trees:[x:number,d:number,height:number][]) {
+export function addFarPalms(scene:T.Scene, trees:[x:number,d:number,height:number][], parent:T.Object3D=scene) {
   const s=new Surface();
   for(const [x,d,h] of trees) {
     spray(s,x,0,d,h*.56,h,0,0xffefc4,'palm');
     spray(s,x,0,d,h*.56,h,Math.PI/2,0xe6eac5,'palm');
   }
-  return s.mesh(scene,foliage(scene).leaves);
+  return s.mesh(parent,foliage(scene).leaves);
 }
 
-const shore = (d:number) => bank(d)-6-94*ease(d,124,305)+.41*Math.sin(d*.52)+.23*Math.sin(d*.89);
+const shore = (d:number) => bank(d)-6+.41*Math.sin(d*.52)+.23*Math.sin(d*.89);
 
 /** Two periodic scales and their slope, shared by water, reflections, and silt. */
 function ripples() {
@@ -54,7 +54,7 @@ const vertex = `
   varying vec3 tint;
   varying vec2 coord;
   void main(){
-    world=position;
+    world=(modelMatrix*vec4(position,1.)).xyz;
     tint=color;
     coord=uv;
     vec4 mvPosition=modelViewMatrix*vec4(position,1.);
@@ -78,8 +78,8 @@ const water = fragment + `
   void main(){
     vec3 eye=normalize(cameraPosition-world);
     vec2 p=world.xz;
-    vec4 wide=texture2D(noise,p*vec2(.022,.095)+t*vec2(.002,-.018));
-    vec4 fine=texture2D(noise,p*vec2(.103,.39)+t*vec2(-.017,.041));
+    vec4 wide=texture2D(noise,p*vec2(.024,.081)+t*vec2(.012,-.002));
+    vec4 fine=texture2D(noise,p*vec2(.103,.39)+t*vec2(.037,.013));
     vec2 slopes=(fine.gb-.5)*.134 + (wide.gb-.5)*.21;
     float grazing=clamp(eye.y+slopes.y,0.,1.);
     float edge=min(coord.x,110.-coord.x);
@@ -92,7 +92,7 @@ const water = fragment + `
     float shadow=smoothstep(.003,.051,grazing);
     c*=mix(.54,1.,shadow);
     c=mix(c*vec3(.36,.60,.47),c,smoothstep(.0,2.+wide.a*4.,edge));
-    vec3 light=normalize(mix(vec3(-.52,.19,-1.),vec3(-.46,.65,-.65),day));
+    vec3 light=normalize(mix(vec3(-.34,.04,-1.),vec3(-.015,.077,-1.),day));
     vec3 r=reflect(-eye,normalize(vec3(slopes.x*.62,1.,slopes.y*1.6)));
     vec2 a=normalize(r.xz)-normalize(light.xz);
     float angle=dot(a,a);
@@ -121,7 +121,7 @@ const soil = fragment + `
     gl_FragColor=vec4(mix(earth,sand,tread*coord.y),1.);
   ` + grade;
 
-function river(scene:T.Scene,texture:T.Texture,clock:{value:number},day:{value:number}) {
+function river(scene:T.Group,evening:T.Group,texture:T.Texture,clock:{value:number},day:{value:number}) {
   const dirt=new Surface(),channel=new Surface();
   const uniforms={...T.UniformsUtils.clone(T.UniformsLib.fog),noise:{value:texture},t:clock,day};
   const shader=(fragmentShader:string)=>new T.ShaderMaterial({
@@ -132,12 +132,12 @@ function river(scene:T.Scene,texture:T.Texture,clock:{value:number},day:{value:n
     dirt.vertex([x,y,d],c,1,x-bank(d),path?1:0);
   };
   let first=true;
-  for(let d=-38;d<=1320;d+=d<285?1:5) {
+  for(let d=-38;d<=610;d+=d<195?1:5) {
     const x=shore(d),c=bank(d);
     const k=channel.vertex([x-110,0,d],0xffffff,1,0,0);
     channel.vertex([x,0,d],0xffffff,1,110,0);
     if(k) channel.quad(k-2,k-1,k+1,k);
-    const path=d<=180;
+    const path=d<=100;
     edge(x-128,.034,d,0x806238,false);
     edge(x-114,.26,d,0x52744a,false);
     edge(x-110,-.01,d,0x47372d,false);
@@ -152,7 +152,7 @@ function river(scene:T.Scene,texture:T.Texture,clock:{value:number},day:{value:n
     edge(c+62,.018,d,0xc89055,false);
     const index=k/2*12;
     if(!first)for(let j=0;j<11;j++) {
-      if(j===2 || (j>=5 && !path))continue;
+      if(j===2)continue;
       const p=index+j;
       dirt.quad(p,p+1,p-11,p-12);
     }
@@ -160,6 +160,31 @@ function river(scene:T.Scene,texture:T.Texture,clock:{value:number},day:{value:n
   }
   dirt.mesh(scene,a);
   channel.mesh(scene,b);
+
+  // Offset the towpath around its own centreline, so its width is constant
+  // even where its tangent turns through ninety degrees.
+  const trail=new Surface();
+  for(let d=99;d<=180;d++){
+    const angle=heading(d);
+    for(const offset of [-5,-3,3,5]){
+      const x=roadEast(d)-EAST_BANK-offset*Math.sin(angle);
+      const north=BANK_ORIGIN-roadX(d)-offset*Math.cos(angle);
+      const k=trail.vertex([x,.111,north],0x938443,1,offset,1);
+      if(k>=4 && k%4)trail.quad(k-5,k-4,k,k-1);
+    }
+  }
+  trail.mesh(scene,a);
+
+  // Reprise the north-flowing channel beyond the western edge of Amarna.
+  // This reach is visible only during the reverse flight.
+  const reach=new Surface();
+  for(let x=-600;x<=600;x+=4){
+    const east=532+3*Math.sin(x*.066)+.8*Math.sin(x*.23);
+    const k=reach.vertex([x,0,east-110],0xffffff,1,0,0);
+    reach.vertex([x,0,east],0xffffff,1,110,0);
+    if(k)reach.quad(k-2,k-1,k+1,k);
+  }
+  reach.mesh(evening,b);
 }
 
 function lotus(s:Surface,x:number,d:number,rand:Random) {
@@ -182,7 +207,7 @@ function lotus(s:Surface,x:number,d:number,rand:Random) {
   }
 }
 
-function thicket(scene:T.Scene,start:number,end:number,rand:Random,low:boolean) {
+function thicket(scene:T.Scene,parent:T.Group,start:number,end:number,rand:Random,low:boolean) {
   const m=foliage(scene),leaves=new Surface(),stems=new Surface();
   const ao=new Surface();
   for(let d=start;d<end;d+=low?.63:.36) {
@@ -204,21 +229,20 @@ function thicket(scene:T.Scene,start:number,end:number,rand:Random,low:boolean) 
       if(rand()<.67)lotus(stems,w-.7-rand()*2.13,d,rand);
     }
   }
-  stems.mesh(scene,m.bark);
-  ao.mesh(scene,m.ao);
+  stems.mesh(parent,m.bark);
+  ao.mesh(parent,m.ao);
 
   for(let j=0;j<(low?140:389);j++) {
     const d=start+rand()*(end-start);
     const x=bank(d)+(j%2?1:-1)*(3.16+rand()*1.41);
     spray(leaves,x,.046,d,.38,.16+rand()*.18,rand()*tau,rand()>.42?0xc2b847:0x928d49,'reeds');
-    if(d>126&&x<bank(d))spray(leaves,x-1.6,.043,d,.71,.42+rand()*.55,rand()*tau,0x829343,'reeds');
   }
-  leaves.mesh(scene,m.leaves);
+  leaves.mesh(parent,m.leaves);
 }
 
-function farms(scene:T.Scene,rand:Random,low:boolean) {
+function farms(scene:T.Scene,parent:T.Group,rand:Random,low:boolean) {
   const m=foliage(scene),s=new Surface(),crop=new Surface(),ao=new Surface();
-  for(let i=0;i<8;i++) {
+  for(let i=0;i<4;i++) {
     const d=19+i*19, x=bank(d)+12;
     const grain=i%3!==0;
     for(let j=0;j<8;j++) {
@@ -233,7 +257,9 @@ function farms(scene:T.Scene,rand:Random,low:boolean) {
         if(!low) spray(crop,a,.11,z,2.41,1.05,1.43,grain?0xf9cb48:0x8ab64b,grain?'crop':'reeds');
       }
     }
-    for(let j=0;j<3;j++) {
+    // Leave the eastern sightline across the ripening grain open at dawn.
+    const houses=i<2?3:0;
+    for(let j=0;j<houses;j++) {
       const px=x+7+j*7.7, h=3+rand()*3.43;
       const c=rand()<.52 ? 0xf2c593:0xde8957;
       s.box(px,.026,d,6,h,8,c);
@@ -248,7 +274,7 @@ function farms(scene:T.Scene,rand:Random,low:boolean) {
       if(rand()>.4) s.box(px+1,h+.38,d+.53,3.8,1.7,4.5,c);
       shade(ao,px-2,d,6,6,.12,.91);
     }
-    if(i===2||i===5||i===6) {
+    if(i===2) {
       worker(s,x-2,.09,d-2);
       worker(s,x-1,.09,d-1.6,true);
       shade(ao,x-1.4,d-2,1.23,1.2,.121);
@@ -256,7 +282,7 @@ function farms(scene:T.Scene,rand:Random,low:boolean) {
     }
   }
   landing(s,ao);
-  s.mesh(scene,m.bark); crop.mesh(scene,m.leaves); ao.mesh(scene,m.ao);
+  s.mesh(parent,m.bark); crop.mesh(parent,m.leaves); ao.mesh(parent,m.ao);
 }
 const linen=0xffdb9c;
 
@@ -286,23 +312,40 @@ function landing(s:Surface,ao:Surface) {
 }
 
 /** Silt berms, irrigated plots and small groups of palms beneath the cliffs. */
-function westBank(parent:T.Group,scene:T.Scene) {
+function fields(parent:T.Group,scene:T.Scene) {
   const m=foliage(scene),s=new Surface(),green=new Surface(),rand=random(1778);
   const colours=[0x829342,0x59793d,0x799049,0xb99845,0x997539];
-  for(let d=790;d<1200;) {
+  for(let d=-330;d<330;) {
     const span=10+rand()*19;
     for(let i=0;i<3;i++) {
-      const x=-218-i*12;
+      const x=541+i*12;
+      if(d<9 && d+span>-9)continue;
       const crop=colours[Math.floor(rand()*colours.length)];
       const h=.29+rand()*.31;
-      s.box(x,.01,d+span*.5,11.44,h,span-.64,crop);
-      for(let j=0;j<4;j++)s.box(x-4.2+j*2.8,h+.013,d+span*.5,.34,.047,span-.98,0x8c8431);
+      s.box(d+span*.5,.01,x,span-.64,h,11.44,crop);
+      for(let j=0;j<4;j++)s.box(d+span*.5,h+.013,x-4.2+j*2.8,span-.98,.047,.34,0x8c8431);
     }
-    if(rand()>.36)for(let i=0;i<4;i++) {
-      spray(green,-228-rand()*12,.14,d+i*3,6.17,8+rand()*6.47,1.12,0xffefc4,'palm');
+    if(rand()>.24)for(let i=0;i<5;i++) {
+      const u=d+i*3;
+      if(Math.abs(u)<16)continue;
+      const z=547+rand()*19,h=8+rand()*7;
+      spray(green,u,.14,z,7,h,.12,0xffefc4,'palm');
+      spray(green,u,.14,z,7,h,1.69,0xebe4ab,'palm');
     }
-    for(let i=0;i<span;i+=2.31)spray(green,-211.4,.15,d+i,4.27,1.1+rand()*1.34,.94,0x9ca74e,'reeds');
+    for(let i=0;i<span;i+=1.34){
+      const u=d+i;
+      if(Math.abs(u)>8)spray(green,u,.07,533+3*Math.sin(u*.066)+.8*Math.sin(u*.23),3.7,1.1+rand()*1.34,.27,0x9ca74e,'reeds');
+    }
     d+=span;
+  }
+  // Quay on the line of the temple, with steps running down to the Nile.
+  for(let i=0;i<6;i++)s.box(0,-.08,526+i,16,i*.26+.23,1.02,i%2?0xeac292:0xffe3ab);
+  s.box(0,0,535,16,1.44,8,0xf6d199);
+  for(let i=0;i<5;i++)s.box(0,0,540+i,16,1.22-.26*i,1.04,0xffdba8);
+  for(const side of [-1,1]){
+    s.box(side*7.7,.1,535,.78,2.4,8.2,0xe6b380);
+    for(let i=0;i<4;i++)s.lathe(side*7.6,1.5,532+2*i,[[0,.25],[1.3,.24],[1.42,.34]],0x77412e);
+    worker(s,side*4.8,1.45,534,side>0);
   }
   s.mesh(parent,m.bark);
   green.mesh(parent,m.leaves);
@@ -312,48 +355,82 @@ export function addNile(scene:T.Scene,quality:Quality) {
   const low=quality==='low', texture=ripples(), rand=random(39422);
   const clock={value:0}, day={value:0};
   const vessels=new T.Group(), evening=new T.Group(), flock=new T.Group();
-  scene.add(vessels,evening,flock);
-  river(scene,texture,clock,day);
+  const morning=new T.Group();
+  morning.position.set(BANK_ORIGIN,0,-EAST_BANK);
+  morning.rotation.y=Math.PI/2;
+  scene.add(morning,evening,flock);
+  morning.add(vessels);
+  river(morning,evening,texture,clock,day);
   const boats=craft(vessels,clock,texture), birds=flights(flock,clock);
   const sails=farCraft(evening);
-  westBank(evening,scene);
-  for(let i=0;i<3;i++) thicket(scene,60*i-5,60*i+55,rand,low);
-  farms(scene,rand,low);
+  // Reuse the opening sail, its rigging, crew and projected reflection.
+  const home=vessels.children[0].clone();
+  home.name='Homeward sail';
+  home.rotation.y=.94;
+  evening.add(home);
+  fields(evening,scene);
+  for(let i=0;i<2;i++) thicket(scene,morning,52*i-5,52*i+47,rand,low);
+  farms(scene,morning,rand,low);
   const trees:[number,number,number][]=[];
-  for(const d of [5,17,29,59,68,85,101,109,132,142,156,166]) {
+  for(const d of [5,17,29,59,68,85,166,184,199]) {
     const h=7+rand()*4.6;
     trees.push([bank(d)+5.3,d,h]);
   }
   for(const d of [43,54,78,100,123,136,157,167])trees.push([bank(d)-4.58,d,6.73+rand()*4.96]);
-  for(let d=0;d<170;d+=11)trees.push([bank(d)+16,d,7+rand()*8]);
-  addPalms(scene,trees,quality);
+  for(let d=0;d<93;d+=11)trees.push([bank(d)+16,d,7+rand()*8]);
+  for(let d=110;d<179;d+=13) for(const offset of [-6.4,6.4]) {
+    trees.push([roadEast(d)-EAST_BANK-offset*Math.sin(heading(d)),
+      BANK_ORIGIN-roadX(d)-offset*Math.cos(heading(d)),7+rand()*5]);
+  }
+  addPalms(scene,trees,quality,morning);
+  const fieldsAtBend=new Surface();
+  for(let i=0;i<192;i++){
+    const u=101+rand()*91, x=-11+rand()*48;
+    const r=Math.hypot(u-100,x-24);
+    if(u<137 ? x>24 || Math.abs(r-36)<6 : u<143)continue;
+    spray(fieldsAtBend,x,.09,u,3.8,1+rand(),rand()*Math.PI,0xb4bd52, i%3?'reeds':'crop');
+  }
+  fieldsAtBend.mesh(morning,foliage(scene).leaves);
+  const quayTrees:[number,number,number][]=[];
+  for(const side of [-1,1])for(let i=0;i<10;i++){
+    quayTrees.push([side*(10+rand()*4),552+i*5,7+rand()*6]);
+    quayTrees.push([side*(21+i*5),549+rand()*3,7+rand()*7]);
+  }
+  addPalms(scene,quayTrees,'low',evening);
   const far:[number,number,number][]=[];
-  for(let d=0;d<1320;d+=2+rand()*3.7) {
+  for(let d=0;d<558;d+=2+rand()*3.7) {
     const x=shore(d);
     if(Math.sin(d*.076)+rand()*.82>-.16)far.push([x-113-rand()*7,d,6+rand()*9]);
     if(d>185&&Math.sin(d*.19)+rand()>-.27)far.push([x+2.6+rand()*4.6,d,4+rand()*7.41]);
   }
-  addFarPalms(scene,far);
+  addFarPalms(scene,far,morning);
   const shrubs=new Surface();
   for(let d=-10;d<345;d+=1.36) {
     spray(shrubs,shore(d)-111.8,.12,d,5.6,1+rand()*2.8,.93,0x829e4a,'reeds');
     if(d>179)spray(shrubs,shore(d)+1.2,.03,d,4.6,.67+rand()*1.94,.69,0xb6b646,'reeds');
   }
   const plants=foliage(scene);
-  shrubs.mesh(scene,plants.leaves);
+  shrubs.mesh(morning,plants.leaves);
   plants.surface.value=texture;
-  return (seconds:number,reduced:boolean)=>{
+  return (seconds:number,reduced:boolean,lift:number)=>{
     clock.value=reduced?0:seconds;
     day.value=ease(seconds*3,0,208);
     plants.time.value=clock.value;
     plants.sunrise.value=day.value;
-    vessels.visible=seconds<82;
-    evening.visible=seconds>270;
-    flock.visible=vessels.visible||evening.visible;
+    morning.visible=seconds<82;
+    vessels.visible=morning.visible;
+    // The quay is behind the cyclist until the return flight clears the city.
+    evening.visible=lift>0 && seconds>302;
+    flock.visible=morning.visible||seconds>270;
+    flock.position.copy(morning.position).multiplyScalar(morning.visible?1:0);
+    flock.rotation.y=morning.visible?Math.PI/2:0;
     if(vessels.visible) boats(clock.value);
-    if(evening.visible) {
+    if(seconds>270) {
       const t=reduced ? 0 : seconds-292;
-      sails.position.z=t*.49;
+      const drift=reduced ? 23 : t;
+      sails.position.x=-t*.49;
+      home.position.set(1-(drift-23)*.46,.031*Math.sin(t),-491);
+      home.rotation.z=.013*Math.sin(t*.8);
       birds(t,true);
     } else if(vessels.visible) {
       birds(clock.value,false);

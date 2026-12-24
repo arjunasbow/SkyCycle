@@ -7,16 +7,19 @@ import { HORIZON_END, RECEPTION } from './egypt-view';
 import { RideFrames } from './egypt-diagnostics';
 
 describe('Akhetaten', () => {
-  it('moves continuously along one axis through all five movements', () => {
+  it('rides north, rounds the bank and continues east on the ground', () => {
     const eye = new Vector3(), look = new Vector3(), chapters = new Set<string>();
-    let lastZ = Infinity;
+    const prev=new Vector3();
     for (let t = 0; t <= DEFAULT_RIDE_SECONDS; t += .25) {
       egyptView(t, eye, look);
-      if(t<=286) expect(eye.z).toBeLessThan(lastZ);
-      else expect(eye.z).toBe(lastZ);
+      if(t>0 && t<=33) expect(prev.x-eye.x).toBeCloseTo(.75);
+      if(t>100/3 && t<=286) expect(eye.z).toBeLessThan(prev.z);
+      if(t>0 && t<=60) expect(eye.distanceTo(prev)).toBeCloseTo(.75,1);
+      if(t>286) expect(eye).toEqual(prev);
       expect(eye.y).toBe(2.05);
-      expect(look.z).toBeLessThan(eye.z);
-      lastZ = eye.z;
+      if(t<=33) expect(look.x).toBeLessThan(eye.x);
+      else expect(look.z).toBeLessThan(eye.z);
+      prev.copy(eye);
       chapters.add(egyptChapter(t));
     }
     expect([...chapters]).toEqual(['The Nile', 'The Procession', 'The Old Gods', 'The Horizon', 'The Aten']);
@@ -44,16 +47,26 @@ describe('Akhetaten', () => {
       }
       egyptView(RECEPTION,prev,look,result,reduced);
       expect(prev.y).toBe(2.05);
-      for(let frame=1;frame<=696;frame++) {
+      let crossed=false;
+      for(let frame=1;frame<=1776;frame++) {
         const t=RECEPTION+frame/60;
         egyptView(t,eye,look,result,reduced);
-        expect(eye.y).toBeGreaterThan(prev.y);
+        if(t<=304)expect(eye.y).toBeGreaterThan(prev.y);
+        expect(eye.z).toBeGreaterThanOrEqual(prev.z);
+        if(prev.z < -491 && eye.z >= -491){
+          expect(eye.y).toBeGreaterThan(14);
+          expect(eye.y).toBeLessThan(18);
+          expect(Math.abs(eye.x-1)).toBeLessThan(3);
+          crossed=true;
+        }
         expect(eye.distanceTo(prev)).toBeLessThan(.5);
         expect(look.z).toBeLessThan(eye.z);
         if(reduced) expect(egyptFov(t,true)).toBe(55);
         prev.copy(eye);
       }
-      expect(eye.y).toBeCloseTo(reduced ? 36.05 : 85.05);
+      expect(crossed).toBe(true);
+      expect(eye.z).toBeCloseTo(-444);
+      expect(eye.y).toBeCloseTo(20.05);
       const horizon=look.clone();
       egyptView(HORIZON_END,eye,look,result,reduced);
       expect(eye).toEqual(prev);
@@ -74,6 +87,8 @@ describe('Akhetaten', () => {
       expect(pair.position.x).toBeCloseTo(eye.x);
       expect(pair.position.z).toBeCloseTo(eye.z);
       expect(pair.children).toHaveLength(2);
+      const across=new Vector3(1,0,0).applyQuaternion(pair.quaternion);
+      expect(Math.abs(i===1 ? across.z : across.x)).toBeCloseTo(1);
       w.updateEgypt!(time,undefined,false,1);
       w.update(time,1,1/60);
       expect(pair.parent!.visible).toBe(false);
@@ -148,6 +163,10 @@ describe('Akhetaten', () => {
       // Even at the closed door the gesture finishes on the five-minute clock.
       w.updateEgypt!(300,result,true); w.update(routeSeconds(300,result),0,1/60);
       expect(hand.visible).toBe(!earned);
+      w.updateEgypt!(315,result,true); w.update(routeSeconds(315,result),0,1/60);
+      const sail=w.scene.getObjectByName('Homeward sail')!;
+      expect(sail.parent!.visible).toBe(earned);
+      expect(sail.position.z).toBe(-491);
       expect(reset()).toBe(start);
       expect(light.visible).toBe(false);
       expect(aten.visible).toBe(false);

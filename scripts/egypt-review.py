@@ -9,11 +9,11 @@ parser=argparse.ArgumentParser()
 parser.add_argument('label')
 parser.add_argument('--quality',default='high')
 parser.add_argument('--size',default='960x540')
-parser.add_argument('--times',default='0,15,37,56,72,83,98,114,124,141,159,176,186,202,220,236,246,260,271,280,286,290,291,293,297,301,305,308')
+parser.add_argument('--times',default='0,15,37,56,72,83,98,114,124,141,159,176,186,202,220,236,246,260,271,280,286,290,291,293,297,301,305,309,313,317,320,323,326')
 parser.add_argument('--ride',default='stars',choices=['stars','explore','sealed','chamber'])
 parser.add_argument('--reduced',action='store_true')
 parser.add_argument('--profile',type=int,default=0,help='RAF samples at each viewpoint')
-parser.add_argument('--film',choices=['preview','sweep'],help='Encode an edited excerpt or a 10 fps continuity sweep. Set FFMPEG if needed.')
+parser.add_argument('--film',choices=['preview','sweep','river'],help='Encode the trailer, a 10 fps sweep or both river passages in real time. Set FFMPEG if needed.')
 parser.add_argument('--port',type=int,default=5189)
 args=parser.parse_args()
 out=Path('.local/akhetaten')/args.label
@@ -76,10 +76,13 @@ with sync_playwright() as p:
     if args.film:
         sweep=args.film=='sweep'
         fps=10 if sweep else 30
-        shots=[(0,308 if args.ride in ("stars","chamber") else 300,1)] if sweep else [
+        end_time=326 if args.ride in ("stars","chamber") else 300
+        shots=[(0,end_time,1)] if sweep else [
             (0,6,1.2),(27,32,1.5),(61,69,1.6),(78,84,1.6),(97,102,1.5),
             (121,132,1.7),(157,163,1.5),(172,182,1.7),(191,201,1.25),(215,222,1.6),
-            (241,248,1.5),(267,308 if args.ride in ("stars","chamber") else 300,1)]
+            (241,248,1.5),(267,end_time,1)]
+        if args.film=='river':
+            shots=[(0,61,1),(190,198,1),(277,end_time,1)]
         cmd=[os.environ.get('FFMPEG','ffmpeg'),'-hide_banner','-loglevel','error','-y',
              '-f','image2pipe','-vcodec','mjpeg','-framerate',str(fps),'-i','-',
              '-vf',f'fps={fps},format=yuv420p','-an','-vcodec','libx264','-preset','fast','-crf','20',

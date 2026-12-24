@@ -156,7 +156,7 @@ def trial(page, label, quality, watts, reduced, diagnostics):
             capture(str(t))
 
     def verify_finish(count):
-        expect(menu).to_contain_text("Ride complete", timeout=30_000)
+        expect(menu).to_contain_text("Ride complete", timeout=45_000)
         expect(menu).to_contain_text("05:00")
         expect(menu).to_contain_text("The outer court" if below else "Above Akhetaten" if above else "The Aten")
         if challenge:

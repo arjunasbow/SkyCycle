@@ -238,14 +238,15 @@ export function addSanctuary(scene:T.Scene,quality:Quality,noise:T.Texture,paint
     uniforms.energy.value=effort;
     uniforms.glory.value=smooth(t,267,287);
     rewards(t,!!result,effort);
-    city(d);
+    const aerial=t>=294&&receivesLife(result);
+    city(d,aerial);
     court.visible=d>442;
     if(!court.visible)return;
     const angle=Math.PI*.5* smooth(t,GATE_TIME,GATE_TIME+6.6);
     doors[0].rotation.y=result==='sealed'?0:angle;
     doors[1].rotation.y=-doors[0].rotation.y;
     for(const {mesh,start,end} of sections){
-      mesh.visible=(d>=start&&d<=end+4)||(t>=288&&receivesLife(result)&&end>=840);
+      mesh.visible=(d>=start&&d<=end+4)||(aerial || (t>=282&&receivesLife(result)&&end>=840));
     }
   };
 }

@@ -172,7 +172,7 @@ export function craft(parent:T.Group,clock:{value:number},texture:T.Texture) {
   return (time:number)=>{
     for(let i=0;i<ships.length;i++) {
       const {boat,x,d,yaw,moored}=ships[i];
-      const flow=moored?0:time*(.28+.07*i);
+      const flow=moored?0:-time*(.28+.07*i);
       boat.position.x=x+flow*Math.sin(yaw);
       boat.position.z=-d+flow*Math.cos(yaw);
       boat.rotation.z=.014*Math.sin(time*.75+i);
@@ -186,8 +186,8 @@ export function craft(parent:T.Group,clock:{value:number},texture:T.Texture) {
 export function farCraft(parent:T.Group) {
   const s=new Surface();
   for(const [x,d,size,a] of [
-    [-125,866,1,.02], [-178,911,1.08,-.24], [-133,935,.69,.34],
-    [-163,1001,.84,-.09], [-195,1027,.58,.29], [-127,1048,.76,.14]
+    [-49,507,1,.91], [74,484,1.08,1.14], [-87,465,.69,1.27],
+    [128,503,.84,1.26], [-160,489,.58,1.13], [191,456,.76,1.32]
   ]) {
     const c=Math.cos(a)*size, b=Math.sin(a)*size;
     const p=(u:number,y:number,v:number):Point=>[x+u*c-v*b,size*y,d+u*b+v*c];

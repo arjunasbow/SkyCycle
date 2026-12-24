@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { createHand } from './hands';
 import type { EgyptResult } from '../egypt-challenge';
-import { egyptView, liftAt, receivesLife, RECEPTION } from '../egypt-view';
+import { egyptView, liftAt, receivesLife, RECEPTION, returnToRiver } from '../egypt-view';
 import { addBreath } from './breath';
 const sweep = T.MathUtils.smootherstep;
 
@@ -142,9 +142,10 @@ export function addAten(scene:T.Scene, noise:T.Texture) {
     if(!group.visible) { lightUp(t,anchor,false,reduced); return; }
     const open=sweep(t,221,277);
     // Bring a distant pale disc down into the register of the reliefs.
-    const radius=5.9+5.45*open+rise*(reduced?3:7.5);
+    const retreat=earned?returnToRiver(t):0;
+    const radius=5.9+5.45*open+rise*5+retreat*14;
     const centre=corona.position;
-    centre.set(-52*(1-sweep(t,181,238)),33.5+51.5*(1-sweep(t,176,252))+rise*8,-940-180*rise);
+    centre.set(-52*(1-sweep(t,181,238)),33.5+51.5*(1-sweep(t,176,252))+rise*9+retreat*25,-940-180*rise);
     corona.scale.setScalar(radius);
     gold.value=open;
     time.value=reduced?0:t;

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { COLUMN_COUNT, COLUMN_SECONDS } from './egypt-challenge';
-import { bank, EGYPT_SPEED } from './egypt-view';
+import { heading, roadX, roadEast, EGYPT_SPEED } from './egypt-view';
 import { Masonry } from './akhetaten/thebes-stone';
 import { Surface, shade, shadows } from './akhetaten/nile-geometry';
 import { panel } from './akhetaten/limestone';
@@ -28,10 +28,11 @@ export function addEgyptRewards(scene:T.Scene, material:T.Material) {
     const d=(i+1)*COLUMN_SECONDS*EGYPT_SPEED;
     const pair=new T.Group();
     pair.name='Column '+(i+1);
-    pair.position.set(bank(d),0,-d);
+    pair.position.set(roadX(d),0,-roadEast(d));
+    pair.rotation.y=-heading(d);
     for(const s of [-1,1]) {
       const column=new T.Mesh(drum,material);
-      shade(contact,bank(d)+s*3.35,d,1.31,1.31,.141,1.25);
+      shade(contact,pair.position.x+s*3.35*Math.cos(heading(d)),roadEast(d)-s*3.35*Math.sin(heading(d)),1.31,1.31,.141,1.25);
       column.position.x=s*3.35;
       const tip=new T.Mesh(orb,solar);
       tip.position.y=4.34;

@@ -84,13 +84,14 @@ export function addAtmosphere(scene:T.Scene, noise:T.Texture) {
     fog.color.lerp(tmp.setHex(0xffdfae),portal*.52);
     fog.color.lerp(tmp.setHex(0xf4cab0),amarna).lerp(tmp.setHex(0xf7a871),sunset*.77);
     fog.near=30-25*inside+12*amarna;
-    fog.far=260-139*inside+83*amarna+200*lift+portal*19;
+    fog.far=260-139*inside+83*amarna+335*lift+portal*19;
     blend(uniforms.sky.value,0x6991b1,0x317bae,morning).lerp(tmp.setHex(0x356991),amarna).lerp(tmp.setHex(0x282e5d),sunset);
     uniforms.dawn.value=1-morning+sunset;
     uniforms.dusk.value=sunset;
     uniforms.time.value=reduced?0:time;
     uniforms.disc.value=1-ease(d,320,357);
-    sun.position.set(-.52+.06*morning-.26*inside,.19+.46*morning-.07*inside,-1+.35*morning+.94*inside);
+    const sunrise=ease(d,0,165);
+    sun.position.set(-.51+.05*morning-.26*inside,.035+.615*sunrise+.055*(ease(d,8,47)-ease(d,50,160))-.07*inside,-1+.35*morning+.94*inside);
     uniforms.sun.value.copy(sun.position).normalize();
     blend(hemi.color,0xfff2eb,0x8ba2cd,inside).lerp(tmp.setHex(0xffdcc6),sunset);
     blend(hemi.groundColor,0xd6957e,0xae6753,inside).lerp(tmp.setHex(0xd28365),sunset);
@@ -122,12 +123,12 @@ export function addCliffs(scene:T.Scene, quality:Quality, noise:T.Texture) {
   }
   const n=quality==='low'?165:276;
   const crest=(i:number)=>Math.sin(i*12)+.59*Math.sin(i*34)+.18*Math.sin(i*97)+.09*Math.sin(i*438);
-  range(n,i=>[158+17*crest(i),-60+1260*i,66+21*crest(i+.2),1,0]);
-  range(n,i=>[-253-23*crest(i*.8),-50+1320*i,56+15*crest(i*1.5),-1,0]);
-  range(n,i=>[(i-.5)*760,1150+22*crest(i), (67+11*crest(i*2))* (.31+.69*ease(Math.abs(i-.5),0,.16)),0,1]);
-  // Near outcrops frame the path as the roof opens to the plain.
-  for(const side of [-1,1]) range(68,i=>[side*(54+36*Math.abs(2*i-1)+5*crest(i)),510+121*i,
-    (51+9*crest(i))*(1-ease(i,.37,1)),side,0]);
+  // Distant river bends in the north and south. Leave the alluvial plain open.
+  for(const side of [-1,1]) range(Math.floor(n/3),i=>[side*(425+16*crest(i)),-120+1150*i,39+9*crest(i+.2),side,0]);
+  // One long eastern limestone shelf, interrupted by the mouth of the royal wadi.
+  range(n*2,i=>[(i-.5)*1980,1190+9*crest(i*2), (69+3.1*crest(i*4))* (.27+.73*ease(Math.abs(i-.5),.004,.039)),0,1]);
+  // Shallow spurs and scree along the base of the escarpment.
+  range(n,i=>[(i-.5)*1720,1144+17*crest(i*1.6), (19+7*crest(i*3)) * ease(Math.abs(i-.5),0,.06),0,1]);
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   geo.setAttribute('color',new T.Float32BufferAttribute(colours,3));

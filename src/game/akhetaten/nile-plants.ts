@@ -72,6 +72,8 @@ const groves = new WeakMap<T.Scene, ReturnType<typeof makeMaterials>>();
 function makeMaterials() {
   const time = { value:0 }, sunrise = { value:0 };
   const surface = { value:null as T.Texture | null };
+  // Filter coverage on every detail level. A binary cutout made subpixel
+  // leaflets blink as they crossed the pixel grid on non-MSAA displays.
   const leaves = new T.MeshBasicMaterial({
     vertexColors:true, map:botanicAtlas(), side:T.DoubleSide, alphaTest:.025,
     transparent:true, depthWrite:false, forceSinglePass:true
@@ -87,7 +89,10 @@ function makeMaterials() {
                    + .34*cos(leafTime*2.52 + position.x*1.37);
       transformed.x += lift * breeze * (uv.x < .25 ? .092*uv.y : .05);
       transformed.z += lift * breeze * .018;`);
-    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      // A slight mip bias on the finely divided date fronds limits sparkle.
+      diffuseColor *= texture2D(map, vMapUv, vMapUv.x < .25 ? .45 : .0);
+    `).replace('#include <color_fragment>',`
       #include <color_fragment>
       vec3 c=diffuseColor.rgb/max(.79,diffuseColor.a);
       float sun=smoothstep(.04,.44,c.g);
@@ -111,7 +116,8 @@ function makeMaterials() {
         c *= .72 + .26*grit.r + .22*grit.g + .13*grit.a;
         if(trunk>.5) {
           float diamond = cos(33.*p.y+grit.a*1.1) + .58*cos(37.*p.x);
-          float seam = smoothstep(.49,1.08,diamond);
+          float coverage = smoothstep(.022,.095,length(fwidth(p)));
+          float seam = mix(smoothstep(.49,1.08,diamond),.26,coverage);
           c *= (.63 + .71*seam + .42*grit.r);
         }
         diffuseColor.rgb=c*mix(vec3(.63,.61,.77),vec3(.91,.93,.97),sunrise);`);
@@ -193,14 +199,12 @@ function palm(trunk:Surface,leaves:Surface,shadows:Surface,rand:Random,
   }
 }
 
-export function addPalms(scene:T.Scene, trees:Palm[], quality:Quality) {
+export function addPalms(scene:T.Scene, trees:Palm[], quality:Quality, parent:T.Object3D=scene) {
   const m=foliage(scene), trunks=new Surface(), leaves=new Surface(), ao=new Surface();
-  // Coverage comes from the mipmapped silhouette on every detail level.
-  // A hard binary cutout made subpixel leaflets blink on non-MSAA displays.
   const rand=random(1343+trees.length);
   for(const tree of trees) palm(trunks,leaves,ao,rand,tree,quality==='low');
   const grove=new T.Group();
-  scene.add(grove);
+  parent.add(grove);
   trunks.mesh(grove,m.bark);
   leaves.mesh(grove,m.leaves);
   ao.mesh(grove,m.ao);
