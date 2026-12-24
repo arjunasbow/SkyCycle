@@ -4,6 +4,8 @@ import { CIRCUIT, HALF_ROAD, noise, roadAt } from './geography';
 import { OFFICIAL_LINE } from './course';
 import { RoadArt } from './road-art';
 import { addBridges } from './road-bridges';
+import { addFestival, eventPaint } from './festival';
+import { addSpectators } from './festival-fans';
 import surfaceUrl from './road-asphalt.webp';
 
 function asphalt(quality: Quality) {
@@ -84,10 +86,13 @@ function pavement(scene: THREE.Scene, quality: Quality, road: boolean, material:
   roadMesh.castShadow = false;
 }
 
-export function addRoad(scene: THREE.Scene, quality: Quality, road: boolean) {
-  const { material, ready } = asphalt(quality);
+export function addRoad(scene: THREE.Scene, quality: Quality, road: boolean, canopy?: THREE.Texture) {
+  const { material, ready: surface } = asphalt(quality);
+  const paint = eventPaint();
   pavement(scene,quality,road,material);
   addBridges(scene,quality);
-  const update = (_time:number, _reduced:boolean) => {};
+  addFestival(scene,paint);
+  const ready = Promise.all([surface,paint.ready]).then(parts=>parts.flat());
+  const update = addSpectators(scene,quality,road,paint.colour);
   return Object.assign(update,{ready});
 }
