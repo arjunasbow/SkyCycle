@@ -147,6 +147,41 @@ export function addCity(scene:T.Scene,quality:Quality,material:T.Material,shadow
       city.block(s*65,6.88,d-17,26,1.05,3,cream,panel.petals);
     }
   }
+  // Low residential quarters follow the river north and south beyond the
+  // central precinct. Leave gaps for lanes, garden plots and bare desert.
+  const outskirts=new Masonry(), gardens:[number,number,number][]=[];
+  // A low strip of sand beneath the outer houses catches the same haze
+  // as the roofs instead of ending at a vertical edge beneath them.
+  outskirts.surface(tiles.tint,0xeab27f,28,18,(u,v)=>[u*874-437,-.02,536+v*684]);
+  for(const s of sides) {
+    for(let strip=0;strip<13;strip++) {
+      const centre=116+strip*27;
+      const limit=1152-rand()*74-strip*25-100*Math.sin(strip*.56)**2;
+      for(let d=581+rand()*19;d<limit;d+=32+rand()*8){
+        if(rand()<.15+strip*.024+(d>921?.25:0))continue;
+        const x=s*(centre+rand()*3);
+        const garden=rand()<.28;
+        outskirts.block(x,0,d,25,.23,30,garden?0x909a49:0xdd995e,tiles.tint);
+        if(garden) {
+          for(let i=0;i<5;i++)gardens.push([x+rand()*21-10,d+rand()*25-12,9+rand()*6]);
+          outskirts.block(x,.25,d,5,.06,18,0x59897d,tiles.tint);
+          continue;
+        }
+        for(const lane of sides)for(const plot of sides){
+          const u=x+lane*6.2,v=d+plot*7.3;
+          if(rand()<.33){gardens.push([u,v,7+rand()*7]);continue;}
+          const w=8+rand()*3,h=3+rand()*5;
+          outskirts.block(u,.22,v,w,h,10,rand()<.35?0xffdda8:0xe9aa76,tiles.tint);
+          outskirts.block(u,h+.22,v,w+.15,.28,10.16,cream,tiles.tint);
+          outskirts.block(u,.22,v-5,1.8,2.4,.15,dark,tiles.tint);
+          if(rand()<.38)outskirts.block(u+1,h+.5,v-1,4,1.55,5,0xf6c289,tiles.tint);
+        }
+      }
+    }
+  }
+  const orchards=addFarPalms(scene,gardens);
+  const district=new T.Mesh(outskirts.finish(),material);
+  scene.add(district);
   city.surface(tiles.tint,0xe7b476,1,1,(u,v)=>[u*196-98,.035,715+v*423]);
   const avenue=addPalms(scene,palms,quality);
   const plantation=addFarPalms(scene,far);
@@ -154,9 +189,10 @@ export function addCity(scene:T.Scene,quality:Quality,material:T.Material,shadow
   street.surface(tiles.tint,0xe1ad77,1,1,(u,v)=>[u*198-99,.075,540+v*175]);
   const close=new T.Mesh(street.finish(),material),town=new T.Mesh(city.finish(),material);
   scene.add(close,town);
-  return (d:number)=>{
-    close.visible=people.visible=d>=416&&d<728;
-    avenue.visible=d>=416&&d<742;
+  return (d:number,aerial:boolean)=>{
+    close.visible=people.visible=d>=416&&(d<728||aerial);
+    avenue.visible=d>=416&&(d<742||aerial);
+    district.visible=orchards.visible=aerial;
     plantation.visible=town.visible=d>=450;
   };
 }

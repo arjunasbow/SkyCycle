@@ -51,7 +51,7 @@ export function createEgypt(quality: Quality = 'high'): World {
       const lift=liftAt(elapsed,result);
       sky(elapsed,reduced,lift);
       cliffs(3*time,lift);
-      river(elapsed,reduced);
+      river(elapsed,reduced,lift);
       thebes(elapsed,reduced);
       sanctuary(elapsed,time*3,reduced,result,energy);
       aten(elapsed,result,reduced,energy);

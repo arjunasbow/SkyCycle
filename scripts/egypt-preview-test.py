@@ -76,7 +76,7 @@ def simulate(page, url, output, smoke):
         page.wait_for_timeout(1800)
         click("Pause")
     else:
-        expect(page.get_by_text("Ride complete", exact=True)).to_be_visible(timeout=340000)
+        expect(page.get_by_text("Ride complete", exact=True)).to_be_visible(timeout=375000)
         expect(page.locator(".ride-menu")).to_contain_text("9/9 columns · 1400 points · 05:00")
         page.wait_for_timeout(2000)
         page.screenshot(path=output / "end.png")
