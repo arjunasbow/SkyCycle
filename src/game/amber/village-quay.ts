@@ -1,4 +1,8 @@
+import * as T from 'three';
+import type { Quality } from '../world';
 import { seeded } from './geography';
+import { Batch } from './paint';
+import { surface } from './landscape';
 import { Masonry, PLINTH, TAU, WEST, gold, ivory, paint, slate } from './village-masonry';
 
 const limestone = 0xe9d5b3, oak = 0xa57951, iron = 0x38423e;
@@ -98,26 +102,72 @@ const gardens = [
   [163, 1096, 8], [181, 1118, 10], [218, 1111, 12], [195, 1167, 14],
   [162, 1170, 9], [229, 1161, 12], [175, 1131, 7],
 ];
-const leaf = [0x629241, 0x739c46, 0x7d9d4b, 0xc8ae48, 0x648849, 0xa1b548, 0x6a9946, 0xc3793d];
+const leaf = [0xd6e8ac, 0xf6ffda, 0xf9ffd8, 0xecce7a, 0xfffddc, 0xf2ea84, 0xe7fec2, 0xff9949];
 
-export function townTrees(m: Masonry, close: Masonry, shade: (x: number, u: number, w: number, d: number) => void, low: boolean) {
+// Each sunlit cluster folds over a curved patch at its own angle. The trunks
+// and boughs stay three-dimensional when looking down on the landing.
+function spray(b: Batch, tile: number, x: number, y: number, u: number, r: number, yaw: number, tilt: number,
+  colour: number, gain: number) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const v = Math.cos(tilt), t = Math.sin(tilt);
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    const h = r * .42 * (1 - i * i - j * j);
+    const dx = i * r, dz = h * v - j * r * t;
+    const k = b.vertex(x + c * dx - s * dz, y + j * r * v + h * t, -u + s * dx + c * dz,
+      colour, gain * (.89 + .12 * j), (tile + .5 + i * .487) * .25, (.5 + j * .487) * .25 + .25);
+    if (i > -1 && j > -1) b.quad(k - 4, k - 3, k, k - 1);
+  }
+}
+
+export function townTrees(scene: T.Scene, m: Masonry, close: Masonry, shade: (x: number, u: number, w: number, d: number) => void,
+  quality: Quality, canopy?: T.Texture) {
   const random = seeded(38955);
+  const low = quality === 'low';
+  const foliage = new Batch();
   for (const [x, u, h] of gardens) {
     shade(x, u, 2.3, 2.3);
-    const r = .37 * h;
-    m.block(x, u, PLINTH, r * .71, r * .71, .24, 0x65713e, paint.foliage);
-    m.turn(x, u, PLINTH + .18, [[0, h * .044], [h * .72, h * .016]], 0x624a35, 6);
-    const tint = leaf[Math.floor(random() * leaf.length)];
+    const r = .41 * h;
+    m.block(x, u, PLINTH, r * .6, r * .6, .16, 0x65713e, paint.foliage);
+    m.turn(x, u, PLINTH + .11, [[0, h * .038], [h * .72, h * .012]], 0x775840, 6);
+    const tint = Math.floor(random() * leaf.length);
     const phase = random() * TAU;
-    for (let j = 0; j < 8; j++) {
-      const a = phase + 2.4 * j, spread = j ? r * (.41 + .35 * random()) : 0;
-      const radius = r * (.51 + .19 * random());
-      const height = PLINTH + h * (j ? .4 + random() * .27 : .65);
-      if (low && j > 5) continue;
-      const px = x + Math.cos(a) * spread, pu = u + Math.sin(a) * spread;
-      m.turn(px, pu, height, [[0, 0], [.45 * radius, radius * .89], [1.31 * radius, radius],
-        [1.98 * radius, radius * .44], [2.18 * radius, 0]], j % 4 ? tint : 0x8eab57, low ? 4 : 5, paint.foliage, a);
+    for (let j = 0; j < 12; j++) {
+      const a = phase + 2.4 * j, outer = j < 7;
+      const spread = r * (outer ? .49 + .19 * random() : .28);
+      const radius = r * (.62 + .18 * random());
+      const height = PLINTH + h * ((outer ? .55 : .74) + random() * .14);
+      if (low && j >= 10) continue;
+      const dx = Math.cos(a), du = Math.sin(a);
+      const px = x + dx * spread, pu = u + du * spread;
+      if (outer && !(j % 2)) m.at(x, u, a, () => {
+        const base = PLINTH + .28 * h;
+        const point = (angle: number, tip: boolean): [number, number, number] => {
+          const radius = h * (tip ? .006 : .019);
+          return [(tip ? spread : 0) + Math.cos(angle) * radius, tip ? height : base, Math.sin(angle) * radius];
+        };
+        for (let i = 0; i < 4; i++) {
+          const k = TAU * i / 4, l = k + TAU / 4;
+          m.quad(point(k, false), point(l, false), point(l, true), point(k, true), 0x724b39);
+        }
+      });
+      if (canopy) {
+        const tintScale = (outer ? .85 : 1.36) + .38 * (-dx * .78 - du * .5);
+        spray(foliage, [0, 1, 3][j % 3], px, height, pu, radius, -Math.PI * .5 - a, outer ? .24 : .96, leaf[tint], tintScale);
+      } else if (j < 7) {
+        m.turn(px, pu, height - radius, [[0, 0], [radius, radius], [2 * radius, 0]], 0x709a44, 5, paint.foliage, a);
+      }
     }
+  }
+  if (canopy) {
+    for (let i = 0; i < 42; i++) {
+      const a = i * 2.4, r = 11 + random() * 22;
+      const x = 331 + r * Math.cos(a), u = 1080 + r * Math.sin(a) * 1.21;
+      const y = surface(x, -u);
+      for (let j = 0; j < 3; j++) spray(foliage, j ? 0 : 1, x, y + 2, u, 2.4 + random() * 3, a + j, .42, leaf[i % 7], .97);
+    }
+    const material = new T.MeshBasicMaterial({ map: canopy, alphaTest: .39, vertexColors: true, side: T.DoubleSide });
+    const leaves = foliage.mesh(scene, material, 'Marienfels • orchard crowns', true, false);
+    leaves.userData.amberRange = 970;
   }
   for (const [x, u] of [[139, 892], [161, 917], [161, 951], [161, 976], [139, 1002], [162, 1038], [138, 1065], [161, 1115], [139, 1146]]) {
     lamp(close, x, u);

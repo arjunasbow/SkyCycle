@@ -65,7 +65,7 @@ export class Masonry {
     const [x, y, u] = p;
     const c = this.colour;
     this.positions.push(this.east + x * this.cos - u * this.sin, y, -(this.station + u * this.cos + x * this.sin));
-    this.colours.push(Math.round(255 * c.r * light), Math.round(255 * c.g * light), Math.round(255 * c.b * light));
+    this.colours.push(c.r * light, c.g * light, c.b * light);
     this.uv.push((tile[0] + 4 + s * (tile[2] - 8)) / 2048, 1 - (tile[1] + 4 + (1 - t) * (tile[3] - 8)) / 1024);
   }
 
@@ -74,7 +74,8 @@ export class Masonry {
     this.colour.setHex(colour);
     this.vertex(a, tile, 0, 0, bottom); this.vertex(b, tile, 1, 0, bottom);
     this.vertex(c, tile, 1 - inset, 1, top); this.vertex(d, tile, inset, 1, top);
-    this.indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    this.indices.push(n, n + 1, n + 2);
+    if (c !== d && inset !== .5) this.indices.push(n, n + 2, n + 3);
   }
 
   wall(x: number, u: number, y: number, width: number, height: number, colour: number, tile = paint.ivory, bottom = 1, top = 1) {
@@ -117,7 +118,8 @@ export class Masonry {
           i / sides, j / (profile.length - 1), j === 0 ? .7 : 1);
         if (j && i) {
           const k = n + stride * (j - 1) + i - 1;
-          this.indices.push(k, k + 1, k + stride, k + 1, k + stride + 1, k + stride);
+          if (profile[j - 1][1]) this.indices.push(k, k + 1, k + stride);
+          if (r) this.indices.push(k + 1, k + stride + 1, k + stride);
         }
       }
     }
@@ -137,7 +139,8 @@ export class Masonry {
   mesh(scene: T.Scene, name: string, material: T.Material, range = Infinity, cast = true, floor = false) {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3));
-    g.setAttribute('color', new T.Uint8BufferAttribute(this.colours, 3, true));
+    // Three byte RGB attributes violate WebGPU's four-byte buffer alignment.
+    g.setAttribute('color', new T.Float32BufferAttribute(this.colours, 3));
     g.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2));
     if (floor) {
       const uv = [];

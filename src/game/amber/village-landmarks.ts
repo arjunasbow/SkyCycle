@@ -1,5 +1,7 @@
 import { Masonry, PLINTH, TAU, WEST, clay, gold, ivory, paint, slate, white } from './village-masonry';
-import { ground, seeded } from './geography';
+import { seeded } from './geography';
+import { surface } from './landscape';
+import { crag, Stone } from './fortress-stone';
 
 const sides = [-1, 1];
 const corn = 0xffdc89, ashlar = 0xcbb99b, enamel = 0x729ed6, copper = 0x839fa9;
@@ -94,17 +96,30 @@ function nave(m: Masonry) {
 export function abbey(m: Masonry) {
   // Rise from the quayside in three courses. The stairs actually reach the
   // threshold. The two projecting wings leave view corridors into the courts.
-  for (let i = 0; i < 6; i++) {
-    m.block(198.7, 936 + i * 10, PLINTH - .12, 65.7, 10, 3.38, ashlar, paint.stone, .61);
-  }
-  m.block(198.7, 961, 10.17, 66.3, 60.7, .27, ivory, paint.paving);
+  for (let i = 0; i < 4; i++) m.at(198.5, 962.5, i * Math.PI / 2, () => {
+    // Keep individual stones close to the same size on the four long returns.
+    for (let k = -3; k <= 3; k++) m.wall(k * 9.5, -33.25, PLINTH - .12, 9.5, 3.38, 0xead6b2, paint.stone, .54);
+    m.block(0, -33.28, 10, 66.8, .38, .32, ivory);
+    for (let k = -3; k <= 3; k++) {
+      if (i === 3 && !k) continue;
+      m.block(k * 9.5, -33.33, PLINTH, .94, .46, 3.25, 0xe9dabc, paint.stone);
+      m.block(k * 9.5, -33.33, 9.92, 1.12, .65, .31, 0xf0e3c9);
+    }
+  });
+  m.block(198.5, 962.5, 10.27, 67, 67, .17, ivory, paint.paving);
   for (let i = 0; i < 17; i++) {
-    m.block(160.17 + .31 * i, 964, PLINTH, .31, 10, (i + 1) * .211, 0xe7d9bb);
+    m.block(160.32 + .31 * i, 964, PLINTH, .31, 10, (i + 1) * .205, 0xe7d9bb);
   }
   for (const side of sides) {
     const u = 964 + side * 5.15;
     for (let i = 0; i < 6; i++) m.block(160.45 + i * .88, u, PLINTH, .88, .6, 1.02 + i * .62, ashlar, paint.stone);
-    m.turn(160.44, u, 7.96, [[0, .53], [.35, .29], [1.2, .62], [1.65, 0]], ivory);
+    m.turn(160.44, u, 7.96, [[0, .53], [.22, .29], [.54, .23], [1, .57], [1.19, .59], [1.31, .46]], ivory);
+    m.turn(160.44, u, 9.26, [[0, .43], [.34, .55], [.78, .35], [.91, 0]], 0x728448, 8, paint.foliage);
+    for (const k of sides) {
+      const wing = 964 + side * (k > 0 ? 13 : 25);
+      for (let i = 0; i < 11; i++) m.block(165.52, wing + i * .79 - 3.95, 10.43, .35, .31, .92, ivory);
+      m.block(165.52, wing, 11.31, .52, 8.73, .2, 0xe6dec9);
+    }
   }
   for (const [u, start, end, width] of [[937, 170, 230, 10.1], [988.5, 173, 230, 11.1]]) {
     const bays = 14, w = (end - start) / bays;
@@ -163,7 +178,7 @@ function arch(m: Masonry, r: number, rise: number, spring: number, top: number, 
       const z = s * d;
       const stone = i % 2 ? 0xd2c6af : 0xe0d4bd;
       const size = i === (n - 1) / 2 ? 1.58 : 1.02, face = z + s * .15;
-      m.quad([ax, ay, z], [bx, by, z], [bx, top, z], [ax, top, z], 0xf0cd91, paint.plaster, .73);
+      m.quad([ax, ay, z], [bx, by, z], [bx, top, z], [ax, top, z], 0xf0cd91, paint.ivory, .73, .81);
       m.quad([ax, ay, face], [bx, by, face], [bx + size * Math.cos(b), by + size * Math.sin(b), face],
         [ax + size * Math.cos(a), ay + size * Math.sin(a), face], stone);
     }
@@ -187,6 +202,10 @@ export function gateway(m: Masonry) {
         m.block(x, edge, 15.91, 4.21, 1.26, .46, ivory);
       }
       if (s === 1) {
+        m.block(x + 2, 0, 22.67, 6.99, 10.94, .87, 0xdeccac, paint.stone);
+        for (const sign of sides) for (let j = 0; j < 3; j++) {
+          m.block(x + 3.92 + j * .36, 4.65 * sign, 21.03 + j * .51, .92, .8, 1.17, ashlar);
+        }
         m.block(x + 2, 0, 23.3, 6.8, 10.81, 4.36, 0xffe6bb, paint.plaster);
         m.block(x + 2, 0, 27.46, 7.42, 11.19, .47, ivory);
         m.roof(x + 2, 0, 27.92, 8, 11.8, 6.1, 3.76, 0xad513b);
@@ -200,10 +219,16 @@ export function gateway(m: Masonry) {
     arch(m, 9.2, 6.26, 13.77, 23.49, 10.5, 23);
     m.block(-2.87, 0, 23.47, 30.08, 11.25, .48, ivory);
     m.roof(-2.87, 0, 23.95, 30.91, 12.06, 5.82, 5.52, 0xc5593a);
+    m.block(-2.87, 0, 29.59, 20.25, .48, .43, 0xd7815a);
     for (const s of sides) {
-      m.wall(0, s * 5.55, 20.74, 3.59, 2.86, white, paint.arms);
+      m.wall(0, s * 5.72, 20.74, 3.59, 2.86, white, paint.arms);
       m.block(0, s * 5.24, 20.62, 4.04, .76, .24, ivory);
       m.block(0, s * 5.24, 23.41, 4.13, .86, .34, ivory);
+      for (const j of sides) {
+        m.block(j * 1.88, s * 5.42, 20.73, .24, .69, 2.78, ivory);
+        m.wall(j * 5.17, s * 5.27, 21.73, 6.25, .81, white, paint.band);
+        m.block(j * 7.41, s * 5.31, 19.56, .42, .24, 1.36, 0x6a4833);
+      }
       for (let i = -5; i < 5; i++) {
         if (Math.abs(i) < 1.1) continue;
         m.block(i * 2.13, s * 5.45, 22.87, .61, .8, .83, 0xf4e4cc);
@@ -220,11 +245,14 @@ export function gateway(m: Masonry) {
 // castle in the next reach remains considerably longer and higher.
 export function highWatch(m: Masonry) {
   const rand = seeded(441);
-  for (let i = 0; i < 48; i++) {
-    const a = i * TAU / 48, r = 10 + rand() * 18;
-    const x = 331 + r * Math.cos(a), u = 1080 + r * Math.sin(a);
-    const h = ground(x, -u);
-    m.turn(x, u, h - 8, [[0, 7.1], [7 + rand() * 2, 4.3], [9 + rand() * 4, .48]], i % 2 ? 0x998874 : 0xb4a38d, 5, paint.stone, a);
+  const rocks = new Stone('gneiss');
+  // The same banded rock as the stronghold, now eroded down the western face.
+  for (let i = 0; i < 27; i++) {
+    const a = i * TAU / 27, r = 10 + rand() * 15;
+    const x = 331 + r * Math.cos(a), u = 1080 + r * Math.sin(a) * 1.28;
+    const h = surface(x, -u);
+    crag(rocks, rand, x, u, h - 11, 12 + rand() * 5, 3.8 + rand() * 4, 4.7 + rand() * 5,
+      i % 2 ? 0xa99984 : 0xcbb597, .47);
   }
   m.at(331, 1080, -.37, () => {
     m.block(4, 2, 79, 8, 9, 15.6, ashlar, paint.stone);
@@ -245,4 +273,5 @@ export function highWatch(m: Masonry) {
       m.block(0, -2.91, 91.26, 1.82, .72, .42 + rand() * 1.74, 0xd2bc9e, paint.stone);
     });
   });
+  return rocks;
 }
