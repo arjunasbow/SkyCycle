@@ -88,7 +88,7 @@ export class Stone {
       .cross(d).normalize();
     const f = new T.Vector3().crossVectors(d, e);
     const section = ([x, y, u]: Point, size: number): Point[] =>
-      [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([i, j]) => [
+      [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => [
         x + size * (i * e.x + j * f.x), y + size * (i * e.y + j * f.y), u + size * (i * e.z + j * f.z),
       ]);
     this.prism(section(a, radius), section(b, tip), tint);
@@ -131,16 +131,20 @@ export function vault(stone: Stone, x: number, u: number, spring: number,
     const key = i === (count - 1) / 2;
     const project = width * (key ? .28 : .13);
     const outer = width * (key ? 1.31 : 1);
-    stone.face([arc(i, -1), arc(i + 1, -1), arc(i + 1, 1), arc(i, 1)], wall, .62);
+    const soffit = [arc(i, -1), arc(i + 1, -1), arc(i + 1, 1), arc(i, 1)];
+    stone.face(cross ? soffit.reverse() : soffit, wall, .62);
     for (const s of sides) {
       const a = arc(i, s), b = arc(i + 1, s);
       const high = ([x, , u]: Point): Point => [x, deck, u];
-      stone.face([a, b, high(b), high(a)], wall);
+      // Consistent outward normals matter for the bias of the shadow map,
+      // including when the same opening is turned ninety degrees.
+      const outward = (face: Point[]) => s * (cross ? -1 : 1) < 0 ? face.reverse() : face;
+      stone.face(outward([a, b, high(b), high(a)]), wall);
       const low0 = arc(i, s, 0, project), low1 = arc(i + 1, s, 0, project);
       const top0 = arc(i, s, outer, project), top1 = arc(i + 1, s, outer, project);
-      stone.face([low0, low1, top1, top0], rim, key ? 1.35 : .84 + (i * 11 % 7) * .043);
-      stone.face([low1, low0, a, b], rim, .72);
-      stone.face([top0, top1, arc(i + 1, s, outer), arc(i, s, outer)], rim);
+      stone.face(outward([low0, low1, top1, top0]), rim, key ? 1.35 : .84 + (i * 11 % 7) * .043);
+      stone.face(outward([low1, low0, a, b]), rim, .72);
+      stone.face(outward([top0, top1, arc(i + 1, s, outer), arc(i, s, outer)]), rim);
       if (key) for (const k of [i, i + 1]) {
         stone.face([arc(k, s), arc(k, s, 0, project), arc(k, s, outer, project), arc(k, s, outer)], rim);
       }
@@ -156,7 +160,7 @@ export function crag(stone: Stone, rand: () => number, x: number, u: number,
   const outline = Array.from({ length: count }, (_, i) => {
     const angle = (i + rand() * .32) * 2 * Math.PI / count + phase;
     return [Math.sin(angle) * (.8 + .32 * rand()), Math.cos(angle) * (.78 + .34 * rand())];
-  });
+  }).reverse();
   const a = .55 + rand() * .23;
   const levels = [[0, 1.31, .49], [a, 1.02, .87], [a + .04, .91, .55], [.93, .95, .96], [1, .77, 1]];
   let last: Point[] = [];
