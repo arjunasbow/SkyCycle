@@ -26,3 +26,10 @@ Three.js, y up, east is +x, upstream is **u = −z**. Coordinates below are (x,u
 - [ ] Cyclists, asphalt, spectators, fixed arrival and place labels
 - [ ] Integrated play, graphics fallback, resource lifecycle, pause, replay and diary
 - [ ] Visual passes, motion checks, automated coverage, profiles, gallery and review notes
+
+### Survey checks
+
+Laid out the two crossings at u=680 and 1460, the quay at x=119, the tributary and the river bends under the castle ridge. The 2,992.36-unit circuit travels 1.54 scene units per race metre, matching the enlarged cyclist models, so a reference-power ride reaches the village after about one lap. Never scale the simulation, rider rankings or diary. Both initial geography tests pass, sampling grades, curvature, the join, clearances and elevations. For the next pass check the tessellated surface at both bridge approaches and the loose gravel edges.
+
+Reference studies included the supplied photographs and [the roofscape over the Danube](https://www.meinbezirk.at/niederoesterreich/c-lokales/stift-duernstein-im-pausenfilm-des-neujahrskonzertes-2022_a5081644), [the terraces of Spitz](https://romangritsch.at/impressionen/), [the long spine of Aggstein](https://megaconstrucciones.net/?construccion=castillo-aggstein) and [the view toward Dachstein from Gosausee](https://www.eurobike.at/en/blog/sustainability-report-1-2026-eurobike). No external image files are used in the world.
+
