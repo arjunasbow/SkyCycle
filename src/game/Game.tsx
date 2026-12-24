@@ -2,7 +2,7 @@ import { PaceChallenge, CHECKPOINT_COUNT } from './pace-challenge';
 import { ASCENT_TIME, EgyptChallenge, GATE_TIME, routeSeconds, type EgyptResult } from './egypt-challenge';
 import { BUILD_INFO } from '../build-info';
 import { RideFrames } from './egypt-diagnostics';
-import { EGYPT_SPEED, egyptView, egyptChapter, egyptFov } from './egypt-view';
+import { EGYPT_SPEED, HORIZON_END, receivesLife, egyptView, egyptChapter, egyptFov } from './egypt-view';
 import { DAWN_BONUS, LOTUS_PASS, stepLotusRide, routeX, routeY, CHAPTERS, chapterAt, distanceAt, initialFlow, stepFlow, stepTunnel, tunnelHint } from './kaleidoscope';
 import { RideRecorder } from '../diary/rides';
 import { useEffect, useRef, useState } from 'react';
@@ -47,6 +47,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
   const host = useRef<HTMLDivElement>(null), engine = useRef<{ reset: () => void } | null>(null);
   const controls = useRef<FlightControls>({ steer: 0, pitch: 0 }), keys = useRef(new Set<string>());
   const [status, setStatus] = useState<PlayStatus>('ready'), statusRef = useRef<PlayStatus>('ready');
+  const [epilogue, setEpilogue] = useState(false);
   const [egyptQuality, setEgyptQuality] = useState<Quality>(() => {
     try {
       const q = localStorage.getItem('skycycle.egyptQuality');
@@ -134,7 +135,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
     document.addEventListener('fullscreenchange', changed); window.addEventListener('keydown', escape);
     return () => { document.removeEventListener('fullscreenchange', changed); window.removeEventListener('keydown', escape); };
   }, []);
-  const changeStatus = (next: PlayStatus) => { if (next === 'ready') { setPlayRequested(false); engine.current = null; } if (next === 'paused') journal.current?.checkpoint(); else if (next === 'finished') journal.current?.finish(true); else if (next === 'ready') journal.current?.finish(); statusRef.current = next; setStatus(next); };
+  const changeStatus = (next: PlayStatus) => { if (next !== 'finished') setEpilogue(false); if (next === 'ready') { setPlayRequested(false); engine.current = null; } if (next === 'paused') journal.current?.checkpoint(); else if (next === 'finished') journal.current?.finish(true); else if (next === 'ready') journal.current?.finish(); statusRef.current = next; setStatus(next); };
   useEffect(() => { calibrationRef.current = calibration; }, [calibration]);
   useEffect(() => { modeRef.current = mode; }, [mode]);
   useEffect(() => { setTiltSupported(typeof DeviceOrientationEvent !== 'undefined'); }, []);
@@ -209,6 +210,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
       let race = initialRace(), roadLap = 0, flow = initialFlow(), valleyCompanion = initialValleyCompanion();
       let passSequence = 0, passExpiry = 0;
       const passSides = race.riders.map(rider => Math.sign(rider.distance - race.distance));
+      let postlude = 0;
       let flight = initialFlight(), score = 0, frame = 0, lastTime = performance.now(), statTime = -Infinity, accumulator = 0, hitSequence = 0, ringsCollected = 0, balloonsCollected = 0;
       const targetCamera = new THREE.Vector3(), targetLook = new THREE.Vector3(), look = new THREE.Vector3(), encounterLook = new THREE.Vector3();
       const resetCamera = () => {
@@ -230,7 +232,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
       world.bike.position.set(flight.x, flight.y, flight.z);
       if (lotus) flow.bloom = 0;
       world.updateTunnel?.(flight.elapsed, flow, reducedEffectsRef.current);
-      const activeEngine = { reset() { if (frames.current) frames.current = new RideFrames(); journal.current?.reset(); quest = newChallenge(); lotus = newLotus(); ringsCollected = 0; balloonsCollected = 0; flight = initialFlight(); flow = initialFlow(); if (lotus) flow.bloom = 0; valleyCompanion = initialValleyCompanion(); world.resetValley?.(); world.resetSpace?.(); race = initialRace(); roadLap = 0; setPassNotice(undefined); passExpiry = 0; race.riders.forEach((rider, i) => { passSides[i] = Math.sign(rider.distance - race.distance); }); if (isRoad) racePose(race, flight); score = 0; setHitFeedback(undefined); setStats(previous => ({ ...previous, ...challengeStats(), score: 0, elapsed: 0, flow: 0, multiplier: 1, inside: true, position: isRoad ? racePosition(race) : undefined, distance: 0 })); world.resetTargets(); resetCamera(); accumulator = 0; } };
+      const activeEngine = { reset() { if (frames.current) frames.current = new RideFrames(); journal.current?.reset(); quest = newChallenge(); lotus = newLotus(); ringsCollected = 0; balloonsCollected = 0; flight = initialFlight(); flow = initialFlow(); if (lotus) flow.bloom = 0; valleyCompanion = initialValleyCompanion(); world.resetValley?.(); world.resetSpace?.(); race = initialRace(); roadLap = 0; setPassNotice(undefined); passExpiry = 0; race.riders.forEach((rider, i) => { passSides[i] = Math.sign(rider.distance - race.distance); }); if (isRoad) racePose(race, flight); score = 0; setHitFeedback(undefined); setStats(previous => ({ ...previous, ...challengeStats(), score: 0, elapsed: 0, flow: 0, multiplier: 1, inside: true, position: isRoad ? racePosition(race) : undefined, distance: 0 })); world.resetTargets(); resetCamera(); accumulator = 0; postlude = 0; } };
       let needsDraw = true, lastReduced = reducedEffectsRef.current;
       const resize = () => { needsDraw = true; const { width, height } = container.getBoundingClientRect(); renderer.setSize(Math.max(1, width), Math.max(1, height)); camera.aspect = width / Math.max(height, 1); camera.updateProjectionMatrix(); };
       resize();
@@ -276,8 +278,14 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
           else frames.current.sample(timestamp);
         }
         if (document.hidden) return;
-        // Hold the rendered frame through pause and completion, including the final vista.
-        if (isEgypt && statusRef.current !== 'running' && !needsDraw && lastReduced === reducedEffectsRef.current) return;
+        // Only the image continues past five minutes. The diary and challenge are already closed.
+        const lingering = isEgypt && statusRef.current === 'finished' && flight.elapsed >= DEFAULT_RIDE_SECONDS
+          && receivesLife(quest?.result) && postlude < HORIZON_END - DEFAULT_RIDE_SECONDS;
+        if (lingering) {
+          postlude = Math.min(HORIZON_END - DEFAULT_RIDE_SECONDS, postlude + dt);
+          if (postlude === HORIZON_END - DEFAULT_RIDE_SECONDS) setEpilogue(false);
+        }
+        if (isEgypt && statusRef.current !== 'running' && !lingering && !needsDraw && lastReduced === reducedEffectsRef.current) return;
         needsDraw = false;
         lastReduced = reducedEffectsRef.current;
         if (statusRef.current === 'running') {
@@ -294,7 +302,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
                 const checkpoint = quest.step(pace);
                 const points = quest.score - score;
                 score = quest.score;
-                if (checkpoint || points) setHitFeedback({ sequence: ++hitSequence, points, checkpoint, kind: checkpoint ? 'column' : 'stars' });
+                if (checkpoint) setHitFeedback({ sequence: ++hitSequence, points, checkpoint, kind: 'column' });
               }
             } else if (isRoad) {
               stepRace(race, effort, difficultyRef.current, 1 / 60, modeRef.current === 'arcade'); racePose(race, flight);
@@ -330,7 +338,16 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
             }
             journal.current?.tick(environment, isEgypt ? challenge ? 'arcade' : 'scenic' : modeRef.current, bikeStateRef.current, Date.now(), 1 / 60, {score, egyptChallenge: !!quest, metres:isEgypt?routeSeconds(flight.elapsed,quest?.result)*EGYPT_SPEED:isRoad?race.distance:0, rings:ringsCollected, balloons:balloonsCollected, inside:isTunnel&&flow.inside, streak:isTunnel?flow.streak:0, position:isRoad?racePosition(race):0});
             accumulator -= 1 / 60;
-            if (isEgypt ? flight.elapsed >= DEFAULT_RIDE_SECONDS : timedRideFinished(modeRef.current, flight.elapsed)) { race.elapsed = DEFAULT_RIDE_SECONDS; flight.elapsed = DEFAULT_RIDE_SECONDS; const finalScore = score; setStats(previous => ({ ...previous, ...challengeStats(), score: finalScore, elapsed: DEFAULT_RIDE_SECONDS, position: isRoad ? racePosition(race) : undefined, distance: race.distance })); changeStatus('finished'); break; }
+            if (isEgypt ? flight.elapsed >= DEFAULT_RIDE_SECONDS : timedRideFinished(modeRef.current, flight.elapsed)) {
+              race.elapsed = DEFAULT_RIDE_SECONDS;
+              flight.elapsed = DEFAULT_RIDE_SECONDS;
+              const finalScore = score;
+              setStats(previous => ({ ...previous, ...challengeStats(), score: finalScore, elapsed: DEFAULT_RIDE_SECONDS,
+                position: isRoad ? racePosition(race) : undefined, distance: race.distance }));
+              if (isEgypt && receivesLife(quest?.result)) setEpilogue(true);
+              changeStatus('finished');
+              break;
+            }
             if (isRoad) {
               const lap = Math.floor(race.distance / ROAD_LENGTH);
               if (lap !== roadLap) { camera.position.z += (lap - roadLap) * ROAD_LENGTH; look.z += (lap - roadLap) * ROAD_LENGTH; roadLap = lap; }
@@ -346,7 +363,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
         const effortForAnimation = source.current?.effort(Date.now(), calibrationRef.current) ?? 0;
         const riderCadence = cyclingCadence(bikeStateRef.current, Date.now(), calibrationRef.current.referenceCadence * effortForAnimation);
         // Interpolate the camera on high-refresh screens. Scoring stays on exact 60 Hz ticks.
-        const sceneTime = isEgypt ? Math.min(DEFAULT_RIDE_SECONDS, flight.elapsed + accumulator) : flight.elapsed;
+        const sceneTime = isEgypt ? Math.min(DEFAULT_RIDE_SECONDS, flight.elapsed + accumulator) + postlude : flight.elapsed;
         const routeTime = isEgypt ? routeSeconds(sceneTime, quest?.result) : flight.elapsed;
         world.updateEgypt?.(sceneTime, quest?.result, reducedEffectsRef.current, effortForAnimation);
         world.update(routeTime, statusRef.current === 'running' ? flight.thrust : .08, !isRoad && statusRef.current !== 'running' ? 0 : dt, riderCadence);
@@ -429,9 +446,10 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
     : state.status === 'connecting' ? 'Connecting bike…'
     : state.status === 'disconnected' || state.status === 'error' ? 'Bike disconnected · thrust is fading'
     : state.telemetryStale ? 'No recent bike telemetry' : undefined;
-  const quietView = immersive && status === 'running' && !error;
+  const quietView = (epilogue || (immersive && status === 'running')) && !error;
+  const reception = isEgypt && receivesLife(stats.result) && stats.elapsed >= 282 && (status === 'running' || epilogue);
   const egyptLabel = stats.result === 'sealed' ? 'The outer court'
-    : stats.result === 'stars' && stats.elapsed >= ASCENT_TIME ? 'Above Akhetaten · +500'
+    : stats.result === 'stars' && stats.elapsed >= ASCENT_TIME && status === 'finished' ? 'Above Akhetaten · +500'
     : stats.elapsed >= GATE_TIME && stats.elapsed < 280 && challenge ? 'The sanctuary opens'
     : egyptChapter(stats.elapsed);
   const dawn = lotusRide && stats.elapsed >= DEFAULT_RIDE_SECONDS && (stats.average ?? 0) >= 100;
@@ -443,7 +461,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
     : isRoad ? `Place ${stats.position ?? 3} of 6 · ${Math.round(stats.distance ?? 0)} m`
     : `${stats.score} points`;
   const rideTime = isEgypt || mode === 'arcade' ? Math.max(0, DEFAULT_RIDE_SECONDS - stats.elapsed) : stats.elapsed;
-  return <section ref={workspace} aria-label="Flight simulator" className={`flight-workspace ${immersive ? 'immersive' : ''} ${isTunnel || environment === 'space' ? 'space-theme' : isRoad ? 'road-theme' : isEgypt ? 'egypt-theme' : ''}`}>
+  return <section ref={workspace} aria-label="Flight simulator" className={`flight-workspace ${immersive ? 'immersive' : ''} ${reception ? 'reception' : ''} ${isTunnel || environment === 'space' ? 'space-theme' : isRoad ? 'road-theme' : isEgypt ? 'egypt-theme' : ''}`}>
     <div className="flight-toolbar">
       {!quietView && <select className="flight-world" aria-label="World" value={environment} onChange={e => changeEnvironment(e.target.value as Environment)}>
         {Object.entries(WORLD_NAMES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
@@ -492,7 +510,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
         <div className="flight-warning" role="status">Screen may sleep. Check Auto-Lock or Bluefy settings.</div>}
       {state.dataWarning && status === 'running' && !bikeWarning && <div role="alert" className="flight-warning measurement-warning">Bike data rejected. Check the FTMS layout in Bike diagnostics.</div>}
       {bikeWarning && status === 'running' && <div className="flight-warning"><span role="status">{bikeWarning}</span>{canChooseBike && <button onClick={chooseBike}>Choose bike</button>}{state.status !== 'connected' && <button onClick={simulate}>Use simulation</button>}</div>}
-      {!showSettings && (status !== 'running' || error) && <div className={status === 'finished' ? dawn ? 'flight-overlay ride-finished dawn-finish' : 'flight-overlay ride-finished' : 'flight-overlay'}>
+      {!showSettings && ((!epilogue && status !== 'running') || error) && <div className={status === 'finished' ? dawn ? 'flight-overlay ride-finished dawn-finish' : 'flight-overlay ride-finished' : 'flight-overlay'}>
         <div className="ride-menu">
           <h2>{error ? 'Graphics unavailable' : status === 'finished' ? dawn ? 'The Cosmic Dawn' : 'Ride complete' : status === 'paused' ? 'Ride paused' : WORLD_NAMES[environment]}</h2>
           {error && <p role="alert">{error}</p>}
@@ -504,7 +522,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
                 <button aria-pressed={challenge} onClick={() => setChallenge(true)}>Star challenge<small>5 minutes</small></button>
                 <button aria-pressed={!challenge} onClick={() => setChallenge(false)}>Explore<small>5 minutes · no points</small></button>
               </div>
-              <p>{challenge ? 'Each pair earns 100 points if you average your goal or higher over the preceding 30 seconds. Average 100% by 4:30 to enter the sanctuary. Beat it to ascend for 500 more.' : 'Follow the Nile through the painted halls of Thebes to the sunlit courts of Akhetaten. Pedal at your own pace.'}</p>
+              <p>{challenge ? 'Each pair earns 100 points if you average your goal or higher over the preceding 30 seconds. Average at least 100% by 4:30 to enter the sanctuary and ascend. Beat the goal for 500 more.' : 'Follow the Nile through the painted halls of Thebes to the sunlit courts of Akhetaten. Pedal at your own pace.'}</p>
             </> : <div className="mode-select" aria-label="Ride mode">
               <button type="button" aria-pressed={mode === 'scenic'} onClick={() => setMode('scenic')}>{isRoad ? 'Group ride' : 'Scenic ride'}<small>Unlimited</small></button>
               <button type="button" aria-pressed={mode === 'arcade'} onClick={() => setMode('arcade')}>{isRoad ? 'Road race' : isTunnel ? 'Lotus Challenge' : 'Arcade course'}<small>5 minutes</small></button>

@@ -1,6 +1,6 @@
 # Akhetaten · Horizon of the Aten
 
-[Open SkyCycle](https://orionrepository.com/skycycle/) · [Compare 17 frames](gallery.html) · [Original preview test report](verification.md) · [Development journal](journal.md)
+[Open SkyCycle](https://orionrepository.com/skycycle/) · [New contact sheet](horizon.jpg) · [Earlier comparison gallery](gallery.html) · [Original preview test report](verification.md) · [Development journal](journal.md)
 
 Ancient Egypt · Five minutes · Star challenge or Explore
 
@@ -15,7 +15,13 @@ Ancient Egypt · Five minutes · Star challenge or Explore
 5. After completion, open **Settings** before another ride. Read the average, slowest complete ten-second window, counts over 34 and 50 ms, and longest frame. A screenshot is enough to keep the result. The counters stay in memory, exclude pauses, and restart on replay. They default to off each time the simulator is mounted. Close settings to view the final scene again.
 6. For a useful comparison, repeat with the same mirroring equipment while the phone is warm. If the slowest windows fall below 30 fps, reset the ride and try Low. Try High when Medium has headroom. Record phone model, iOS and Bluefy versions, mirroring, detail level and reduced-effects setting with the result.
 
-**Explore** gives everyone the inner court, with no score. **Star challenge** evaluates each 30-second average separately. At or above your goal, a column earns 100 points. At 4:30 the overall average of the nine intervals determines the ending. A lower average holds you outside the doors and raises the view. Exactly 100% admits you. Above 100% earns the ascent and 500 extra points at 4:48. The maximum is 1,400. The percentages refer to the unrounded average. The gold on the columns responds to current effort, while the score always uses the complete interval.
+**Star challenge** awards 100 points for each 30-second interval at or above your goal. At 4:30 the overall average across all nine intervals determines the ending. The test uses the unrounded average. You can make up for a missed pair.
+
+- **Below 100%** you stop outside the painted doors. The Aten descends and reaches out across them. You remain on the ground.
+- **100% or more** opens the sanctuary and brings the ankh to your face. The hand holds it while you receive the breath of life. The ascent follows.
+- **Above 100%** also earns 500 points at 4:48. The bonus appears in the summary, leaving the offering uninterrupted. The maximum is 1,400.
+
+**Explore** gives everyone the inner court and the outstretched rays. The personal offering and ascent are reserved for riders who pass the challenge. All modes record five minutes. The earned ending continues for eight more seconds after the diary closes.
 
 ### Five movements
 
@@ -24,8 +30,9 @@ Ancient Egypt · Five minutes · Star challenge or Explore
 | 0:00–1:00 · The Nile | The first composition looks across the water. As the bank bends, the sails give way to papyrus, harvest plots and a glimpse of the towers. |
 | 1:00–2:00 · The Procession | The paired forms grow from crouching lions to seated kings. High banners and obelisks pull the eye up. Lily pools briefly bring the reflection from the river back into the frame. |
 | 2:00–3:00 · The Old Gods | Tall flowering capitals rise over darker side aisles. A repeated band of light crosses the path. The field of view narrows toward the last door. |
-| 3:00–4:00 · The Horizon | The camera crests the road and turns across the plain. The sun is still small. A change from Theban figures to the paired royal profiles announces the change of city. |
-| 4:00–5:00 · The Aten | Painted rays precede eleven descending rays in the open air. The central hand extends an ankh toward the rider. The ending holds the image over the flowers or rises above the roofs until the river returns. |
+| 3:00–4:00 · The Horizon | The road opens onto the plain. The royal portraits pass at cycling eye height. The sun is still small. |
+| 4:00–5:00 · The Aten | Painted rays precede eleven descending rays in the open air. Beyond the gate the rider comes to rest. The hand holds the ankh still for two seconds. Its loop surrounds the rider in light before the first lift. |
+| 5:00–5:08 · Earned panorama | The Nile returns. The camera settles for three seconds with the sun between two cliffs, echoing the form of the horizon sign, Akhet. |
 
 ![A clerestory shaft across the painted hall](frames/after-141.jpg)
 
@@ -49,6 +56,8 @@ The ride is a live Three.js scene. The five movements share one continuous route
 
 The release turns all eleven hands into profile, following the silhouette in the reliefs. Only the hand mesh turns sideways. The ankh follows the pinch between thumb and finger, with its loop facing the rider and its stem hanging vertically.
 
-![The hand and ankh in the sanctuary](frames/after-287.jpg)
+The gesture follows the ankh held to the face in [Cleveland's Nefertiti Offers to the Aten](https://www.clevelandart.org/art/1959.186) and [the Met's relief of the queen](https://www.metmuseum.org/art/collection/search/558139). The light inside the loop and the ascent are our interpretation. The physical ankh stays in the fingers. As it approaches, the hand becomes shallow like a relief again. A shader projects the opening from the same three-dimensional point as the grip, so the glow follows it across display sizes. It reuses the sky's grain texture, with a slow modulation that stops in Reduced effects.
+
+![Twelve views from the Nile to the breath of life and the final horizon](horizon.jpg)
 
 For measurements, limits, reproduction commands and the next preview, see the [verification record](verification.md).

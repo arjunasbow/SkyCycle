@@ -174,7 +174,21 @@ def trial(page, label, quality, watts, reduced, diagnostics):
             assert abs(r["metres"] - expected_distance) < .01
         return menu.inner_text()
 
-    advance(page, 301 - elapsed)
+    earned = challenge and not below
+    expect(page.locator(".reception")).to_have_count(int(earned))
+    advance(page, 291 - elapsed)
+    capture("loop")
+    if earned:
+        expect(page.locator(".hit-feedback.stars")).to_have_count(0)
+        click("Pause")
+        expect(menu).to_contain_text("Ride paused")
+        click("Resume")
+        expect(clock).to_have_text(re.compile("00:0[89]"))
+    advance(page, 10)
+    if earned:
+        # The timed ride is saved before the sky settles and the menu returns.
+        assert diary(page)[0]["status"] == "completed"
+        expect(menu).to_have_count(0)
     result = verify_finish(1)
     page.locator(".ride-menu").evaluate("el => Promise.all(el.getAnimations().map(a=>a.finished))")
     capture("finished")

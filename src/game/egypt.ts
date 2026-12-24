@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type { Quality, World } from './world';
+import { liftAt } from './egypt-view';
 import type { EgyptResult } from './egypt-challenge';
 import thebanPaint from './akhetaten/thebes-paint.webp';
 import sunPaint from './akhetaten/amarna.webp';
@@ -47,7 +48,7 @@ export function createEgypt(quality: Quality = 'high'): World {
       if (elapsed<previous || elapsed===0) energy=0;
       previous=elapsed;
       energy+=(targetEnergy-energy)*(1-Math.exp(-dt*1.6));
-      const lift=result==='stars'?T.MathUtils.smootherstep(elapsed,288,300):0;
+      const lift=liftAt(elapsed,result);
       sky(elapsed,reduced,lift);
       cliffs(3*time,lift);
       river(elapsed,reduced);

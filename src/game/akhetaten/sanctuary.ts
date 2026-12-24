@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { receivesLife } from '../egypt-view';
 import { Masonry, tiles } from './thebes-stone';
 import { limestone, panel } from './limestone';
 import { addCity } from './city';
@@ -244,7 +245,7 @@ export function addSanctuary(scene:T.Scene,quality:Quality,noise:T.Texture,paint
     doors[0].rotation.y=result==='sealed'?0:angle;
     doors[1].rotation.y=-doors[0].rotation.y;
     for(const {mesh,start,end} of sections){
-      mesh.visible=(d>=start&&d<=end+4)||(t>=288&&result==='stars'&&end>=840);
+      mesh.visible=(d>=start&&d<=end+4)||(t>=288&&receivesLife(result)&&end>=840);
     }
   };
 }
