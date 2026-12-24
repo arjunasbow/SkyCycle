@@ -383,6 +383,10 @@
   .egypt-theme .ride-finished .ride-menu { display: flex; align-items: center; gap: 14px; }
   .egypt-theme .ride-finished .ride-menu h2, .egypt-theme .ride-finished .ride-menu p { margin: 0; }
 }
+@media (min-width: 720px) and (min-height: 370px) {
+  /* Keep the sailing boat and its reflection visible after the hold. */
+  .egypt-theme .ride-finished .river-summary { place-self: start center; padding-block: 4px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .egypt-theme .ride-finished .ride-menu { animation: none; }
 }

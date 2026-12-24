@@ -210,6 +210,8 @@ def trial(page, label, quality, watts, reduced, diagnostics):
         capture("immersive")
         advance(page, 14)
         verify_finish(2)
+        page.locator(".river-summary").evaluate("el => Promise.all(el.getAnimations().map(a=>a.finished))")
+        capture("river")
         click("Exit full screen")
     assert not errors, errors
     return {"result": result, "quality": quality, "reduced": reduced, "goal": watts,

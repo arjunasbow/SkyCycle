@@ -13,6 +13,7 @@ parser.add_argument('--times',default='0,15,37,56,72,83,98,114,124,141,159,176,1
 parser.add_argument('--ride',default='stars',choices=['stars','explore','sealed','chamber'])
 parser.add_argument('--reduced',action='store_true')
 parser.add_argument('--profile',type=int,default=0,help='RAF samples at each viewpoint')
+parser.add_argument('--shimmer',action='store_true',help='Count one-frame brightness reversals over 60 steps at each viewpoint. Requires NumPy.')
 parser.add_argument('--film',choices=['preview','sweep','river'],help='Encode the trailer, a 10 fps sweep or both river passages in real time. Set FFMPEG if needed.')
 parser.add_argument('--port',type=int,default=5189)
 args=parser.parse_args()
@@ -112,6 +113,24 @@ with sync_playwright() as p:
         small=Image.open(BytesIO(b)).resize((sw,sh),Image.Resampling.LANCZOS)
         ImageDraw.Draw(small).text((7,6),f'{t:g}',fill='white',stroke_width=1,stroke_fill='black')
         sheet.paste(small,((i%2)*sw,(i//2)*sh))
+        if args.shimmer:
+            import numpy as np
+            # Same JPEG readback, route times, viewport and quality for both builds.
+            # Includes ordinary edge motion and compression noise. This is a relative
+            # measure for comparing versions, not a count of defects or missed frames.
+            prev=np.asarray(Image.open(BytesIO(b)).convert('L'),dtype=np.int16)
+            last=None
+            counts=[]
+            for frame in range(1,61):
+                shot=page.evaluate('shot',t+frame/60)
+                raw=base64.b64decode(shot['src'].split(',')[1])
+                this=np.asarray(Image.open(BytesIO(raw)).convert('L'),dtype=np.int16)
+                diff=this-prev
+                if last is not None:
+                    flips=((last>80)&(diff<-80))|((last<-80)&(diff>80))
+                    counts.append(int(flips.sum()))
+                prev,last=this,diff
+            row['reversals80']=round(sum(counts)/len(counts),1)
         if args.profile: row.update(page.evaluate('sample',[t,args.profile]))
         print(row,flush=True)
         data.append(row)

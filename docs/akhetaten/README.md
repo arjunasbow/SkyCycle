@@ -1,10 +1,10 @@
 # Akhetaten · Horizon of the Aten
 
-[Open SkyCycle](https://orionrepository.com/skycycle/) · [New contact sheet](horizon.jpg) · [Earlier comparison gallery](gallery.html) · [Original preview test report](verification.md) · [Development journal](journal.md)
+[Open SkyCycle](https://orionrepository.com/skycycle/) · [River study](river.jpg) · [1.58 contact sheet](horizon.jpg) · [Earlier comparison gallery](gallery.html) · [Original preview test report](verification.md) · [Development journal](journal.md)
 
 Ancient Egypt · Five minutes · Star challenge or Explore
 
-![At first light a square sail crosses the reflected sun](frames/after-0.jpg)
+![From a northbound ride beside a square sail to the view east across the Nile](river.jpg)
 
 ### Ride on the iPhone
 
@@ -21,22 +21,24 @@ Ancient Egypt · Five minutes · Star challenge or Explore
 - **100% or more** opens the sanctuary and brings the ankh to your face. The hand holds it while you receive the breath of life. The ascent follows.
 - **Above 100%** also earns 500 points at 4:48. The bonus appears in the summary, leaving the offering uninterrupted. The maximum is 1,400.
 
-**Explore** gives everyone the inner court and the outstretched rays. The personal offering and ascent are reserved for riders who pass the challenge. All modes record five minutes. The earned ending continues for eight more seconds after the diary closes.
+**Explore** gives everyone the inner court and the outstretched rays. The personal offering and ascent are reserved for riders who pass the challenge. All modes record five minutes. The earned ending continues for 26 seconds after the diary closes.
 
 ### Five movements
 
 | Ride time | Treatment |
 |---|---|
-| 0:00–1:00 · The Nile | The first composition looks across the water. As the bank bends, the sails give way to papyrus, harvest plots and a glimpse of the towers. |
+| 0:00–1:00 · The Nile | Ride north with the river on the left. The sun rises behind the pylons across the grain fields. After the first marker the road curves east toward the avenue. |
 | 1:00–2:00 · The Procession | The paired forms grow from crouching lions to seated kings. High banners and obelisks pull the eye up. Lily pools briefly bring the reflection from the river back into the frame. |
 | 2:00–3:00 · The Old Gods | Tall flowering capitals rise over darker side aisles. A repeated band of light crosses the path. The field of view narrows toward the last door. |
 | 3:00–4:00 · The Horizon | The road opens onto the plain. The royal portraits pass at cycling eye height. The sun is still small. |
 | 4:00–5:00 · The Aten | Painted rays precede eleven descending rays in the open air. Beyond the gate the rider comes to rest. The hand holds the ankh still for two seconds. Its loop surrounds the rider in light before the first lift. |
-| 5:00–5:08 · Earned panorama | The Nile returns. The camera settles for three seconds with the sun between two cliffs, echoing the form of the horizon sign, Akhet. |
+| 5:00–5:26 · Earned panorama | Still facing east, the camera glides west over the temple, the town, the landing and a linen sail. It holds for three seconds with the sun in the break in the escarpment. |
 
 ![A clerestory shaft across the painted hall](frames/after-141.jpg)
 
 ### Research and departures from the evidence
+
+The [Amarna Project's description of the landscape](https://www.amarnaproject.com/amarna-the-place/) places the city on the desert plain east of the Nile. A long limestone edge wraps around this bay, approaching the river at either end. The ride compresses the plain and simplifies the skyline, with a shallow opening evoking the Royal Wadi. The alignment of the sun, gate and steps is a composition for the rider. The river appears in two reaches separated by the imagined journey through Thebes. The last sail repeats the first boat's rigging and painted linen.
 
 - **River and gardens.** The [Met's papyrus essay](https://www.metmuseum.org/essays/papyrus-in-ancient-egypt), [Nakht chapel agricultural scenes](https://www.metmuseum.org/art/collection/search/548438) and [Amarna barge relief](https://www.metmuseum.org/art/collection/search/544682) informed plant silhouettes, the harvest edge, cargo and the landing. The rectangular pools and planting take cues from the [British Museum's Nebamun paintings](https://www.britishmuseum.org/sites/default/files/2025-08/Nebamun_tomb_paintings_teacher_notes.pdf#page=5). The river bend and street plan are imagined.
 - **Thebes.** The [Egyptian Ministry's Luxor account](https://egymonuments.gov.eg/en/monuments/luxor-temple) informed the paired pylons, obelisks, statuary and avenue. The [University of Memphis Karnak project](https://www.memphis.edu/hypostyle/welcome/) and its [clerestory study](https://www.memphis.edu/hypostyle/tour_hall/clerestory_roof.php) informed the raised nave, grilles and lower aisles. [The Met's color study](https://www.metmuseum.org/perspectives/color-the-temple) was a reference for the effect of strong architectural colour. The ride compresses hundreds of kilometres. The Ramesside hall and monumental entrance draw on architecture later than Akhenaten. Their placement first is a deliberate reversal of chronology.
@@ -58,6 +60,6 @@ The release turns all eleven hands into profile, following the silhouette in the
 
 The gesture follows the ankh held to the face in [Cleveland's Nefertiti Offers to the Aten](https://www.clevelandart.org/art/1959.186) and [the Met's relief of the queen](https://www.metmuseum.org/art/collection/search/558139). The light inside the loop and the ascent are our interpretation. The physical ankh stays in the fingers. As it approaches, the hand becomes shallow like a relief again. A shader projects the opening from the same three-dimensional point as the grip, so the glow follows it across display sizes. It reuses the sky's grain texture, with a slow modulation that stops in Reduced effects.
 
-![Twelve views from the Nile to the breath of life and the final horizon](horizon.jpg)
+The palm fronds, reeds and distant trees share a mipmapped transparency atlas. A soft opacity transition preserves partial leaf coverage on Medium and Low. A slight extra blur applies only to the individual date fronds. Fine bark ridges fade when they become smaller than a pixel.
 
 For measurements, limits, reproduction commands and the next preview, see the [verification record](verification.md).
