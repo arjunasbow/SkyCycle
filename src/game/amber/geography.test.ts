@@ -33,7 +33,7 @@ describe('the Marienfels survey', () => {
     expect(ground(168,-970)).toBeCloseTo(6.8);
     expect(ground(331,-1080)).toBeCloseTo(80);
     expect(ground(160,-2995)).toBeGreaterThan(110);
-    expect(ground(210,-1810)).toBeCloseTo(4);
+    expect(ground(210,-1810)).toBeLessThan(1);
   });
 });
 function xz(p: {x:number;z:number}): [number, number] { return [p.x, p.z]; }

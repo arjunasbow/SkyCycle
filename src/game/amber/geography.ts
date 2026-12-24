@@ -1,3 +1,5 @@
+import { carveBrook } from './railway-brook';
+
 /**
  * The Marienfels survey. World metres, Y up. Station u = -z increases up-river.
  * No renderer dependencies, so the flight, road, scenery and tests use the same
@@ -202,6 +204,8 @@ export function ground(x: number, z: number) {
   h += 9 * ease(35, 185, bank);
   h = mix(bank * .18, Math.max(h, 1 + .04 * bank), ease(0, 24, bank));
   if (u < 850) {
+    // Grass strip surrounded by a broad back meadow for the scenic turn.
+    h = mix(h, 11 + 4 * fine + 5 * noise(x * .007, u * .006), region(x,u,-494,-535,183,211,182));
     h = mix(h, AIRFIELD.y, region(x, u, -320, -32, 50, 365, 102));
     h = mix(h, 8.2, region(x, u, -383, 568, 59, 49, 56));
   }
@@ -211,8 +215,11 @@ export function ground(x: number, z: number) {
     const flank = Math.max(72 - x, x - 459);
     const cutting = 4 + 2.2 * noise(x * .02, u * .01) + 104 * ease(-26, 63, flank);
     h = mix(h, cutting, region(x, u, 257, 1810, 238, 50, 131));
+    const ravine = region(x + .47 * Math.max(u - 1880, 0), u, 233, 1840, 112, 166, 112);
+    h = mix(h, Math.min(h, 4 + 1.8 * fine + .15 * Math.max(0, u - 1950)), ravine);
     h = mix(h, 4, region(x, u, 210, 1810, 29, 66, 70));
   }
+  if (u > 1600 && u < 2000) h = carveBrook(x, u, h);
   if (u > 2450 && u < 3320) {
     const r = Math.abs(x - 160 - 16 * Math.sin((u - 2980) * .011));
     const spine = bell(r, 0, 41, 207) * bell(u, 2995, 110, 309);

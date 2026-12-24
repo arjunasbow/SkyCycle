@@ -33,3 +33,8 @@ Laid out the two crossings at u=680 and 1460, the quay at x=119, the tributary a
 
 Reference studies included the supplied photographs and [the roofscape over the Danube](https://www.meinbezirk.at/niederoesterreich/c-lokales/stift-duernstein-im-pausenfilm-des-neujahrskonzertes-2022_a5081644), [the terraces of Spitz](https://romangritsch.at/impressionen/), [the long spine of Aggstein](https://megaconstrucciones.net/?construccion=castillo-aggstein) and [the view toward Dachstein from Gosausee](https://www.eurobike.at/en/blog/sustainability-report-1-2026-eurobike). No external image files are used in the world.
 
+
+### Flight line and sightlines
+
+At reference power the path enters the mill bridge about 53 s, reaches Marienfels 68 s, the reciprocal bridge 93 s, the railway 113 s, Falkenstein 178–185 s, the cascade 226 s and lake 261 s. Lift and lateral controls operate relative to the climbing and turning line. Gold, blue and balloon hits use the original swept collisions with 100, 200 and 250 points respectively. Scenic flight returns downstream in a continuous loop. The seven survey and course tests include a complete five-minute fixed-step simulation. The first sightline pass found a crest across the railway and an obstructed meadow turn. Lowered both, graded the brook and rechecked the whole path every six scene units.
+
