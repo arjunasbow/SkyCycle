@@ -250,6 +250,7 @@ function ankh(closeUp: boolean) {
 function solarGold(metal: boolean) {
   return new T.ShaderMaterial({
     defines: metal ? { METAL: 1 } : {},
+    uniforms: { radiance: {value:0} },
     vertexShader: `
       varying vec3 vN;
       varying vec3 vEye;
@@ -273,7 +274,9 @@ function solarGold(metal: boolean) {
       varying vec3 vN;
       varying vec3 vEye;
       varying vec3 local;
-      #ifndef METAL
+      #ifdef METAL
+        uniform float radiance;
+      #else
         varying float light;
       #endif
       void main() {
@@ -290,6 +293,7 @@ function solarGold(metal: boolean) {
           color += vec3(1.47,.74,.13) * (1.-smoothstep(.0,.08,abs(sky-.13)));
           color += vec3(1.4,.74,.18) * grazing * grazing;
           color *= .46 + .54 * smoothstep(.01,.12,-local.y);
+          color += vec3(2.6,1.05,.21)*radiance;
         #else
           float key = dot(n, vec3(-.82,.52,.24)) * .5 + .5;
           vec3 color = mix(vec3(.23,.058,.015), vec3(1.87,.88,.25), key * key);

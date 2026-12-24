@@ -366,6 +366,9 @@
 }
 
 .flight-overlay.ride-finished { background: transparent; }
+.egypt-theme :is(.flight-bottom, .flight-hud, .ride-place, .flight-toolbar) { transition: opacity 1.8s; }
+.egypt-theme.reception :is(.flight-bottom, .flight-hud, .ride-place) { opacity: 0; }
+.egypt-theme.reception.immersive .flight-toolbar:not(:hover):not(:focus-within) { opacity: .24; }
 .egypt-theme .ride-finished .ride-menu {
   place-self: end center; color: #fff3d4; background: #1c1925d9;
   width: auto; max-width: 100%; padding: 10px 16px;

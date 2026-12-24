@@ -3,6 +3,7 @@ import { Vector3 } from 'three';
 import { DEFAULT_RIDE_SECONDS } from './flight';
 import { createEgypt, egyptChapter, egyptFov, egyptView } from './egypt';
 import { COLUMN_COUNT, COLUMN_SECONDS, routeSeconds } from './egypt-challenge';
+import { HORIZON_END, RECEPTION } from './egypt-view';
 import { RideFrames } from './egypt-diagnostics';
 
 describe('Akhetaten', () => {
@@ -11,13 +12,15 @@ describe('Akhetaten', () => {
     let lastZ = Infinity;
     for (let t = 0; t <= DEFAULT_RIDE_SECONDS; t += .25) {
       egyptView(t, eye, look);
-      expect(eye.z).toBeLessThan(lastZ);
+      if(t<=286) expect(eye.z).toBeLessThan(lastZ);
+      else expect(eye.z).toBe(lastZ);
+      expect(eye.y).toBe(2.05);
       expect(look.z).toBeLessThan(eye.z);
       lastZ = eye.z;
       chapters.add(egyptChapter(t));
     }
     expect([...chapters]).toEqual(['The Nile', 'The Procession', 'The Old Gods', 'The Horizon', 'The Aten']);
-    expect(eye.z).toBeLessThan(-860);
+    expect(eye.z).toBe(-852);
   });
 
   it('keeps the gate in front of riders below goal and the open court in view', () => {
@@ -26,25 +29,35 @@ describe('Akhetaten', () => {
     expect(-eye.z).toBeGreaterThan(810);
     expect(-eye.z).toBeLessThan(839);
     expect(look.y).toBeGreaterThan(eye.y);
-    egyptView(300,eye,look,'chamber');
+    expect(eye.y).toBe(2.05);
+    egyptView(RECEPTION,eye,look,'chamber');
     expect(-eye.z).toBeGreaterThan(839);
     expect(eye.y).toBeLessThan(4);
   });
 
-  it('rises smoothly only for the bonus, with a gentler reduced ascent', () => {
+  it.each(['chamber','stars'] as const)('rises only after reception and holds the horizon for %s', result => {
     for(const reduced of [true,false]){
       const eye = new Vector3(), look = new Vector3(), prev = new Vector3();
-      egyptView(288,prev,look,'stars',reduced);
-      for(let frame=1;frame<=720;frame++) {
-        const t=288+frame/60;
-        egyptView(t,eye,look,'stars',reduced);
+      for(let t=0;t<RECEPTION;t+=.25) {
+        egyptView(t,eye,look,result,reduced);
+        expect(eye.y).toBe(2.05);
+      }
+      egyptView(RECEPTION,prev,look,result,reduced);
+      expect(prev.y).toBe(2.05);
+      for(let frame=1;frame<=696;frame++) {
+        const t=RECEPTION+frame/60;
+        egyptView(t,eye,look,result,reduced);
         expect(eye.y).toBeGreaterThan(prev.y);
         expect(eye.distanceTo(prev)).toBeLessThan(.5);
         expect(look.z).toBeLessThan(eye.z);
         if(reduced) expect(egyptFov(t,true)).toBe(55);
         prev.copy(eye);
       }
-      expect(eye.y).toBeCloseTo(reduced ? 37.12 : 86.12);
+      expect(eye.y).toBeCloseTo(reduced ? 36.05 : 85.05);
+      const horizon=look.clone();
+      egyptView(HORIZON_END,eye,look,result,reduced);
+      expect(eye).toEqual(prev);
+      expect(look).toEqual(horizon);
     }
   });
 
@@ -75,7 +88,7 @@ describe('Akhetaten', () => {
     expect(hands).toHaveLength(11);
     const eye = new Vector3(), look = new Vector3();
     for (const result of ['sealed', 'chamber'] as const) {
-      for (const t of [282, 287, 300]) {
+      for (const t of [282, 286, 287]) {
         const route = routeSeconds(t, result);
         w.updateEgypt!(t, result, false);
         w.update(route, 1, 1/60);
@@ -113,12 +126,30 @@ describe('Akhetaten', () => {
     for(const result of ['sealed','stars','chamber',undefined] as const) {
       w.updateEgypt!(287,result,true); w.update(routeSeconds(287,result),0,1/60);
       expect(aten.visible && hand.visible).toBe(true);
-      const near=hand.position.z;
+      const earned=result==='stars'||result==='chamber';
+      if(earned) {
+        const pose=hand.position.clone();
+        w.updateEgypt!(285.5,result,true); w.update(285.5,0,1/60);
+        expect(hand.position.distanceTo(pose)).toBeLessThan(1e-6);
+        expect(egyptFov(286)).toBe(egyptFov(288));
+      }
+      const light=w.scene.getObjectByName('Breath light')!;
+      expect(hand.position.z > -880).toBe(earned);
+      w.updateEgypt!(291,result,true); w.update(routeSeconds(291,result),0,1/60);
+      expect(light.visible).toBe(earned);
+      expect(hand.visible).toBe(true);
+      if(earned) {
+        const eye=new Vector3(), look=new Vector3();
+        egyptView(291,eye,look,result,true);
+        const loop=hand.children[1].localToWorld(new Vector3(0,-.157,0));
+        expect(loop.distanceTo(eye)).toBeLessThan(2);
+        expect(loop.sub(eye).normalize().dot(look.sub(eye).normalize())).toBeCloseTo(1,6);
+      }
       // Even at the closed door the gesture finishes on the five-minute clock.
       w.updateEgypt!(300,result,true); w.update(routeSeconds(300,result),0,1/60);
-      expect(hand.visible).toBe(result!=='stars');
-      if(result!=='stars') expect(hand.position.z).toBeLessThan(near);
+      expect(hand.visible).toBe(!earned);
       expect(reset()).toBe(start);
+      expect(light.visible).toBe(false);
       expect(aten.visible).toBe(false);
     }
     w.dispose();
