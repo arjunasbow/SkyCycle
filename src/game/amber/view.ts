@@ -42,10 +42,12 @@ export function ridingView(visual: RaceState, dynamic: boolean, postlude: number
   const ahead = roadAt(d + 13, lane * .4);
   const x = mix(ahead.x, local.x + 13 * Math.sin(local.heading), .46);
   const z = mix(ahead.z, local.z - 13 * Math.cos(local.heading), .46);
-  const angle = rollIn ? arch : 0;
+  // The bottom of the festival banner is 4.875 m above the road. Hold
+  // the chase camera below it until the lens has crossed the line.
+  const crane = rollIn ? .78 * arch + 2.12 * ease(8.15,10.5,postlude) : 0;
   const turn = (dynamic ? 5.2 : 1.1) * rail;
-  return { eye: { x: eye.x, y: eye.y + 2.92 + angle * 2.9 + rail * 1.35, z: eye.z },
-    focus: { x:x - turn * Math.cos(local.heading), y: ahead.y + 1.78 + glance * 2.7 + angle * .9 + rail * 2.2,
+  return { eye: { x: eye.x, y: eye.y + 2.92 + crane + rail * 1.35, z: eye.z },
+    focus: { x:x - turn * Math.cos(local.heading), y: ahead.y + 1.78 + glance * 2.7 + arch * .9 + rail * 2.2,
       z:z - turn * Math.sin(local.heading) },
     fov: dynamic ? 60 + sprint * 3.2 + glance * 2 : 60,
     roll: dynamic ? clamp(local.curvature, -.016, .016) : 0, lift: 0,

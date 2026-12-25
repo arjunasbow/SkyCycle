@@ -3,7 +3,7 @@ import { collectTargets, initialFlight } from '../flight';
 import { initialRace, racePosition, stepRace } from '../race';
 import { initialValleyCompanion, stepValleyCompanion } from '../valley-companion';
 import { amberCourse, courseDistance, FLIGHT_LENGTH, flightLine, flightPose, flyAmber, flypast, loopFlight, OFFICIAL_LINE, PASS, pelotonDistance, roadProjection, SCENE_SCALE } from './course';
-import { flyingLabel, flyingView, ridingLabel } from './view';
+import { flyingLabel, flyingView, ridingLabel, ridingView } from './view';
 import { CIRCUIT, ground, MAIN_BRIDGE, roadAt } from './geography';
 
 describe('the two views of Amber Valley', () => {
@@ -46,6 +46,22 @@ describe('the two views of Amber Valley', () => {
       expect(race.elapsed).toBe(300);
     }
   });
+  it('keeps the finish camera under the arch until it clears the banner', () => {
+    const line=roadAt(OFFICIAL_LINE);
+    for(const dynamic of [true,false]) {
+      let crossed=false;
+      for(let tick=360;tick<=630;tick++) {
+        const time=tick/60, visual=roadProjection(initialRace(),time);
+        const {eye}=ridingView(visual,dynamic,time);
+        if(Math.abs(eye.z-line.z)<2) {
+          expect(eye.y-line.y).toBeLessThan(4);
+          crossed=true;
+        }
+      }
+      expect(crossed).toBe(true);
+    }
+  });
+
   it('clears the architecture, earns a robin and reaches the lake on reference power', () => {
     const f=initialFlight(), t=amberCourse(), bird=initialValleyCompanion();
     let blue=0, gold=0, balloons=0;
