@@ -1,7 +1,7 @@
 import type { PerspectiveCamera } from 'three';
 import { clamp, type FlightState } from '../flight';
 import type { RaceState } from '../race';
-import { courseDistance, flightLine, flightPose, flypast, PARADE_CUT, PASS, SKY_CODA } from './course';
+import { courseDistance, flightLine, flightPose, flypast, START_STATION, PASS, RACE_CODA, SKY_CODA } from './course';
 import { bell, CIRCUIT, ease, ground, lapDistance, MAIN_BRIDGE, MILL_BRIDGE, mix, roadAt } from './geography';
 
 interface Point { x: number; y: number; z: number }
@@ -30,28 +30,35 @@ export function ridingView(visual: RaceState, dynamic: boolean, postlude: number
   const d = visual.distance;
   const sprint = clamp(visual.speed / 6.5, 0, 1.25);
   const local = roadAt(d);
-  const rollIn = postlude >= PARADE_CUT;
-  const arch = ease(3.1, 9.8, postlude);
+  // Cut to a fixed finish camera for the last few bike lengths, including
+  // a breakaway far ahead of the player's chase camera.
+  const remaining = visual.finishDistance
+    ? CIRCUIT + START_STATION - Math.max(d,...visual.riders.map(r=>r.distance)) : Infinity;
+  if (remaining < 24) {
+    const after = ease(0,RACE_CODA,postlude);
+    const eye = roadAt(START_STATION + 17 + 27*after, -5.8);
+    const target = roadAt(START_STATION + postlude*8.4);
+    return { eye:{x:eye.x, y:eye.y+3.45+4*after, z:eye.z},
+      focus:{x:target.x,y:target.y+1.88,z:target.z},
+      fov:49+after*9,roll:0,veil:0,lift:0 };
+  }
   const bridge = flypast(d).delta;
   const glance = bell(bridge, -25, 16, 77);
   const rail = bell(lapDistance(d), 2151, 25, 89);
   const alongside = dynamic ? visual.riders.find(r=> Math.abs(r.distance - d)<9)?.lane ?? 0 : 0;
   const lane = .035 * alongside;
-  const follow = (dynamic ? 6.25 + sprint * .8 : 6.75) + arch * 3.8;
-  const eye = roadAt(d - follow, lane + arch * 3.8);
+  const follow = (dynamic ? 6.25 + sprint * .8 : 6.75);
+  const eye = roadAt(d - follow, lane);
   const ahead = roadAt(d + 13, lane * .4);
   const x = mix(ahead.x, local.x + 13 * Math.sin(local.heading), .46);
   const z = mix(ahead.z, local.z - 13 * Math.cos(local.heading), .46);
-  // The bottom of the festival banner is 4.875 m above the road. Hold
-  // the chase camera below it until the lens has crossed the line.
-  const crane = rollIn ? .78 * arch + 2.12 * ease(8.15,10.5,postlude) : 0;
   const turn = (dynamic ? 5.2 : 1.1) * rail;
-  return { eye: { x: eye.x, y: eye.y + 2.92 + crane + rail * 1.35, z: eye.z },
-    focus: { x:x - turn * Math.cos(local.heading), y: ahead.y + 1.78 + glance * 2.7 + arch * .9 + rail * 2.2,
+  return { eye: { x: eye.x, y: eye.y + 2.92 + rail * 1.35, z: eye.z },
+    focus: { x:x - turn * Math.cos(local.heading), y: ahead.y + 1.78 + glance * 2.7 + rail * 2.2,
       z:z - turn * Math.sin(local.heading) },
     fov: dynamic ? 60 + sprint * 3.2 + glance * 2 : 60,
     roll: dynamic ? clamp(local.curvature, -.016, .016) : 0, lift: 0,
-    veil: ease(.5, PARADE_CUT, postlude) * (1 - ease(PARADE_CUT, 2.65, postlude)) };
+    veil: 0 };
 }
 
 function approach(f: FlightState, reduced: boolean): AirFrame {

@@ -9,8 +9,10 @@ import type { RaceState } from '../race';
 export const NEUTRAL = 45;
 export const SCENE_SCALE = 1.54;
 export const OFFICIAL_LINE = 14;
-export const PARADE_CUT = 1.6;
-export const RACE_CODA = 10.5;
+export const LAP_METRES = CIRCUIT / SCENE_SCALE;
+// The centre of the hub is .505 m ahead of the frame origin, radius .343 m.
+export const START_STATION = OFFICIAL_LINE - (.505 + .343) * SCENE_SCALE;
+export const RACE_CODA = 3.8;
 export const SKY_CODA = 28;
 export const LAKE_CODA = 14;
 const amberWay = [
@@ -189,17 +191,14 @@ export function loopFlight(f: FlightState) {
   return true;
 }
 
-/** All projection is downstream of race scoring. The player and all rivals use the
- * same scale. The roll-in is a separate, purely ceremonial shot in finish order. */
+/** The grid and finish share the same stripe. After the photo every
+ * rider rolls forward by the same amount, preserving even tiny gaps. */
 export function roadProjection(race: RaceState, coda = 0): RaceState {
-  const parade = coda >= PARADE_CUT;
-  const order = [race, ...race.riders].sort((a,b) => b.distance - a.distance);
-  const dist = (rider: typeof order[number]) => parade
-    ? OFFICIAL_LINE + (coda - 6.7) * 9.4 - (order.indexOf(rider) - order.indexOf(race)) * 3.8
-    : rider.distance * SCENE_SCALE;
-  return { ...race, distance: dist(race), speed: parade ? 6.1 : race.speed,
-    riders: race.riders.map(r => ({ ...r, distance: dist(r), speed: parade ? 6.1 : r.speed,
-      phase: parade ? 'cruise' : r.phase })) };
+  const offset = race.finishDistance ? START_STATION : 0;
+  const roll = race.winner ? 9 * coda : 0;
+  const station = (distance: number) => offset + distance * SCENE_SCALE + roll;
+  return { ...race, distance:station(race.distance), elapsed:race.elapsed+coda,
+    riders:race.riders.map(r=>({...r,distance:station(r.distance)})) };
 }
 
 export function pelotonDistance(s: number) {
@@ -217,7 +216,7 @@ export function flypast(metres: number) {
 }
 
 export function roadPose(f: FlightState, race: RaceState) {
-  const p = roadAt(race.distance * SCENE_SCALE);
+  const p = roadAt(race.distance * SCENE_SCALE + (race.finishDistance ? START_STATION : 0));
   Object.assign(f, { x: p.x, y: p.y, z: p.z, heading:p.heading, pitch:Math.atan(p.grade),
     bank:clamp(p.curvature * 6, -.15, .15), speed:race.speed, elapsed:race.elapsed, thrust:race.speed / 6.5 });
 }

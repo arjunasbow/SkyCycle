@@ -4,7 +4,7 @@ import type { FlightState } from '../flight';
 import type { RaceState } from '../race';
 import type { ValleyCompanionState } from '../valley-companion';
 import { addAviation } from './aviation';
-import { courseDistance, PASS, pelotonDistance, roadProjection, SCENE_SCALE } from './course';
+import { courseDistance, PASS, pelotonDistance, roadProjection } from './course';
 import { lapDistance } from './geography';
 import { addFortress } from './fortress';
 import { addBanks, addRanges, lightValley } from './landscape';
@@ -29,7 +29,7 @@ import { shore } from './shore';
 import { falls } from './falls';
 import { cloudBreak } from './clouds';
 
-export { flyAmber, loopFlight, roadPose, PASS, courseDistance, RACE_CODA, LAKE_CODA, SKY_CODA, flightPose, SCENE_SCALE } from './course';
+export { flyAmber, loopFlight, roadPose, LAP_METRES, START_STATION, PASS, courseDistance, RACE_CODA, LAKE_CODA, SKY_CODA, flightPose, SCENE_SCALE } from './course';
 export { flyingLabel, ridingLabel } from './view';
 
 interface ViewState {
@@ -111,7 +111,7 @@ export function createAmber(quality: Quality, road: boolean, arcade = false): Wo
       steam(time,reduced);
       cascade?.(time,reduced);
       if(air)clouds?.(air,air.climbTime ?? postlude,qualified);
-      const railTime=road ? 105+(lapDistance(race.distance*SCENE_SCALE)-2140)/10
+      const railTime=road ? 105+(lapDistance(visual!.distance)-2140)/10
         : 105+(s-PASS.rail)/20.7+4;
       train(railTime,reduced);
       return frame.veil;

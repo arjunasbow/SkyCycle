@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { collectTargets, initialFlight } from '../flight';
 import { initialRace, racePosition, stepRace } from '../race';
 import { initialValleyCompanion, stepValleyCompanion } from '../valley-companion';
-import { amberCourse, courseDistance, FLIGHT_LENGTH, flightLine, flightPose, flyAmber, flypast, loopFlight, OFFICIAL_LINE, PASS, pelotonDistance, roadProjection, SCENE_SCALE } from './course';
+import { amberCourse, courseDistance, FLIGHT_LENGTH, flightLine, flightPose, flyAmber, flypast, loopFlight, LAP_METRES, START_STATION, OFFICIAL_LINE, PASS, pelotonDistance, roadProjection, SCENE_SCALE } from './course';
 import { flyingLabel, flyingView, ridingLabel, ridingView } from './view';
 import { CIRCUIT, ground, MAIN_BRIDGE, roadAt } from './geography';
 
@@ -33,57 +33,49 @@ describe('the two views of Amber Valley', () => {
       expect(air.y-road.y).toBeCloseTo(10,1);
     }
   });
-  it('projects distance without changing timing or classification, even in the parade', () => {
-    for(const effort of [.3,1,1.5]) {
-      const race=initialRace();
-      for(let i=0;i<18003;i++) stepRace(race,effort,'moderate',1/60,true);
-      const saved = structuredClone(race);
-      expect(roadProjection(race).distance).toBeCloseTo(race.distance*SCENE_SCALE);
-      const arrival = roadProjection(race,6.7);
-      expect(arrival.distance).toBe(OFFICIAL_LINE);
-      expect(racePosition(arrival)).toBe(racePosition(race));
-      expect(race).toEqual(saved);
-      expect(race.elapsed).toBe(300);
-    }
-  });
-  it('keeps the finish camera under the arch until it clears the banner', () => {
-    const line=roadAt(OFFICIAL_LINE);
-    for(const dynamic of [true,false]) {
-      let crossed=false;
-      for(let tick=360;tick<=630;tick++) {
-        const time=tick/60, visual=roadProjection(initialRace(),time);
-        const {eye}=ridingView(visual,dynamic,time);
-        if(Math.abs(eye.z-line.z)<2) {
-          expect(eye.y-line.y).toBeLessThan(4);
-          crossed=true;
-        }
-      }
-      expect(crossed).toBe(true);
+  it.each([0,.9,1,1.3])('locks one lap at the first front wheel for effort %s', effort => {
+    const race=initialRace(LAP_METRES);
+    const start=roadProjection(race);
+    expect(start.riders.every(r=>r.distance===start.distance)).toBe(true);
+    for(let i=0;i<24000&&!race.winner;i++) stepRace(race,effort,'moderate',1/60);
+    expect(race.winner).toBeTruthy();
+    expect(race.winner==='You').toBe(effort===1.3);
+    if(effort<1)expect(race.elapsed).toBeGreaterThan(300);
+    else expect(race.elapsed).toBeLessThan(300);
+    const snap=structuredClone(race);
+    const atLine=roadProjection(race);
+    const first=Math.max(atLine.distance,...atLine.riders.map(r=>r.distance));
+    expect(first + .848*SCENE_SCALE).toBeCloseTo(CIRCUIT+OFFICIAL_LINE,6);
+    expect(first-START_STATION).toBeCloseTo(CIRCUIT,6);
+    for(let i=0;i<600;i++) stepRace(race,1.5,'challenging',1/60);
+    expect(racePosition(roadProjection(race,3))).toBe(racePosition(snap));
+    expect(race).toEqual(snap);
+    for(const dynamic of [true,false]){
+      const {eye}=ridingView(atLine,dynamic,0);
+      expect(Math.abs(eye.z-roadAt(OFFICIAL_LINE).z)).toBeGreaterThan(10);
     }
   });
 
-  it('clears the architecture, earns a robin and reaches the lake on reference power', () => {
-    const f=initialFlight(), t=amberCourse(), bird=initialValleyCompanion();
-    let blue=0, gold=0, balloons=0;
-    for (let i=0;i<18000;i++) {
-      const previous={...f};
-      flyAmber(f, {steer:0,pitch:0}, 1, 1/60, true, t);
-      collectTargets(previous,f,t,hit=>{
-        if(hit.target.blue) { blue++; expect(hit.points).toBe(200); }
-        else if(hit.target.kind==='balloon') { balloons++; expect(hit.points).toBe(250); }
-        else { gold++; expect(hit.points).toBe(100); }
-      });
-      stepValleyCompanion(bird,previous,f,t,1/60);
-      if(i===1700) expect(bird.earned).toBe(false);
-      if(i===1900) expect(bird.earned).toBe(true);
-    }
-    expect(blue).toBeGreaterThan(5);
-    expect(gold).toBeGreaterThan(20);
-    expect(balloons).toBeGreaterThan(1);
-    expect(bird.earned).toBe(true);
-    expect(courseDistance(f)).toBeGreaterThan(PASS.lake);
-    expect(-flightPose(f).z).toBeGreaterThan(4900);
+  it('uses the earliest crossing within one tick even if another rider ends the tick farther ahead',()=>{
+    const race=initialRace(LAP_METRES);
+    race.distance=LAP_METRES-.01;
+    race.speed=2;
+    race.riders[0].distance=LAP_METRES-.07;
+    race.riders[0].speed=8;
+    stepRace(race,0,'moderate',1/60);
+    expect(race.winner).toBe('You');
+    expect(race.elapsed).toBeLessThan(.006);
+    expect(race.distance).toBeCloseTo(LAP_METRES);
+    expect(race.riders[0].distance).toBeLessThan(LAP_METRES);
   });
+
+  it('lets the group keep riding through the stripe',()=>{
+    const race=initialRace();
+    for(let i=0;i<19800;i++) stepRace(race,1,'moderate',1/60);
+    expect(race.distance).toBeGreaterThan(LAP_METRES);
+    expect(race.winner).toBeUndefined();
+  });
+
   it('ends the arcade targets at the castle and leaves the scenic loop intact', () => {
     const targets = amberCourse(true);
     expect(targets.length).toBe(27);

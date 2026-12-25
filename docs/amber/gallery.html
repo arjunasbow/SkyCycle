@@ -54,10 +54,11 @@ a{color:inherit}
 </figcaption>
 </figure>
 <div id="strip" aria-label="Choose a frame"></div>
-<footer>Local WebGL captures at High detail with simulated reference effort. The two overlooks use independent cameras. <a href="journal.md">Studio journal</a></footer>
+<footer>Local WebGL captures at High detail with simulated reference effort. The two overlooks and the pilot’s portrait use independent cameras. <a href="journal.md">Studio journal</a></footer>
 <script>
 const sky=[
- [0,'Wiesenau flying field','The hangar carries the winged wheel. The bicycle has a pair of braced linen wings.'],
+ [0,'Wiesenau flying field','The pilot sets out in a leather flying cap and red scarf, with linen wings beneath the saddle.'],
+ [-5,'The Wiesenau pilot','Brass goggles, sheepskin cuffs and a red silk scarf for the crossing.'],
  [51,'Mühlbrücke','A low passage under the mill bridge. The blue ring here is worth 200 points.'],
  [-1,'Marienfels from the river','The abbey’s blue tower stands between the busy quay and the terraces.'],
  [65,'The abbey landing','The paddle steamer heads upstream past Marienfels.'],
@@ -78,21 +79,22 @@ const race=[
  [0,'Market square','The peloton sets out beneath the clock tower.'],
  [7,'The south gate','The road leads past the abbey and out through the gate.'],
  [77,'The flying field','The hangar and the pasture seen from the road.'],
- [112,'Fuchsenwald','The peloton enters the beech woods.'],
- [188,'The crossing','The winged bicycle sweeps over the long bridge.'],
+ [113.5,'Fuchsenwald','Look for two foxes in the clearing on the left as the road bends.'],
+ [187,'The crossing','The winged bicycle sweeps over the long bridge.'],
  [216,'Below the viaduct','The same railway, seen from the climb.'],
  [237,'The wine terraces','Stone retaining walls follow the turn above town.'],
- [304,'Back in Marienfels','Race positions are set at five minutes. The riders return in finishing order.'],
- [306.7,'Across the line','The procession leaves the recorded distance and ranking unchanged.']
+ [295,'Back in Marienfels','The riders sprint for the same chequered line where they started the lap.'],
+ [297.7,'Across the line','The first front wheel over the stripe wins. The clock and all six places freeze at that instant.']
 ].map(r=>['race',...r]);
-const views={sky,race,compare:[sky[0],sky[3],sky[8],race[0],race[4],race[8]]};
+const views={sky,race,compare:[sky[0],sky[4],sky[9],race[0],race[4],race[8]]};
 const el=id=>document.getElementById(id);
 let view='sky',index=0,old=false;
+function earlierTime(t){return t===297.7?299:t===187?188:t;}
 function file([id,t],prior=false){
- return 'frames/'+id+(prior?'-old':'')+'-'+(prior&&t===306.7?299:t)+'.webp';
+ return 'frames/'+id+(prior?'-old':'')+'-'+(prior?earlierTime(t):t)+'.webp';
 }
 function time(t){
- return t<0?'Overlook':Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+ return t===-5?'Portrait':t<0?'Overlook':Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 }
 function display(i,prior=false){
  const rows=views[view];
@@ -100,10 +102,10 @@ function display(i,prior=false){
  old=prior;
  const row=rows[index], [id,t,title,note]=row;
  el('photo').src=file(row,old);
- el('photo').alt=old?'Earlier '+(id==='sky'?'flight':'road ride')+' at '+time(t===306.7?299:t):title;
+ el('photo').alt=old?'Earlier '+(id==='sky'?'flight':'road ride')+' at '+time(earlierTime(t)):title;
  el('title').textContent=old?'Earlier '+(id==='sky'?'flight':'road ride'):title;
- el('where').textContent=(old?'Original':id==='sky'?'Flight':'Road')+'   /   '+time(old&&t===306.7?299:t)+'   ·   '+(index+1)+' of '+rows.length;
- el('caption').textContent=old?(t===306.7?'The previous race brought the banner to the rider at the end of the timer.':'The earlier route at the same elapsed time and effort.'):note;
+ el('where').textContent=(old?'Original':id==='sky'?'Flight':'Road')+'   /   '+time(old?earlierTime(t):t)+'   ·   '+(index+1)+' of '+rows.length;
+ el('caption').textContent=old?(t===297.7?'The previous race brought the banner to the rider at the end of the timer.':'The earlier route at the same reference effort.'):note;
  el('switch').hidden=!views.compare.includes(row);
  el('switch').textContent=old?'Show Amber Valley':'Show earlier ride';
  Array.from(el('strip').children).forEach((b,j)=>b.setAttribute('aria-pressed',j===index));

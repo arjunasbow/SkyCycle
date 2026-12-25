@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright, expect
 
 parser=argparse.ArgumentParser()
 parser.add_argument('--port',type=int,default=5194)
-parser.add_argument('--case',choices=['summit','lake','race','group','scenic','switch','all'],default='all')
+parser.add_argument('--case',choices=['summit','lake','race','win','group','scenic','switch','all'],default='all')
 parser.add_argument('--live',action='store_true')
 parser.add_argument('--webkit',action='store_true')
 parser.add_argument('--webgl',action='store_true')
@@ -25,7 +25,7 @@ options=parser.parse_args()
 out=Path('.local/amber')/options.label
 out.mkdir(parents=True,exist_ok=True)
 width,height=map(int,options.size.split('x'))
-cases=['summit','lake','race','group','scenic','switch'] if options.case=='all' else [options.case]
+cases=['summit','lake','race','win','group','scenic','switch'] if options.case=='all' else [options.case]
 if options.live: assert set(cases).issubset({'summit','lake','race'})
 
 def stepped(route):
@@ -87,13 +87,13 @@ def trial(page,label):
     def settings():
         click('Settings')
         expect(page.get_by_role('region',name='Flight settings')).to_be_visible()
-    road=label in ['race','group']
+    road=label in ['race','win','group']
     unlimited=label in ['scenic','group']
     world='road' if road else 'valley'
     quiet=label in ('lake','group')
     quality='low' if label=='lake' else 'medium' if unlimited or width<1000 else 'high'
     # The slower clean run must win. Extra power cannot buy a missed target.
-    watts=36 if label=='lake' else 50 if label=='summit' else 45
+    watts=30 if label=='win' else 36 if label=='lake' else 50 if label=='summit' else 45
     canvas=page.locator('.scene-host canvas')
     menu=page.locator('.ride-menu')
     hud=page.locator('.flight-hud')
@@ -139,7 +139,7 @@ def trial(page,label):
         print(perf,flush=True)
         Path(f'{name}-live.json').write_text(json.dumps(perf,indent=2))
     else:
-        expect(hud.locator('strong').last).to_have_text('00:00' if unlimited else '05:00')
+        expect(hud.locator('strong').last).to_have_text('00:00' if unlimited or road else '05:00')
         capture('start')
         if label=='switch':
             progress(page,41)
@@ -164,7 +164,7 @@ def trial(page,label):
             print('world switching OK',flush=True)
             return
         elapsed=0
-        for t in ([7,76,121,188,216,237,281,298] if road else [4,52,65,91,121,177,221,267,298]):
+        for t in ([7,76,112,121,188,216,237,241] if label=='win' else [7,76,112,121,188,216,237,281,289] if label=='race' else [7,76,121,188,216,237,281,298] if road else [4,52,65,91,121,177,221,267,298]):
             if t==121: t+=.4
             progress(page,t-elapsed)
             elapsed=t
@@ -199,36 +199,41 @@ def trial(page,label):
             assert not errors,errors[:2]
             print('unlimited OK',label,flush=True)
             return
-        progress(page,2.14)
+        progress(page,4 if label=='win' else 6 if road else 2.14)
     expect(page.locator('.amber-hold')).to_have_count(1)
     expect(menu).to_have_count(0)
     saved=records(page)
     assert len(saved)==1
     entry=saved[0]
     assert entry['world']==world and entry['simulated'] and entry['mode']=='arcade'
-    assert entry['status']=='completed' and abs(entry['seconds']-300)<.02 and abs(entry['activeSeconds']-300)<.02
+    assert entry['status']=='completed' and abs(entry['activeSeconds']-entry['seconds'])<.02
+    if not road:assert abs(entry['seconds']-300)<.02
     assert abs(entry['wattSeconds']/entry['seconds']-45)<.01 and entry['maxCadence']==80
-    if road:
-        assert 1<=entry['position']<=6 and 1900<entry['metres']<2000
+    if label=='win':
+        assert entry['position']==1 and entry['raceWinner']=='You'
+        assert 244<entry['seconds']<245 and abs(entry['metres']-1943.09)<.02
+    elif road:
+        assert entry['position']==6 and entry['raceWinner']=='Maya'
+        assert 294<entry['seconds']<295 and 1912<entry['metres']<1913
     else:
         assert entry['score']>=100*entry['rings']+250*entry['balloons']
         if label=='summit':assert entry['rings']+entry['balloons']==27 and entry['balloons']>=1
     if not options.live:
-        hold=10.5 if road else 28 if label=='summit' else 14
-        late=6 if road else hold-2
+        hold=3.8 if road else 28 if label=='summit' else 14
+        late=1.5 if road else hold-2
         progress(page,late,'coda')
         expect(menu).to_have_count(0)
         capture('coda')
         progress(page,hold-late+.1,'coda')
-    expect(menu).to_contain_text('05:00',timeout=46000)
-    expect(menu).to_contain_text('Marienfels' if road else 'Above the clouds' if label=='summit' else 'Ride complete')
+    expect(menu).to_contain_text('04:04' if label=='win' else '04:54' if road else '05:00',timeout=46000)
+    expect(menu).to_contain_text('You win!' if label=='win' else 'Maya wins' if road else 'The way home' if label=='summit' else 'Ride complete')
     expect(menu).to_contain_text(f"Place {entry['position']} of 6" if road else f"{entry['score']} points")
     assert saved==records(page)
     capture('result')
     print(label,menu.inner_text().replace('\n',' '),flush=True)
     if not options.live:
         launch('Ride again')
-        expect(hud.locator('strong').last).to_have_text('05:00')
+        expect(hud.locator('strong').last).to_have_text('00:00' if road else '05:00')
         if not road:expect(hud).to_contain_text('0/27')
         progress(page,7)
         click('Pause')

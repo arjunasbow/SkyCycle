@@ -65,7 +65,7 @@ with sync_playwright() as pw:
       const gl=gpu?null:r.getContext(), ext=gl?.getExtension('WEBGL_debug_renderer_info');
       let f,race,bird,tick=-1,last=0;
       const reset=()=>{
-        f=F.initialFlight();race=R.initialRace();bird=B.initialValleyCompanion();tick=0;
+        f=F.initialFlight();race=R.initialRace(road&&!baseline&&!scenic?A.LAP_METRES:undefined);bird=B.initialValleyCompanion();tick=0;
         w.resetTargets();last=0;
       };
       reset();
@@ -82,11 +82,11 @@ with sync_playwright() as pw:
       }
       function set(t){
         if(t<last)reset();
-        const coda=t>300&&t<330&&!baseline&&!scenic?t-300:0,goal=Math.round((t-coda)*60);
+        let coda=!road&&t>300&&t<330&&!baseline&&!scenic?t-300:0,goal=Math.round((t-coda)*60);
         let hit=-1;
         while(tick<goal){
           if(road){
-            R.stepRace(race,effort,'moderate',1/60,!scenic&&t<=330);
+            R.stepRace(race,effort,'moderate',1/60,baseline&&!scenic&&t<=330);
             if(baseline)R.racePose(race,f);else A.roadPose(f,race);
           }else{
             const prev={...f};
@@ -98,6 +98,7 @@ with sync_playwright() as pw:
           }
           tick++;
         }
+        if(road&&race.winner)coda=Math.min(A.RACE_CODA,Math.max(0,t-race.elapsed));
         const dt=Math.max(.001,Math.min(.1,t-last));
         last=t;
         if(hit>=0)w.celebrate(hit);
@@ -119,10 +120,10 @@ with sync_playwright() as pw:
         const veil=set(t);
         if(t>=0)w.bike.visible=true;
         if(t<0){
-          const vantage=t===-1?[-144,48,-986,155,33,-992]:t===-2?[-235,173,-2671,156,159,-3012]:
+          const vantage=t===-5?[-327.7,13.8,323.3,-320,12.25,329.4]:t===-1?[-144,48,-986,155,33,-992]:t===-2?[-235,173,-2671,156,159,-3012]:
              t===-3?[-24,41,-1270,5,7,-1460]:[-57,141,-782,187,17,-1011];
           cam.position.set(...vantage.slice(0,3));cam.lookAt(...vantage.slice(3));cam.fov=47;cam.updateProjectionMatrix();
-          w.bike.visible=false;
+          w.bike.visible=t===-5;
           w.targetObjects.forEach(o=>o.visible=false);
         }
         byName.clear();

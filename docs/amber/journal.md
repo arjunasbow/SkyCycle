@@ -108,6 +108,16 @@ The [gallery](gallery.html) compares the earlier procedural worlds, still availa
 - Ten short WebGL samples on the desktop Radeon 780M at 844 × 390, Medium, showed 7.0–7.1 ms at the 95th percentile between browser frame callbacks. These samples cover the bridge, village, castle, falls, lake, airship and finish. The simulation runs at 60 Hz.
 - Windows Playwright WebKit passed the timed flight and race. Page screenshots sometimes lost the canvas layer after adaptive resizing, also reproduced with a plain WebGL canvas. Direct reads of the WebGL buffer still showed the village, climb and race finish. Verify on a physical display before drawing conclusions about iOS.
 
+### The way home and the Marienfels finish
+
+The Edwardian flyer wears a leather cap, brass goggles, a shearling-trimmed coat, gauntlets and boots. The scarf trails from the collar in two strips. Reduced effects holds the cloth still. The same pilot passes over the bridge during the road ride. After the earned flight through cloud the last screen reads **The way home**.
+
+Two foxes stand just off the left verge in a small opening in Fuchsenwald. The [gallery](gallery.html) catches the pair at 1:53 and includes a portrait of the pilot.
+
+All six riders now start level. One circuit brings them back to Marienfels after about 1.94 km. When two wheels cross within a single simulation step, the game calculates which crossed first and records everyone's position at that instant. The finish camera follows the riders for another 3.8 seconds with the diary closed.
+
+Local checks covered a player win at 4:04 and Maya winning at 4:54 with the player in sixth. In both accelerated Edge runs the result and diary agreed through the finish shot and replay. WebGPU also covered both flight endings, unlimited rides and switching worlds. WebGL repeated the ascent and Maya’s win at 844 × 390. The unit tests include races lasting longer than five minutes and two arrivals within a single step.
+
 ### Outstanding hardware checks
 
 - [ ] Run both rides on iPhone with Bluefy, including rotation, full screen and the mirrored display.

@@ -79,6 +79,39 @@ function rails(scene:T.Scene,quality:Quality) {
   rail.mesh(scene,quality,'Chestnut split rails',305);
 }
 
+// Two foxes in the sun break. Model the brush and white tip separately
+// from the body so their silhouettes read from a moving bicycle.
+function foxes(scene:T.Scene,colour:T.Material) {
+  const b=new RoadArt();
+  const russet=0xc25b21, dark=0x422a22, mask=0xf5dfb9;
+  for(const [d,offset,yaw,size,alert] of [[1151,-12.1,-1.15,1.63,1],[1158,-11.6,1.12,1.29,0]]) {
+    const p=roadAt(d,offset), start=b.count;
+    const h=alert?.56:.26;
+    b.ball(0,.35,0,.139,.158,.361,russet,10,7);
+    b.ball(0,.285,-.13,.124,.108,.19,mask);
+    b.tube([0,.36,-.16],[0,h,-.36],.148,russet,.11);
+    b.ball(0,h,-.36,.147,.132,.16,russet,10,7);
+    b.tube([0,h-.022,-.411],[0,h-.068,-.61],.104,mask,.029);
+    b.ball(0,h-.052,-.602,.038,.03,.039,dark);
+    for(const s of [-1,1]){
+      b.tube([s*.085,h+.067,-.355],[s*.12,h+.25,-.345],.078,dark,.002,5);
+      b.tube([s*.086,h+.064,-.38],[s*.12,h+.225,-.36],.076,russet,.002,5);
+      b.ball(s*.082,h+.018,-.489,.022,.021,.022,dark);
+      for(const end of [-1,1]){
+        const z=end*.215+s*.043;
+        b.tube([s*.072,.34,z],[s*.087,.163,z+.03],end===1?.085:.053,russet,.042);
+        b.tube([s*.087,.173,z+.03],[s*.09,-.02,z],.042,dark,.024);
+        b.ball(s*.09,.026,z-.02,.036,.035,.071,dark);
+      }
+    }
+    b.tube([0,.37,.242],[.084,.225,.59],.063,russet,.122,9);
+    b.tube([.084,.225,.59],[.19,.18,.806],.122,russet,.084,9);
+    b.tube([.19,.18,.806],[.239,.204,.96],.084,mask,.005,9);
+    b.place(start,p.x,surface(p.x,p.z),p.z,yaw,size);
+  }
+  b.add(scene,colour,'Fuchsenwald • foxes',115);
+}
+
 function drainage(scene:T.Scene,colour:T.Material){
   const gutter=new Batch(),round=new RoadArt();
   for(const side of [-1,1]) {
@@ -117,6 +150,7 @@ export function verge(scene:T.Scene,quality:Quality,road:boolean,paint:Paint,
   rails(scene,quality);
   if(!road)return;
   drainage(scene,colour);
+  foxes(scene,colour);
   const canopy=leaves(paint,.44);
   for(let start=148;start<CIRCUIT-165;start+=292) {
     const layer=new Batch(),rng=seeded(start+48);
@@ -124,6 +158,7 @@ export function verge(scene:T.Scene,quality:Quality,road:boolean,paint:Paint,
       if(nearWater(d)||noPost(d))continue;
       const side=rng()<.5?1:-1;
       if(noise(d*.068,side*.6)>.46)continue;
+      if(side<0 && d>1140 && d<1161)continue;
       const edge=roadAt(d,side*(8.9+rng()*1.9));
       const size=.53+rng()*(d>1070&&d<1580?.46:.77);
       blossom(layer,edge.x,edge.z,rng,size);

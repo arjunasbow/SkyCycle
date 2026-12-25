@@ -6,12 +6,13 @@ import type { ValleyCompanionState } from '../valley-companion';
 import { addValleyWildlife } from '../valley-wildlife';
 import { flightLine, flypast } from './course';
 import { bell, ease, mix, roadAt } from './geography';
+import { dressAviator } from './aviator';
 import { Batch } from './paint';
 import type { AirFrame } from './view';
 
 function propellerBike(scene:T.Scene,quality:Quality) {
   const bike=new T.Group();
-  const wheels=upgradeRoadBike(bike,quality);
+  const wheels=upgradeRoadBike(bike,quality,true);
   const rig=createDetailedCyclingRig(bike);
   bike.name='The Wiesenau Flyer';
   bike.scale.setScalar(1.82);
@@ -22,6 +23,7 @@ function propellerBike(scene:T.Scene,quality:Quality) {
   rotor.name='Walnut propeller';
   rotor.position.set(0,1.52,-2.04);
   const brass=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.43,metalness:.15});
+  const scarf=dressAviator(bike,brass);
   const body=new Batch(),prop=new Batch();
   const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z);
   body.rod(v(0,1.48,-.83),v(0,1.51,-2),.069,0xc69b53,.086,9);
@@ -66,6 +68,7 @@ function propellerBike(scene:T.Scene,quality:Quality) {
   prop.mesh(rotor,brass,'Propeller blades',false);
   return {bike,wheels,propeller:rotor,reset:rig.reset,update(dt:number,cadence:number,thrust:number,reduced:boolean) {
     rig.update(cadence,dt);
+    scarf(dt,thrust,reduced);
     rotor.rotation.z+=dt*(reduced ? 4 : 7+thrust*24);
     for(const wheel of wheels)wheel.parent!.rotation.z-=dt*thrust*6;
   }};

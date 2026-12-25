@@ -1,8 +1,8 @@
 # SkyCycle
 
-**Road race:** choose **Road** from the **World** menu, choose **Road race** (five minutes) or **Group ride** (unlimited), then choose a Gentle, Moderate or Challenging pack. Five fictional riders have coloured jerseys and seeded, varying surges and recoveries. At the default 50 W comfortable-power reference and 1× gain, a steady 50 W keeps you competitive on Moderate; a modest increase improves your position. Cadence-only input uses the existing cadence reference. Steering is automatic and tilt is ignored on the road. Speed responds smoothly to effort and decays promptly when cadence/data stops. The HUD shows speed, distance, position, rider gaps and optional effort prompts. Rivals make small bounded pace adjustments when separated, without teleporting or matching live player power. The timed race ranks total distance at five minutes, followed by a short procession across the line in Marienfels in finishing order. Unlimited rides repeat the scenery while retaining total distance and rider gaps. Pack pace can also be changed in Settings while paused. This is an arcade race, without drafting, collision penalties, real-world speed claims or resistance writes. iPhone layout and performance still need real-device validation.
+Choose **Road** from the **World** menu for a **Road race** (one lap, about 1.94 km) or an unlimited **Group ride**. Choose a Gentle, Moderate or Challenging pack. All six racers start level in Marienfels. The first front wheel back across the chequered line wins. That instant fixes all six places, elapsed time and your recorded distance. The finish camera follows the riders for a few more seconds. Group rides keep counting distance across laps. You can change the pace in Settings while paused.
 
-**Above the Wachau** is the Valley flight. Clear all 27 rings and balloons by the castle exit to earn the climb through the clouds. A blue ring is worth 200 points, a gold ring 100 and a balloon 250. Your average power does not determine the ending. The last part of the five-minute ride is a glide past Silberfall to St. Leonhard am Spiegelsee. The score and diary close at five minutes. Riders who missed a target follow the lakeshore. The unlimited Scenic ride continues round the lake and back, with optional side balloons. See the [interactive gallery](docs/amber/gallery.html) and [studio journal](docs/amber/journal.md).
+**Above the Wachau** is the Valley flight. Clear all 27 rings and balloons by the castle exit to earn the climb through the clouds and the ending **The way home**. A blue ring is worth 200 points, a gold ring 100 and a balloon 250. Your average power does not determine the ending. The last part of the five-minute ride is a glide past Silberfall to St. Leonhard am Spiegelsee. The score and diary close at five minutes. Riders who missed a target follow the lakeshore. The unlimited Scenic ride continues round the lake and back, with optional side balloons. See the [interactive gallery](docs/amber/gallery.html) and [studio journal](docs/amber/journal.md).
 
 Choose **Valley** or **Space** from the **World** menu to switch between Amber Valley and Starlight Reach. Switching worlds returns to the launch screen and starts a fresh ride; your choice is saved on this browser. Space replaces the bike's front rotor with twin rear rocket thrusters and blue exhaust that grows with pedalling effort. Space has procedural spiral galaxies, ringed planets and moons, background asteroids and a comet flyby every 35 seconds. Space has its own repeating target course, with the same exercise calibration and five-minute or unlimited modes. Space deliberately retains the responsive arcade ascent/descent model rather than simulating orbital physics. The scenery uses local procedural assets.
 
@@ -199,7 +199,9 @@ Automated validation: 63 tests pass, including deterministic instance transforms
 
 Browser visual inspection and live FPS/GPU-memory measurements remain unverified: the browser host was unavailable, and Windows computer use stopped because it could not reliably establish the active browser URL. No iPhone, Bluefy, YESOUL or mirrored-display testing was available. A stable 60 FPS is a target, not a measured result. Before relying on Enhanced for long rides, check all three tiers on the actual phone, ride the full course, and compare renderer counts after repeated Classic/Enhanced/Space/Road switches. Low omits flowers and uses fewer terrain samples and trees; distant details use visibility cutoffs. Clouds use opaque smooth geometry rather than volumetrics; water uses surface patterns rather than reflections. Waterfalls, realtime shadows and dynamic reflections are intentionally omitted to keep the render workload bounded.
 
-## Road Race 2.0
+## Road Race 2.0 (earlier prototype)
+
+These notes describe the former timed course. The current Amber Valley race uses the Marienfels lap described above.
 
 The Road world now uses a lower, closer chase camera, densely spaced fences and reflectors, roadside bushes and mixed trees, pavement grain/patches and inexpensive canopy-shadow patterns. Thirteen spatial chunks form a periodic 2,600 m route through rolling hills, forest corridors, chalet clusters and a stream bridge. Chunks recycle behind the camera or beyond distance haze; camera coordinates shift with the lap origin without resetting camera smoothing. Smaller road-only bicycle models make passing lines and road proportions more convincing. Valley and Space keep their existing scale and animation.
 
@@ -283,7 +285,7 @@ Validation: 102 tests pass, including seed-head opening and clearance, seed posi
 
 ## Cinematic Road Race
 
-Choose **Road** from the **World** menu to ride the Cinematic course. It supports both the five-minute Road race and the unlimited Group ride.
+Choose **Road** from the **World** menu to ride the Cinematic course. It supports both the one-lap Road race and the unlimited Group ride.
 
 The package adds:
 

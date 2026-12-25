@@ -72,6 +72,10 @@ export function alongFlight(x:number,z:number,top:number,pad=21){
   return flights.get(Math.floor(-z/40))?.some(p=>Math.abs(p.x-x)<pad && p.y<top+8)??false;
 }
 
+const glade = roadAt(1151,-17);
+function inGlade(x:number,z:number) {
+  return ((x-glade.x)/14)**2 + ((z-glade.z)/21)**2 < 1;
+}
 function reserve(x:number,u:number) {
   return region(x,u,180,1020,66,169,6) || region(x,u,330,1080,26,26,8)
     || region(x,u,161,2987,67,125,1) || region(x,u,264,1810,232,26,1)
@@ -96,7 +100,7 @@ export function woodland(scene:T.Scene,quality:Quality,paint:Paint) {
       const probability=local(),kind=local(),variation=local(),ang=local()*6.28;
       if(u>4527&&u<5068&&d<63&&d>8&&side<0)continue;
       if(u>4760&&u<5790&&d<49&&d>16&&side>0)continue;
-      if(reserve(x,u)||roadGap(x,z)<13.3) continue;
+      if(inGlade(x,z)||reserve(x,u)||roadGap(x,z)<13.3) continue;
       const y=surface(x,z);
       if(y<.3||y>476)continue;
       const margin=bell(d,8,7,23);
@@ -133,9 +137,10 @@ export function woodland(scene:T.Scene,quality:Quality,paint:Paint) {
         const sign=rand()>.5?1:-1;
         const p=roadAt(d,sign*(11.7+rand()*4));
         const h=14+rand()*11;
-        planted(forest,trunks,p.x,p.z,h,h*(.78+rand()*.36),new T.Color(colors[Math.floor(rand()*5)]),Math.floor(1991+d));
+        const w=h*(.78+rand()*.36),tint=new T.Color(colors[Math.floor(rand()*5)]);
+        if(!inGlade(p.x,p.z))planted(forest,trunks,p.x,p.z,h,w,tint,Math.floor(1991+d));
         const q=roadAt(d+3,-sign*(12.5+rand()*5));
-        if(rand()<.74)planted(forest,trunks,q.x,q.z,h*.9,h*.82,new T.Color(0xd0d5b9),Math.floor(497+d));
+        if(rand()<.74&&!inGlade(q.x,q.z))planted(forest,trunks,q.x,q.z,h*.9,h*.82,new T.Color(0xd0d5b9),Math.floor(497+d));
       }
     }
     hillside(grove,start,low);

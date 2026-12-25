@@ -15,7 +15,7 @@ function mergeStaticParts(parent:THREE.Group,keep:(mesh:THREE.Mesh)=>boolean) {
   const retained=new Set<THREE.BufferGeometry>();parent.traverse(object=>{if(object instanceof THREE.Mesh)retained.add(object.geometry);});old.forEach(geometry=>{if(!retained.has(geometry))geometry.dispose();});
 }
 /** Replace the unuploaded prototype bike with a shared, detailed road bicycle. */
-export function upgradeRoadBike(bike: THREE.Group, quality: Quality) {
+export function upgradeRoadBike(bike: THREE.Group, quality: Quality, aviator = false) {
   const oldGeometry = new Set<THREE.BufferGeometry>(), oldMaterials = new Set<THREE.Material>();
   bike.traverse(object => { if (object instanceof THREE.Mesh) { oldGeometry.add(object.geometry); for (const mat of Array.isArray(object.material) ? object.material : [object.material]) oldMaterials.add(mat); } });
   bike.clear(); oldGeometry.forEach(g => g.dispose()); oldMaterials.forEach(m => m.dispose());
@@ -61,10 +61,10 @@ export function upgradeRoadBike(bike: THREE.Group, quality: Quality) {
   const bottleCap=new THREE.Mesh(sphere,rubber);bottleCap.position.set(0,1.33,-.29);bottleCap.scale.set(.06,.04,.06);bike.add(bottleCap);
   const cable=new THREE.CatmullRomCurve3([new THREE.Vector3(.3,1.94,-.87),new THREE.Vector3(.16,1.6,-1),new THREE.Vector3(0,1.36,-.83)]);
   bike.add(new THREE.Mesh(new THREE.TubeGeometry(cable,16,.008,4,false),rubber));
-  addTunnelRider(bike,quality);
+  addTunnelRider(bike,quality,aviator);
   const shadow=new THREE.Mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({color:0x182c32,transparent:true,opacity:.16,depthWrite:false}));
   shadow.name='bike-contact-shadow';shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.03,0);shadow.scale.set(.65,1.65,1);bike.add(shadow);
-  bike.userData.components=['spoked-wheels','drop-handlebar','bicycle-chain','water-bottle','segmented-helmet'];
+  bike.userData.components=['spoked-wheels','drop-handlebar','bicycle-chain','water-bottle',aviator?'leather-cap':'segmented-helmet'];
   const riderRoot=bike.getObjectByName('detailed-tunnel-rider') as THREE.Group;
   mergeStaticParts(riderRoot,mesh=>/^rider-(thigh|shin|knee|shoe|pedal|crank|helmet|torso)/.test(mesh.name));
   mergeStaticParts(bike,mesh=>mesh.name==='bike-contact-shadow'||mesh.name==='chainring');
