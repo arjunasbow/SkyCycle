@@ -2,6 +2,7 @@ import { daylightGeometry } from './daylight';
 import * as THREE from 'three';
 import { AdaptiveResolution, graphicsPixelCap, type GraphicsMode } from './graphics-settings';
 import type { Quality, Environment } from './world';
+import type { AmberRenderer } from './amber/render';
 export interface Graphics {
   renderer: THREE.WebGLRenderer | import('three/webgpu').WebGPURenderer;
   label: string;
@@ -31,8 +32,16 @@ export async function createGraphics(mode: GraphicsMode, quality: Quality, envir
   const sky = environment === 'road' ? new THREE.Mesh(daylightGeometry(), new THREE.MeshBasicMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, vertexColors: true
   })) : undefined;
+  let amber: AmberRenderer | undefined;
   return { renderer, label: 'WebGL', notice,
     async prepare(scene, camera, textures) {
+      amber = scene.userData.amber;
+      if (amber) {
+        const atlases = await textures;
+        atlases?.forEach(texture => renderer.initTexture(texture));
+        await amber.prepare(renderer, camera as THREE.PerspectiveCamera);
+        return;
+      }
       if (sky) scene.add(sky);
       if (egypt) {
         // Upload the painted courts before the clock starts, including in Explore.
@@ -41,10 +50,11 @@ export async function createGraphics(mode: GraphicsMode, quality: Quality, envir
       } else renderer.compile(scene, camera);
     },
     render(scene, camera, _elapsed, _reduced, dt) {
-      if (egypt && adaptive.sample(dt)) renderer.setPixelRatio(adaptive.ratio);
+      if ((egypt || amber) && adaptive.sample(dt)) renderer.setPixelRatio(adaptive.ratio);
+      if (amber) { amber.render(renderer,camera as THREE.PerspectiveCamera,_elapsed,_reduced); return; }
       sky?.position.copy(camera.position);
       renderer.render(scene, camera);
     },
-    dispose() { renderer.dispose(); }
+    dispose() { sky?.geometry.dispose(); sky?.material.dispose(); renderer.dispose(); }
   };
 }

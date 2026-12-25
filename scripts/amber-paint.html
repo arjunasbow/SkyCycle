@@ -1,0 +1,170 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Amber Valley · Light and foliage studies</title>
+<style>body{background:#234338;color:#f6e5bb;font:17px Georgia}canvas{display:block;width:min(100%,1080px)}button{margin:12px}</style>
+<script>
+/* Original offline painter. Open this file in a browser to regenerate the
+   local, mip-filtered Three textures. The game never needs these canvases. */
+let seed=47
+const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+const clamp=x=>Math.max(0,Math.min(x,1)), mix=(a,b,t)=>a+(b-a)*t
+const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
+function hash(x,y){
+  let n=Math.imul(x,39827)^Math.imul(y,1738067)
+  n=Math.imul(n^(n>>>13),17977619)
+  return ((n^(n>>>12))>>>0)/4294967296
+}
+function noise(x,y,period=0){
+  let i=Math.floor(x),j=Math.floor(y),a=smooth(0,1,x-i),b=smooth(0,1,y-j)
+  const k=period?(i+1)%period:i+1,l=period?(j+1)%period:j+1
+  if(period){i=i%period;j=j%period}
+  return mix(mix(hash(i,j),hash(k,j),a),mix(hash(i,l),hash(k,l),a),b)
+}
+function octaves(x,y,scale,n){
+  let a=.53,t=0
+  for(let i=0;i<n;i++){t+=noise(x*scale+711,y*scale+509)*a;scale*=2.12;a*=.5}
+  return t
+}
+function start(name,w,h,quality){
+  const c=document.createElement('canvas'), button=document.createElement('button')
+  c.width=w;c.height=h;c.id=name;c.dataset.quality=quality
+  button.textContent='Save '+name+'.webp'
+  button.onclick=()=>{const a=document.createElement('a');a.download=name+'.webp';a.href=c.toDataURL('image/webp',quality);a.click()}
+  document.body.append(button,c)
+  return c.getContext('2d',{willReadFrequently:true})
+}
+function sky(){
+  const w=3072,h=896,ctx=start('september',w,h,.935),im=ctx.createImageData(w,h)
+  const sun=[-.78,.62,.5],length=Math.hypot(...sun)
+  const tint=(a,b,t)=>a.map((v,k)=>mix(v,b[k],t))
+  const air=(v,p)=>{
+    const l=clamp(v),a=[201,222,230],b=[84,155,214],c=[37,101,175]
+    return tint(tint(a,b,1-Math.exp(-4.5*l)),c,smooth(.15,.98,l)*.94)
+  }
+  for(let y=0;y<h;y++){
+    const elevation=1.57079633-1.71*y/(h-1),v=Math.sin(elevation),r=Math.cos(elevation),base=air(v)
+    for(let i=0;i<w;i++){
+      const phi=2*Math.PI*i/(w-1), x=-Math.cos(phi)*r,z=Math.sin(phi)*r
+      const d=Math.sqrt(Math.max(0,2-2*(sun[0]*x+sun[1]*v+sun[2]*z)/length))
+      const illum=Math.pow(Math.max(0,1-d*.5),2)
+      const haze=.58*illum+.28*(1-smooth(.01,.39,v))
+      const u=x/(.13+Math.abs(v)),t=z/(.13+Math.abs(v))
+      const cirrus=octaves(u*.86+9,t*1.86+u*.36,2,6)
+      const f=octaves(u+37,t*1.1,1.48,8)+.14*(cirrus-.5)
+      const clouds=smooth(.52,.75,f)*(.5+.5*smooth(.28,.65,cirrus))
+      const edge=clamp(.24+1.9*(f-.5)+2.5*(noise(u*3.1+9,t*3.1+5)-.55))
+      const stratus=smooth(.49,.74,cirrus)
+      const amount=(clouds*.94+stratus*.27)*smooth(.01,.15,v)
+      const highlight=24*Math.exp(-d*2.7)+100*Math.exp(-d*10)+165*Math.exp(-d*25)+230*(1-smooth(.013,.016,d))
+      const grain=(rand()-.5)*1.75
+      for(let j=0;j<3;j++){
+        const sky=mix(base[j],[252,237,204][j],haze)
+        const cloud=mix([185,202,219][j],[255,253,244][j],edge)+8*stratus
+        im.data[(i+y*w)*4+j]=mix(sky,cloud,clamp(amount))+highlight*[1,.83,.57][j]+grain
+      }
+      im.data[(i+y*w)*4+3]=255
+    }
+  }
+  ctx.putImageData(im,0,0)
+}
+function surface(){
+  const w=768,g=start('heath',w,w,.89),im=g.createImageData(w,w)
+  for(let y=0;y<w;y++)for(let x=0;x<w;x++){
+    const layer=n=>noise(n*x/w,n*y/w,n)-.5
+    const a=layer(7),b=layer(15),c=layer(42),d=layer(137),e=layer(291)
+    const v=213+23*a+33*b+40*c+32*d+42*e+19*(rand()-.5)
+    im.data.set([Math.min(255,v+9*b),Math.min(255,v+4*c),Math.min(255,v-13*a),255],(y*w+x)*4)
+  }
+  g.putImageData(im,0,0)
+}
+function foliage(){
+  seed=7034
+  const w=1536,t=w/4,g=start('canopy',w,w,.915)
+  const disc=(x,y,r,s,col,a=0)=>{g.beginPath();g.ellipse(x,y,r,s,a,0,Math.PI*2);g.fillStyle=col;g.fill()}
+  const line=(x,y,u,v,r,col)=>{g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.strokeStyle=col;g.lineWidth=r;g.stroke()}
+  const ink=(r,g,b)=>'rgb('+Math.round(r)+','+Math.round(g)+','+Math.round(b)+')'
+  const leaf=(light)=>ink(130*light+5,158*light+8,78*light+16)
+  function spray(x,y,s,light,droop=0){
+    // Luminous, broken masses of leaves. Cool reflected sky beneath each spray.
+    for(let k=0;k<4;k++){
+      const j=rand()
+      disc(x+(j-.5)*s*1.25,y+rand()*.41*s,s*(.42+.44*rand()),s*(.33+.36*rand()),leaf(.53*light+.09))
+    }
+    for(let i=0;i<76;i++){
+      const a=i*2.3999,r=(.26+.89*rand())*s
+      const u=x+Math.sin(a)*r,v=y+.79*Math.cos(a)*r
+      const h=light*(.86+(x-u)*.13/s+(y-v)*.25/s+rand()*.49)
+      const b=s*(.038+.13*rand())
+      if(droop){
+        line(u,v,u+Math.sin(a)*4,v+droop*rand(),.9+rand()*1.7,leaf(.83*h))
+      } else disc(u,v,b*1.7,b,leaf(h),a)
+    }
+  }
+  function tree(i){
+    const fir=i>=4&&i<7, willow=i===3, broad=i===1||i===7
+    const bottom=378,top=16,base=fir?325:broad?264:288
+    const k=192+(rand()-.5)*23
+    line(192,bottom,k,top+125,10,'#604633')
+    line(188,bottom,k-3,top+115,3.8,'#956f44')
+    line(k,top+148,192,top+5,3.5,'#564532')
+    if(fir){
+      const size=[92,148,128][i-4]
+      for(let n=0;n<61;n++){
+        const t=1-n/61,x0=mix(192,k,t),y=mix(top,base,t)
+        const l=(n%2?-1:1)*size*t**.82*(.53+.47*rand())
+        const dy=24*rand()*t+9
+        line(x0,y,x0+l,y+dy,1.8*t+.75,'#454132')
+        for(let m=0;m<14;m++){
+          let f=m/14,z=x0+f*l,v=y+f*dy-12*Math.pow(f,3)+rand()*12
+          const a=.43+rand()*.3+.14*(1-t)+(l<0?.08:0)
+          for(let j=0;j<9;j++){
+            line(z-5+rand()*10,v+rand()*5,z-7+rand()*14,v+(rand()-.21)*24*t,rand()*3+1,leaf(a*(.45+rand()*.62)))
+          }
+        }
+      }
+      return
+    }
+    let limbs=[]
+    for(let m=0;m<19;m++){
+      const a=m*2.399, r=Math.sqrt((m+.8)/19),u=184+Math.sin(a)*r*(willow?116:108),v=151+Math.cos(a)*r*98
+      const b=mix(276,328,rand())
+      line(192,b,mix(192,u,.61),mix(b,v,.33),3+rand()*3.8,'#664c36')
+      line(mix(192,u,.61),mix(b,v,.33),u,v,1.5+rand()*1.9,'#765537')
+      limbs.push({u,v,r})
+    }
+    const blobs=[]
+    for(const {u,v,r} of limbs) for(let j=0;j<11;j++){
+      const x=u+(rand()-.5)*62,y=v+(rand()-.5)*61
+      const s=15+rand()*22
+      blobs.push({x,y,s,light:.48+(270-y)*.0018+(246-x)*.0013+rand()*.19+(.55-r)*.18})
+    }
+    blobs.sort((a,b)=>b.y-a.y)
+    for(const b of blobs)spray(b.x,b.y,b.s,b.light,willow?75:0)
+  }
+  for(let i=0;i<16;i++){
+    g.save()
+    g.translate(i%4*t,Math.floor(i/4)*t)
+    g.beginPath();g.rect(6,5,t-12,t-10);g.clip()
+    if(i<8)tree(i)
+    else if(i<12){
+      for(let j=0;j<124;j++){
+        const a=j*2.4,r=Math.sqrt(j/124),x=192+Math.sin(a)*142*r,y=(i===11?194:186)+Math.cos(a)*r*132
+        spray(x,y,17+rand()*28,.69+(210-x)*.00096+(211-y)*.0014+rand()*.28,i===10?43:0)
+      }
+    } else {
+      for(let j=0;j<350;j++){
+        const x=35+rand()*315,y=377-rand()*64,h=(78+rand()**1.8*204)*(.9+.15*Math.sin(x*.03))
+        const b=x+(rand()-.5)*73
+        line(x,y,b,y-h,1+rand()*4,leaf(.45+rand()*.58))
+        if(i!==12 && j%3===0){
+          const c=i===13?'#fff5b3':i===14?['#ec6760','#e44828','#fff4dc'][j%5%3]:['#968bdf','#ffdc56','#fffbea'][j%5%3]
+          for(let k=0;k<6;k++)disc(b+Math.sin(k*1.047)*6,y-h+Math.cos(k*1.047)*6,4.8,4,c)
+          disc(b,y-h,3,3,'#ec9a25')
+        }
+      }
+    }
+    g.restore()
+  }
+}
+</script>
+<body><h2>September light</h2><script>sky();surface();foliage()</script></body>

@@ -1,0 +1,75 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Amber Valley · stone and gneiss</title>
+<style>body { background:#283538;color:#fff;font-family:Georgia,serif } canvas { display:block;width:min(760px,95vw) }</style>
+<body>
+<script>
+// Original seamless texture studies. Save the two WebPs in src/game/amber/.
+// Coordinates repeat in metres via the UV projections of fortress-stone.ts.
+for (const name of ['ashlar','gneiss']) {
+  const ashlar = name === 'ashlar';
+  const n = ashlar ? 1024 : 512, mask = n - 1;
+  let seed = 287;
+  const rand = () => (seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296;
+  const canvas = document.createElement('canvas'), link = document.createElement('a');
+  canvas.id = name;
+  canvas.width = canvas.height = n;
+  const ctx = canvas.getContext('2d'), data = ctx.createImageData(n,n), pixels = data.data;
+  const field = new Float32Array(n * n);
+  for (let scale = 4; scale <= n; scale *= 2) {
+    const grid = Float32Array.from({ length: scale * scale }, () => rand() - .5);
+    const m = scale - 1, amp = Math.pow(4 / scale, .42);
+    for (let j = 0; j < n; j++) {
+      const row = j * scale / n, y = Math.floor(row), v = row - y;
+      const a = y * scale, b = ((y + 1) & m) * scale;
+      for (let i = 0; i < n; i++) {
+        const col = i * scale / n, x = Math.floor(col), u = col - x, next = (x + 1) & m;
+        field[j * n + i] += amp * (
+          (grid[a + x] * (1 - u) + grid[a + next] * u) * (1 - v) +
+          (grid[b + x] * (1 - u) + grid[b + next] * u) * v);
+      }
+    }
+  }
+  const mortar = new Float32Array(n * n), tint = new Float32Array(n * n);
+  for (let y = 0; ashlar && y < n;) {
+    const h = Math.min(n - y, Math.ceil(8 + rand() * 18));
+    const shift = Math.floor(rand() * n);
+    for (let x = 0; x < n;) {
+      const w = Math.min(n - x, Math.ceil(h * (.9 + rand() * 1.8)));
+      const split = h > 16 && rand() < .28 ? Math.round(h * .5) : -5;
+      const value = rand() * 2 - 1;
+      for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+        const edge = Math.min(r, h - 1 - r, c, w - 1 - c, Math.abs(split - r) * 2);
+        const corner = Math.min(r,h-r) + Math.min(c,w-c) < 3;
+        const k = (y + r) * n + ((x + c + shift) & mask);
+        mortar[k] = (edge < .6 || corner) ? -.85 : edge < 1.6 ? (r < 2 ? .31 : -.44) : 0;
+        tint[k] = r < split ? -.6 * value : value;
+      }
+      x += w;
+    }
+    y += h;
+  }
+  const at = (x, y) => field[(y & mask) * n + (x & mask)];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i, a = field[k], b = at(j * 2, i * 3);
+    const x = (i + Math.round(b * 4 + rand() * .96)) & mask;
+    const y = (j + Math.round((a + b * .72) * 6 + rand() * .73)) & mask;
+    const q = y * n + x;
+    const layer = at(i, j * 7 + i * 2 + Math.floor(a * n * .23));
+    const iron = ashlar ? tint[q] * 11 + a * 12 : layer * 19;
+    const lime = Math.min(1, Math.max(0, 3 * (a + .26 * b - .28)));
+    const joint = mortar[q] * 67 + tint[q] * 23;
+    const base = (ashlar ? 214 + joint * (1 - lime * .86) + 19 * a + 15 * b
+                          : 204 + 42 * a + 29 * b + 52 * layer) + (rand() - .5) * 31;
+    pixels[4 * k] = base + iron;
+    pixels[4 * k + 1] = base;
+    pixels[4 * k + 2] = base - iron;
+    pixels[4 * k + 3] = 255;
+  }
+  ctx.putImageData(data,0,0);
+  link.href = canvas.toDataURL('image/webp',.76);
+  link.textContent = link.download = 'fortress-' + name + '.webp';
+  link.style.color = '#edbe74';
+  document.body.append(link,canvas);
+}
+</script>

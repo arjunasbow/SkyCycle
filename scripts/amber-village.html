@@ -1,0 +1,362 @@
+<!doctype html>
+<meta charset="UTF-8">
+<title>Marienfels • hand-painted architecture atlas</title>
+<button onclick="save()">Download village.webp</button><br>
+<canvas id="paint" width="2048" height="1024" style="width:min(1536px,100%)"></canvas>
+<script>
+// Original decorative painting for the church, gate, inn and residential streets.
+// Open this file in a browser to regenerate src/game/amber/village.webp.
+// The rectangles have matching UV coordinates in village-masonry.ts.
+const canvas = document.querySelector('#paint'), c = canvas.getContext('2d')
+let seed = 19852
+const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+const dark='#323336', blue='#86baf0', lapis='#4c72a4', ink='#354151',
+  pearl='#fff9e8', silver='#d9e3ea', gold='#efba4b', copper='#a45b2f', chalk='#fff4d9'
+function rect(x,y,w,h,fill) { c.fillStyle=fill; c.fillRect(x,y,w,h) }
+function shape(sh,fill,stroke,width=1) {
+  const path = typeof sh==='string' ? new Path2D(sh) : sh
+  if(fill) { c.fillStyle=fill; c.fill(path) }
+  if(stroke) { c.strokeStyle=stroke; c.lineWidth=width; c.stroke(path) }
+}
+function orb(x,y,r,fill,stroke,w=1,h=r) {
+  const sh=new Path2D(); sh.ellipse(x,y,r,h,0,0,Math.PI*2); shape(sh,fill,stroke,w)
+}
+function local(x,y,scale,angle,fn) {
+  c.save(); c.translate(x,y); c.scale(scale,scale); c.rotate(angle); fn(); c.restore()
+}
+function clipped(sh,fn) { c.save(); c.clip(new Path2D(sh)); fn(); c.restore() }
+function label(x,y,font,title,col) {
+  c.font=font; c.fillStyle=col; c.textAlign='center'; c.fillText(title,x,y)
+}
+function wash(x,y,w,h,colours) {
+  const g=c.createLinearGradient(x,y,x+w,y+h)
+  colours.forEach((v,i)=>g.addColorStop(i/(colours.length-1),v))
+  return g
+}
+function panel(x,y,w,h,fill,fn) {
+  c.save(); c.translate(x,y); c.beginPath(); c.rect(0,0,w,h); c.clip()
+  rect(0,0,w,h,fill); fn()
+  c.restore()
+}
+function speckle(w,h,count,amount=6) {
+  for(let i=0;i<count;i++) {
+    const s=1+random()**3*amount
+    rect(random()*w,random()*h,s,1+s*random(),random()>.5?'#73493610':'#ffffff13')
+  }
+}
+function arch(x,y,r,h) {
+  return 'M'+(x-r)+' '+y+'v-'+(h-r)+'a'+r+' '+r+' 0 0 1 '+(r*2)+' 0v'+(h-r)+'Z'
+}
+function gilded(x,y,scale) {
+  local(x,y,scale,0,()=>{
+    shape('M0 -20Q18 -8 3 -2C5 -16 17 -13 18 -9Q20 -1 9 -2H-9Q-20 -1 -18 -9C-17 -13 -5 -16 -3 -2Q-18 -8 0 -20ZM-9 1Q0 24 9 1Z',gold,copper,1)
+    rect(-12,-2,24,3,pearl)
+  })
+}
+
+// Irregular rubble and river masonry. Bed joints are light in the sun, dark underneath.
+panel(0,0,512,256,'#918777',()=>{
+  let y=0
+  while(y<256) {
+    const h=12+random()*14
+    for(let x=-28;x<512;) {
+      const w=14+random()*38
+      c.save(); c.translate(x,y)
+      const f=173+Math.floor(random()*62), t=Math.round(random()*12)
+      shape('M1 4L5 1L'+(w-5)+' .5L'+(w-.6)+' 3L'+(w-2)+' '+(h-3)+'L'+(w*.5)+' '+(h-1)+'L3 '+(h-1.6)+'Z',
+        'rgb('+f+','+(f-3-t)+','+(f-7-t*1.35)+')','#79685978',1.25)
+      rect(4,1,w-9,1.3,'#fff5d88a'); rect(3,h-3,w-6,1.4,'#47423735')
+      for(let j=0;j<4;j++)orb(w*random(),h*random(),random()*3,'#78624520')
+      c.restore(); x+=w
+    }
+    y+=h
+  }
+  speckle(512,256,19000)
+})
+panel(512,0,512,256,'#716255',()=>{
+  for(let j=-1;j<27;j++)for(let i=-1;i<39;i++) {
+    local(14*i+7*(j&1),j*10,1,0,()=>{
+      const v=Math.floor(154+random()*79)
+      shape('M0 0H14V8C12 14 2 14 0 8Z','rgb('+v+','+(v-7)+','+(v-9)+')')
+      shape('M.5 0V8Q5 13 13 9',null,'#63585060',1.45)
+      rect(2,2,1.3,6,'#fff8df75')
+    })
+  }
+  speckle(512,256,11000,4)
+})
+panel(1024,0,512,256,'#abaa9e',()=>{
+  for(let j=-2;j<34;j++)for(let i=-2;i<39;i++) {
+    const x=14*i+7*(j&1), y=8*j+Math.cos(x*Math.PI/64)*3
+    local(x,y,1,Math.sin(x*Math.PI/64)*-.14,()=>{
+      const v=169+Math.floor(random()*58)
+      shape('M.5 1L12 .5L13.5 7L1 7.7Z','rgb('+v+','+(v-4)+','+(v-10)+')')
+      rect(1,1,11,1,'#fffaed64')
+    })
+  }
+  speckle(512,256,12000,4)
+})
+panel(1536,0,256,256,'#f3f2ea',()=>{
+  rect(0,0,256,256,wash(0,0,0,256,['#635d5565','#ffffff00','#ffffff00','#b6a48a20','#70554735']))
+  for(let i=0;i<580;i++)orb(random()*256,random()*256,2+random()*18,random()>.5?'#78654c08':'#ffffff13')
+  speckle(256,256,7200)
+})
+panel(1792,0,256,256,'white',()=>{
+  rect(0,0,256,80,wash(0,0,0,80,['#2d2936','#6d6774','#dddde7','#fff']))
+  rect(0,198,256,58,wash(0,198,0,58,['#ffffff','#d8b381','#746360']))
+})
+
+// Turning the hands to four o'clock. The clock is mapped to a stepped round surround.
+panel(0,256,256,256,pearl,()=>{
+  for(const [r,fill] of [[128,lapis],[124,pearl],[118,gold],[113,ink],[84,pearl],[72,gold],[65,lapis],[59,blue]])orb(128,128,r,fill)
+  for(let i=0;i<60;i++)local(128,128,1,Math.PI*2*i/60,()=>rect(-1,-82,2,i%5?4:9,ink))
+  for(let i=0;i<12;i++)local(128,128,1,Math.PI*i/6,()=>{
+    label(0,-89,'bold 24px Georgia',['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'][i],pearl)
+    shape('M0 -56L5 -32L0 -16L-5 -32Z',gold)
+  })
+  for(const [angle,s] of [[0,1],[Math.PI*2/3,.74]]) local(128,128,s,angle,()=>{
+    shape('M-3 27L-3 -50L-9 -60L0 -94L9 -60L3 -50L3 27Z',ink,pearl,1.4)
+    orb(0,25,7,ink)
+  })
+  orb(128,128,8,gold,ink,3)
+})
+function towerPanel(x,fill,fn) {
+  panel(x,256,256,256,fill,()=>{
+    for(const mirror of [0,1]){
+      c.save(); if(mirror){c.translate(256,0);c.scale(-1,1)}
+      rect(6,0,24,256,wash(6,10,24,0,[lapis,silver,pearl,silver,lapis]))
+      rect(20,0,5,256,'#2c47752b'); rect(32,0,4,256,'#e4f0ff89')
+      for(const y of [15,28,231,237]) rect(6,y,36,6,y===28?gold:pearl)
+      c.restore()
+    }
+    fn()
+    rect(0,0,256,40,wash(0,0,0,40,['#19355c6e','#14233600']))
+    rect(0,225,256,31,wash(0,225,0,31,['#14233600','#2739543b']))
+    speckle(256,256,9000,3)
+  })
+}
+function crest(y) {
+  for(const mirror of [0,1]) {
+    c.save(); if(mirror){c.translate(256,0);c.scale(-1,1)}
+    local(128,y,1,0,()=>{
+      shape('M0 -20Q-18 -3 -47 -2C-99 1 -76 45 -58 30Q-45 21 -58 13Q-69 7 -70 19C-55 -4 -16 14 0 -6',pearl,lapis,2.2)
+      orb(-63,20,7,gold,pearl,3)
+    }); c.restore()
+  }
+  gilded(128,y-6,1.25)
+}
+towerPanel(256,blue,()=>{
+  for(const [r,h,fill] of [[68,194,lapis],[64,190,pearl],[55,180,'#a5bacd'],[48,171,ink]])shape(arch(128,254,r,h),fill)
+  for(let i=0;i<10;i++) {
+    const a=i/9*Math.PI
+    shape('M128 132L'+(128-44*Math.cos(a))+' '+(132-44*Math.sin(a)),null,gold,1.5)
+  }
+  rect(85,132,86,118,'#764436')
+  for(const x of [88,130]) for(const y of [136,197]) {
+    rect(x,y,38,51,'#9b6150'); rect(x+4,y+3,31,44,'#4e3430'); rect(x+6,y+5,28,40,'#774539')
+    gilded(x+19,y+30,.6)
+  }
+  rect(73,128,110,6,gold)
+  for(const x of [64,178]) {rect(x,116,14,140,pearl);rect(x-6,118,26,10,silver)}
+  crest(58)
+})
+towerPanel(512,blue,()=>{
+  shape(arch(128,216,54,170),pearl,lapis,4)
+  shape(arch(128,206,45,150),wash(89,80,74,79,[ink,lapis,silver]))
+  // Marble figure in a scalloped niche.
+  for(let i=0;i<8;i++){
+    const a=Math.PI*i/7
+    shape('M128 108L'+(128+Math.cos(a)*39)+' '+(106-Math.sin(a)*42),null,silver,3)
+  }
+  orb(128,104,23,null,gold,3)
+  shape('M116 122L124 114H134L148 124L151 151L143 147L151 195L109 198L115 148L102 142L104 123Z',pearl,silver,3)
+  orb(129,103,10,pearl,silver,2,13)
+  shape('M115 124L142 156L135 130L141 190H119L122 153Z',silver)
+  shape('M102 142L95 96M90 105H102',null,gold,2.6)
+  for(let j=0;j<3;j++) rect(74+j*9,203+j*7,108-j*18,7,j===1?silver:pearl)
+  crest(47)
+})
+towerPanel(768,blue,()=>{
+  for(const [r,h,fill] of [[55,166,lapis],[51,162,pearl],[43,153,'#a5bacd'],[38,145,'#282d38']])shape(arch(128,205,r,h),fill)
+  for(let i=0;i<15;i++)rect(92,105+i*6,72,2,'#4a4644')
+  for(let i=0;i<8;i++){const x=85+i*12;rect(x,190,5,22,pearl);orb(x+2,203,5,silver)}
+  rect(76,186,104,6,pearl);rect(73,210,110,7,pearl)
+  crest(46)
+})
+towerPanel(1024,blue,()=>{
+  for(let i=0;i<16;i++)local(128,137,1,i*Math.PI/8,()=>shape('M0 -79L12 -49L-12 -49Z',pearl))
+  for(const [r,col] of [[59,lapis],[54,pearl],[48,gold],[40,ink]])orb(128,137,r,col)
+  for(let i=0;i<8;i++)local(128,137,1,i*Math.PI/4,()=>orb(0,-21,12,null,'#9b9387',3,18))
+  gilded(128,143,.7); crest(50)
+})
+panel(1280,256,256,256,'#f5cb70',()=>{
+  shape(arch(128,219,72,180),chalk,copper,3)
+  shape(arch(128,209,59,157),ink)
+  for(const x of [97,128,159])rect(x-3,102,6,107,silver)
+  for(const y of [114,155,192])rect(70,y,116,4,silver)
+  for(let i=0;i<9;i++){
+    const a=Math.PI*i/8
+    shape('M128 114L'+(128+Math.cos(a)*57)+' '+(114-Math.sin(a)*57),null,'#a9b5b4',3)
+  }
+  rect(49,214,158,9,pearl); speckle(256,256,9500)
+})
+function arms() {
+  const shield='M45 51Q85 61 128 35Q171 61 211 51L200 162Q190 200 128 219Q66 200 56 162Z'
+  shape(shield,pearl,ink,10)
+  clipped(shield,()=>{
+    rect(30,26,200,101,lapis)
+    for(let j=0;j<3;j++) {
+      const y=134+j*31
+      shape('M24 '+y+'q28 -20 56 0t56 0t56 0t56 0v16q-28 -20 -56 0t-56 0t-56 0t-56 0Z',lapis)
+    }
+    for(let i=0;i<16;i++)local(128,90,1,i*Math.PI/8,()=>shape('M0 -40L7 -18L-7 -18Z',gold))
+    orb(128,90,25,gold,copper,2)
+  })
+  shape(shield,null,gold,6)
+  for(const x of [23,233])for(let i=0;i<4;i++)gilded(x,73+i*32,.62)
+  gilded(128,30,1.15)
+}
+panel(1536,256,256,256,'#f7ddb3',arms)
+panel(1792,256,256,256,'#204b4a',()=>{
+  for(const r of [112,106,88])orb(128,128,r,null,gold,r===112?7:2)
+  orb(128,135,58,null,gold,10)
+  for(let i=0;i<12;i++)local(128,135,1,i*Math.PI/6,()=>rect(-2,-61,4,61,gold))
+  orb(128,135,12,pearl,gold,5)
+  for(const x of [86,128,170])gilded(x,57,1)
+  for(const x of [32,224])orb(x,128,4,pearl)
+})
+
+// Eight different owners' colours, each with a front door, a shuttered bay,
+// a planted window and a simpler return. The street plan chooses the bays.
+const paints=[
+ ['#ffe6b4','#4e7265'],['#edb791','#6e4340'],['#fff4d9','#3a625b'],['#e39782','#526366'],
+ ['#f9c362','#685448'],['#e7b6ac','#685665'],['#e1dcba','#49634e'],['#f5cc8b','#416571']
+]
+function mullions(x,y,w,h) {
+  rect(x-3,y-3,w+6,h+6,'#785849')
+  rect(x-1,y-1,w+2,h+2,'#cfbda2')
+  rect(x,y,w,h,wash(x,y,w,h,[dark,'#2e373c','#5a6062','#39332f']))
+  for(let i=0;i<2;i++) {
+    rect(x+i*w*.5+1,y+1,w*.25,h-2,'#eef4ff14')
+    rect(x+i*w*.5,y,w*.18,h,'#ebe2d32d')
+  }
+  for(const t of [.34,.68])rect(x,y+h*t,w,1.5,'#c7baa5')
+  rect(x+w*.5-1,y,2,h,'#dfd5bd')
+}
+paints.forEach(([paint,wood],i)=>{
+  for(let row=0;row<4;row++)panel(i*128,512+row*128,128,128,paint,()=>{
+    rect(0,0,128,128,wash(0,0,0,128,['#67524739','#f8f2e907','#cebd9f03','#89664a19']))
+    speckle(128,128,2100,4)
+    if(row===2){
+      shape(arch(65,128,41,111),'#76604d50')
+      shape(arch(64,124,39,110),pearl)
+      shape(arch(64,124,31,101),'#382e28')
+      for(let j=0;j<8;j++){
+        const a=Math.PI*j/7
+        shape('M64 54L'+(64+Math.cos(a)*29)+' '+(54-29*Math.sin(a)),null,'#a28b67',1.6)
+      }
+      rect(36,52,56,72,wood)
+      for(const x of [39,66])for(const y of [55,91]){
+        rect(x,y,23,29,'#251e1a60'); rect(x+2,y+2,20,26,'#eee8d54d');rect(x+3,y+3,18,24,wood)
+      }
+      rect(29,48,70,6,chalk);rect(28,123,72,4,'#8e867a')
+      for(const x of [56,72])orb(x,85,2.5,gold)
+      return
+    }
+    rect(39,23,56,84,'#60483e38'); rect(37,20,54,79,chalk)
+    rect(37,19,54,5,'#d7cdb5')
+    mullions(45,28,38,63)
+    if(row!==3) {
+      for(const x of [16,92]) {
+        rect(x+3,27,22,71,'#67453856');rect(x,24,20,70,wood)
+        rect(x+2,27,16,63,'#071e1f4d')
+        for(let j=0;j<11;j++)rect(x+2,28+5.5*j,16,3.8,'#faf2d732')
+        rect(x+2,53,16,5,wood)
+      }
+    }
+    if(i===4||i===7||row===3) {
+      rect(32,16,64,5,chalk)
+      shape('M31 16L64 6L97 16Z',chalk,'#8d765b',1.2)
+    }
+    rect(31,96,66,8,'#633d2f47');rect(31,92,66,6,pearl)
+    if(row===1) {
+      rect(35,91,58,11,copper)
+      for(let j=0;j<38;j++)orb(33+62*random(),82+14*random(),2+random()*4,random()>.5?'#486836':'#315132')
+      for(let j=0;j<23;j++)orb(37+54*random(),81+12*random(),2+random()*2,['#ed4738','#921f21','#ff987e'][j%3])
+    }
+  })
+})
+panel(1024,512,256,256,'#f6d590',()=>{
+  rect(57,42,155,187,'#aa785455');rect(52,36,152,181,chalk)
+  rect(45,28,166,18,pearl); rect(41,210,174,14,pearl)
+  mullions(71,46,114,155); gilded(128,33,1.4)
+  rect(55,223,148,5,'#986d4952'); speckle(256,256,9500)
+})
+panel(1280,512,256,256,'#ffda88',()=>{
+  for(const [r,h,fill] of [[102,228,pearl],[88,215,'#b49a7e'],[83,208,'#5e4d44']])shape(arch(128,256,r,h),fill)
+  clipped(arch(128,256,80,204),()=>{
+    rect(42,40,170,215,wash(70,49,10,172,[ink,'#746354','#ba9e72']))
+    rect(45,209,170,47,'#796c61')
+    shape(arch(123,210,38,107),dark)
+    rect(134,95,30,136,'#322f2c73')
+    rect(41,246,200,9,'#a8977f')
+  })
+  for(const x of [12,208])for(const y of [107,118,237])rect(x,y,36,10,chalk)
+  speckle(256,256,8700)
+})
+panel(1536,512,256,256,'#f5cb70',()=>{
+  for(const [r,col] of [[102,copper],[98,chalk],[83,'#b2916c'],[77,ink]])orb(128,128,r,col)
+  for(let j=-3;j<=3;j++) {
+    const l=Math.sqrt(72*72-400*j*j)
+    rect(126+20*j,128-l,4,2*l,'#989881')
+    rect(128-l,126+20*j,2*l,4,'#8c897e')
+  }
+  orb(128,128,45,null,'#b2ae98',5)
+  gilded(128,135,1)
+  speckle(256,256,9200)
+})
+panel(1792,512,256,256,'#eee1c5',()=>{
+  for(const x of [5,64,128,192,251])rect(x-5,0,10,256,'#745340')
+  for(const y of [70,167,245])rect(0,y,256,10,'#745340')
+  for(let i=0;i<4;i++){
+    const x=64*i
+    shape('M'+x+' 250l64 -78M'+x+' 172l64 78',null,'#7f5a41',7)
+  }
+  mullions(109,92,38,60)
+  speckle(256,256,7200)
+})
+panel(1024,768,256,256,'#ceaf8b',()=>{
+  for(let j=0;j<14;j++){
+    rect(0,j*19,256,2,'#785f4a');rect(0,j*19+2,256,1,'#ffe9c6')
+    if(random()>.65)rect(0,j*19+3,256,16,'#80543c38')
+  }
+  for(let i=0;i<4000;i++)rect(random()*256-20,random()*256,random()*49,1,random()>.5?'#6a391e20':'#f8e6d025')
+})
+panel(1280,768,256,256,'#d3d5a2',()=>{
+  for(let i=0;i<1900;i++) {
+    const x=random()*256,y=random()*256
+    orb(x,y,2+random()*7,['#fcffd455','#57644149','#54514533','#fffffa81'][i%4])
+    rect(x,y,2,3,'#ffffbe8c')
+  }
+  speckle(256,256,7100)
+})
+panel(1536,768,512,128,'#f5deb8',()=>{
+  rect(6,6,500,116,'#194441');rect(12,13,488,102,gold);rect(15,16,482,96,'#23514b')
+  label(256,79,'italic bold 39px Georgia','Zum goldenen Rad',gold)
+  for(const x of [40,472])gilded(x,68,.93)
+})
+panel(1536,896,512,128,'#ffe8af',()=>{
+  rect(0,13,512,7,copper);rect(0,108,512,7,copper)
+  for(let i=0;i<8;i++){
+    local(32+i*64,64,1,i%2?Math.PI:0,()=>{
+      shape('M0 -45Q-2 -23 -28 -15Q0 -7 0 17Q2 -6 28 -15Q4 -22 0 -45Z',lapis)
+      orb(0,-15,6,pearl)
+      gilded(0,32,.8)
+    })
+  }
+})
+// A 4-pixel gutter is sampled by the builder only at deep mip levels.
+function save() {
+  const a=document.createElement('a')
+  a.href=canvas.toDataURL('image/webp',.89);a.download='village.webp';a.click()
+}
+</script>

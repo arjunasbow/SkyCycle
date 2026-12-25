@@ -3,6 +3,7 @@ import { WebGPURenderer, MeshBasicNodeMaterial, PostProcessing } from 'three/web
 import { color, float, mix, pass, sin, smoothstep, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { Graphics } from './graphics';
+import type { AmberRenderer } from './amber/render';
 import { AdaptiveResolution, graphicsPixelCap } from './graphics-settings';
 import type { Quality, Environment } from './world';
 import { prepareCinematicRoad } from './cinematic-road';
@@ -33,6 +34,7 @@ export async function createCinematic(quality: Quality, environment: Environment
   const clock = uniform(0), shimmer = uniform(1);
   let scenePass: ReturnType<typeof pass> | undefined, glow: ReturnType<typeof bloom> | undefined;
   let post: PostProcessing | undefined;
+  let amber: AmberRenderer | undefined;
   let atmosphere: THREE.Group | undefined;
   let roadEffects: ReturnType<typeof prepareCinematicRoad> | undefined;
   const replaced = new Set<THREE.Material>();
@@ -42,7 +44,13 @@ export async function createCinematic(quality: Quality, environment: Environment
   return {
     onFailure(handler) { failureHandler = handler; if (lost) handler(); },
     renderer, label: 'WebGPU · CINEMATIC', notice: '',
-    async prepare(scene, camera) {
+    async prepare(scene, camera, textures) {
+      amber = scene.userData.amber;
+      if (amber) {
+        await textures;
+        await amber.prepare(renderer,camera as THREE.PerspectiveCamera);
+        return;
+      }
       if (environment !== 'kaleidoscope') {
         roadEffects = environment === 'egypt' ? undefined : environment === 'space' ? prepareCinematicSpace(scene,replaced) : environment === 'valley' ? prepareCinematicValley(scene, renderer, quality, camera, replaced) : prepareCinematicRoad(scene, renderer, quality, camera, replaced);
         renderer.toneMappingExposure = 1.0;
@@ -125,7 +133,14 @@ export async function createCinematic(quality: Quality, environment: Environment
       post.render();
     },
     render(_scene, camera, elapsed, reduced, dt) {
-      if (disposed || !post || !glow) return;
+      if (disposed) return;
+      if (amber) {
+        if (adaptive.sample(dt)) renderer.setPixelRatio(adaptive.ratio);
+        renderer.info.reset();
+        amber.render(renderer,camera as THREE.PerspectiveCamera,elapsed,reduced);
+        return;
+      }
+      if (!post || !glow) return;
       if (environment !== 'kaleidoscope') {
         roadEffects?.update(camera, elapsed, reduced, dt); glow.strength.value = reduced ? .015 : .04;
         if (adaptive.sample(dt)) renderer.setPixelRatio(adaptive.ratio);

@@ -48,7 +48,7 @@ export function stepFlight(s: FlightState, controls: FlightControls, effort: num
   if (s.y <= floor || s.y >= 200) s.verticalSpeed = 0;
   s.elapsed += dt;
 }
-export interface Target { x: number; y: number; z: number; radius: number; hit: boolean; kind: 'ring' | 'balloon'; bonus?: boolean; balloonRadii?: [number, number, number]; balloonOffsetY?: number; }
+export interface Target { x: number; y: number; z: number; radius: number; hit: boolean; kind: 'ring' | 'balloon'; bonus?: boolean; blue?: boolean; balloonRadii?: [number, number, number]; balloonOffsetY?: number; }
 export interface TargetHit { target: Target; index: number; points: number; }
 export const DEFAULT_RIDE_SECONDS = 300;
 export const BIKE_HIT_RADIUS = 1.8;
@@ -99,7 +99,7 @@ export function collectTargets(previous: CollisionPose, current: CollisionPose, 
       const ratio = length2 ? clamp(-p.reduce((sum, value, i) => sum + value * d[i], 0) / length2, 0, 1) : 0;
       hit = p.reduce((sum, value, i) => sum + (value + d[i] * ratio) ** 2, 0) <= 1;
     }
-    if (hit) { t.hit = true; const points = t.kind === 'ring' ? 100 : 250; score += points; onHit?.({ target: t, index, points }); }
+    if (hit) { t.hit = true; const points = t.kind === 'ring' ? (t.blue ? 200 : 100) : 250; score += points; onHit?.({ target: t, index, points }); }
   }
   return score;
 }
