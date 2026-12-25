@@ -166,7 +166,7 @@ export function townTrees(scene: T.Scene, m: Masonry, close: Masonry, shade: (x:
       for (let j = 0; j < 3; j++) spray(foliage, j ? 0 : 1, x, y + 2, u, 2.4 + random() * 3, a + j, .42, leaf[i % 7], .97);
     }
     const material = new T.MeshBasicMaterial({ map: canopy, alphaTest: .39, vertexColors: true, side: T.DoubleSide });
-    const leaves = foliage.mesh(scene, material, 'Marienfels • orchard crowns', true, false);
+    const leaves = foliage.mesh(scene, material, 'Marienfels • orchard crowns');
     leaves.userData.amberRange = 970;
   }
   for (const [x, u] of [[139, 892], [161, 917], [161, 951], [161, 976], [139, 1002], [162, 1038], [138, 1065], [161, 1115], [139, 1146]]) {

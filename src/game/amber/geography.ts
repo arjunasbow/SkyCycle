@@ -222,7 +222,7 @@ export function ground(x: number, z: number) {
   if (u > 1600 && u < 2000) h = carveBrook(x, u, h);
   if (u > 2450 && u < 3320) {
     const r = Math.abs(x - 160 - 16 * Math.sin((u - 2980) * .011));
-    const spine = bell(r, 0, 41, 207) * bell(u, 2995, 110, 309);
+    const spine = bell(r, 0, 37, 183) * ease(2690,2898,u) * (1-ease(3095,3240,u));
     h = mix(h, 126 + 5.2 * fine + 5 * noise(x * .01, u * .01), spine);
   }
   if (u > 3350 && u < 4670) {

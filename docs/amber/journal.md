@@ -38,3 +38,8 @@ Reference studies included the supplied photographs and [the roofscape over the 
 
 At reference power the path enters the mill bridge about 53 s, reaches Marienfels 68 s, the reciprocal bridge 93 s, the railway 113 s, Falkenstein 178–185 s, the cascade 226 s and lake 261 s. Lift and lateral controls operate relative to the climbing and turning line. Gold, blue and balloon hits use the original swept collisions with 100, 200 and 250 points respectively. Scenic flight returns downstream in a continuous loop. The seven survey and course tests include a complete five-minute fixed-step simulation. The first sightline pass found a crest across the railway and an obstructed meadow turn. Lowered both, graded the brook and rechecked the whole path every six scene units.
 
+
+### 25 December • First integrated ride
+
+Both rides now load the same live scene through Game. The survey, sky, water and locally painted surfaces, abbey and street, two bridge structures, viaduct and train, castle massing, timed return to the square, plane-relative gates, pack, flyer, bird and alpine reversal are connected. First combined renders on Edge WebGL and WebGPU worked. In the first WebGL sample, the upper bound reached 572k triangles around Marienfels even before planting. The full view and reflected scene need simplification. Changes to check include the high water highlights, distant mountain walls, camera on the bridge, patches of unplanted slope, road furniture and castle interiors. Continue with planted terrain, agricultural and airfield models, shipping, cascade and lake, animated finish, integration and verification. Recreate local sheets with scripts/amber-review.py on port 5194.
+

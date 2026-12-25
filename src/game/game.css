@@ -406,3 +406,73 @@
 }
 .dawn-finish .ride-menu h2 { color: #ffdf9c; font-size: 20px; margin-bottom: 4px; }
 .dawn-finish .ride-menu p { margin-bottom: 6px; }
+
+/* Amber Valley. Leave the line of sight ahead of the bicycle clear. */
+.amber-theme { --amber-ink: #122f36ce; --amber-gold: #ffda88; }
+.amber-theme.road-theme { --amber-ink: #142a42d4; }
+.amber-theme .scene-host::after {
+  content: ""; pointer-events: none; position: absolute; inset: 0;
+  background: #fdf5e2; opacity: var(--cloud-cover, 0);
+}
+.amber-theme :is(.flight-hud,.target-guide,.race-sprint,.race-pass,.hit-feedback) {
+  background: var(--amber-ink); color: #fffdf6; border-radius: 6px;
+}
+.amber-theme .flight-hud { gap: clamp(9px, 1.65vw, 22px); padding: 7px 12px; }
+.amber-theme .flight-hud strong { font-size: clamp(15px,1.6vw,22px); }
+.amber-theme .flight-hud>div>span { font-size: 9px; letter-spacing: .07em; }
+.amber-theme .flight-bottom { background: linear-gradient(transparent,#0b2127bd); }
+.amber-theme .target-guide { top: 16px; max-width: 38%; line-height: 1.35; padding: 7px 10px; }
+.amber-theme .target-guide b { color: var(--amber-gold); font-size: 17px; }
+.amber-theme .hit-feedback, .amber-theme .race-pass {
+  display: flex; padding: 6px 11px; gap: 7px; align-items: baseline;
+  transform: none; top: auto; bottom: 42px; left: 16px; font-size: 12px;
+}
+.amber-theme .hit-feedback strong { font-size: 17px; color: var(--amber-gold); }
+.amber-theme .race-pack { right: 12px; left: auto; bottom: 40px; flex-direction: column; align-items: end; gap: 1px; }
+.amber-theme .race-pack span { background: #12273399; color: white; }
+.amber-place {
+  position: absolute; pointer-events: none; left: 50%; transform: translateX(-50%);
+  bottom: 13%; white-space: nowrap; padding: 6px 17px; color: #fffdf6;
+  text-shadow: 0 1px 5px #0f201d; background: linear-gradient(90deg,transparent,#11293091 19% 81%,transparent);
+  font: 500 clamp(15px,1.65vw,22px)/1.3 Georgia,serif; letter-spacing: .025em;
+  animation: amber-place 5.2s ease forwards;
+}
+@keyframes amber-place { 0%,100% { opacity:0 } 15%,72% { opacity:1 } }
+.amber-theme .flight-overlay { background: linear-gradient(148deg,#335968, #718880 55%, #c4b173); }
+.amber-theme .ride-menu { background: #fffcf1f5; color: #16353d; max-width: 410px; }
+.amber-theme .ride-menu h2 { font: 500 clamp(22px,2.1vw,33px)/1.14 Georgia,serif; }
+.amber-theme .amber-kicker {
+  display: block; font-size: 10px; font-weight: 700; text-transform: uppercase;
+  color: #866025; letter-spacing: .21em; margin-bottom: 5px;
+}
+.amber-theme .ride-menu .primary { background: #155761; color: white; }
+.amber-theme .ride-menu p { line-height: 1.38; }
+.amber-theme .mode-select button[aria-pressed=true] { border-color: #337b78; background: #d7eae3; }
+.amber-theme :is(.ride-finished,.flight-overlay:has(.ride-actions .secondary:first-child)) { background: transparent; }
+.amber-theme .ride-finished .ride-menu {
+  place-self: end center; margin-bottom: 2%; padding: 12px 20px; color: #fff8e9; background: #122932e8;
+}
+.amber-theme .ride-finished .amber-kicker { color: var(--amber-gold); }
+.amber-theme .ride-finished .primary { background: var(--amber-gold); color: #152c35; }
+.amber-theme .ride-finished h2 { font-size: 21px; margin-bottom: 4px; }
+.amber-theme .ride-finished p { font-variant-numeric: tabular-nums; margin-bottom: 8px; }
+.amber-theme.amber-hold .flight-bottom { display: none; }
+.amber-theme.immersive .hit-feedback { bottom: var(--flight-top); left: var(--flight-left); }
+@media (max-width: 780px) {
+  .amber-theme .target-guide { top: 82px; font-size: 11px; max-width: 58%; }
+  .amber-theme .race-pack { display:none; }
+  .amber-theme .flight-hud { gap: 10px; padding: 6px 8px; }
+  .amber-theme .flight-hud>div>span { font-size: 8px; }
+  .amber-theme .amber-place { bottom: 17%; }
+}
+@media (max-height: 515px) {
+  .amber-theme .ride-menu { padding: 9px 13px; }
+  .amber-theme .ride-menu p, .amber-theme .mode-select, .amber-theme .race-pace { font-size:12px; margin-bottom:6px; }
+  .amber-theme .ride-menu h2 { margin-bottom:6px; font-size:21px; }
+  .amber-theme .ride-finished .ride-menu { display:flex; align-items:center; gap: 12px; max-width: 94%; }
+  .amber-theme .ride-finished .amber-kicker { display:none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .amber-place { animation:none; }
+}
+
