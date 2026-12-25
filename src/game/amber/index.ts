@@ -17,6 +17,7 @@ import { addTargets } from './targets';
 import { addVillage } from './village';
 import { flyingView, frameCamera, ridingView } from './view';
 import { addRiver } from './water';
+import { woodland } from './woodland';
 
 export { flyAmber, loopFlight, roadPose, RACE_CODA, LAKE_CODA, SKY_CODA, flightPose, SCENE_SCALE } from './course';
 export { flyingLabel, ridingLabel } from './view';
@@ -57,6 +58,7 @@ export function createAmber(quality: Quality, road: boolean): World & { view(inp
   addBanks(scene,paint);
   addRanges(scene,paint);
   const water=addRiver(scene);
+  woodland(scene,quality,paint);
   const track=addRoad(scene,quality,road,paint.canopy);
   const abbey=addVillage(scene,quality,road,paint.canopy);
   const castle=addFortress(scene,quality,road);

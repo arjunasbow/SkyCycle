@@ -217,7 +217,14 @@ export function ground(x: number, z: number) {
     h = mix(h, cutting, region(x, u, 257, 1810, 238, 50, 131));
     const ravine = region(x + .47 * Math.max(u - 1880, 0), u, 233, 1840, 112, 166, 112);
     h = mix(h, Math.min(h, 4 + 1.8 * fine + .15 * Math.max(0, u - 1950)), ravine);
+    // The railway meadow falls gently away below the vineyard road. Keep
+    // the whole arcade in view from the inside of its first climbing bend.
+    const meadow = region(x, u, 209, 1615, 65, 58, 76);
+    h = mix(h, Math.min(h, 9.5 + 2.4 * fine + .04 * (1610-u)), meadow);
     h = mix(h, 4, region(x, u, 210, 1810, 29, 66, 70));
+    // Both banks must still run below the water plane at the end of the
+    // strip, even where we have built up the hill for the west portal.
+    if (bank < 35) h = mix(Math.min(h, bank * .19), h, ease(-1,34,bank));
   }
   if (u > 1600 && u < 2000) h = carveBrook(x, u, h);
   if (u > 2450 && u < 3320) {

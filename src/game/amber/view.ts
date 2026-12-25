@@ -34,6 +34,7 @@ export function ridingView(visual: RaceState, dynamic: boolean, postlude: number
   const arch = ease(3.1, 9.8, postlude);
   const bridge = flypast(d).delta;
   const glance = bell(bridge, -25, 16, 77);
+  const rail = bell(lapDistance(d), 2151, 25, 89);
   const alongside = dynamic ? visual.riders.find(r=> Math.abs(r.distance - d)<9)?.lane ?? 0 : 0;
   const lane = .035 * alongside;
   const follow = (dynamic ? 6.25 + sprint * .8 : 6.75) + arch * 3.8;
@@ -42,8 +43,10 @@ export function ridingView(visual: RaceState, dynamic: boolean, postlude: number
   const x = mix(ahead.x, local.x + 13 * Math.sin(local.heading), .46);
   const z = mix(ahead.z, local.z - 13 * Math.cos(local.heading), .46);
   const angle = rollIn ? arch : 0;
-  return { eye: { x: eye.x, y: eye.y + 2.92 + angle * 2.9, z: eye.z },
-    focus: { x, y: ahead.y + 1.78 + glance * 2.7 + angle * .9, z },
+  const turn = (dynamic ? 5.2 : 1.1) * rail;
+  return { eye: { x: eye.x, y: eye.y + 2.92 + angle * 2.9 + rail * 1.35, z: eye.z },
+    focus: { x:x - turn * Math.cos(local.heading), y: ahead.y + 1.78 + glance * 2.7 + angle * .9 + rail * 2.2,
+      z:z - turn * Math.sin(local.heading) },
     fov: dynamic ? 60 + sprint * 3.2 + glance * 2 : 60,
     roll: dynamic ? clamp(local.curvature, -.016, .016) : 0, lift: 0,
     veil: ease(.5, PARADE_CUT, postlude) * (1 - ease(PARADE_CUT, 2.65, postlude)) };

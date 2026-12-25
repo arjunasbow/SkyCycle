@@ -14,12 +14,12 @@ export function webgpuWater(mirror: Mirror) {
   const v=positionWorld.xz.mul(vec2(.031,.084));
   const r=texture(mirror.ripple,v.add(vec2(.0024,.009).mul(time))).rg
     .sub(texture(mirror.ripple,v.mul(.47).add(vec2(-.0038,.006).mul(time))).gb);
-  const shift=r.mul(vec2(.043,.112)).mul(fade.add(.45));
+  const shift=r.mul(vec2(.026,.068)).mul(fade.add(.35));
   const sky=texture(mirror.image,clamp(uv.add(shift),.003,.997)).rgb;
   const edge=smoothstep(0,.06,min(min(uv.x,uv.y),min(float(1).sub(uv.x),float(1).sub(uv.y))));
-  const glint=smoothstep(.073,.25,r.y).mul(fade);
-  const base=attribute('color','vec3').add(vec3(.044,.075,.097));
-  const col=mix(base,sky.mul(vec3(.78,.89,.97)),gloss.mul(edge).mul(f.mul(f).mul(.6).add(.23)));
-  mat.colorNode=mix(col.add(vec3(.34,.32,.24).mul(glint.mul(glint))),vec3(.47,.67,.76),smoothstep(850,4750,d).mul(.69));
+  const glint=smoothstep(.11,.34,r.y).mul(fade);
+  const base=attribute('color','vec3').add(vec3(.013,.029,.041));
+  const col=mix(base,sky.mul(vec3(.72,.86,.91)),gloss.mul(edge).mul(f.mul(f).mul(.56).add(.15)));
+  mat.colorNode=mix(col.add(vec3(.115,.108,.089).mul(glint.mul(glint))),vec3(.47,.67,.76),smoothstep(850,4750,d).mul(.69));
   return {mat,update(t:number,gain:number){time.value=t;gloss.value=gain;}};
 }

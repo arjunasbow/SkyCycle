@@ -54,14 +54,14 @@ export function webglWater(mirror: Mirror) {
         vec2 v=world.xz*vec2(.031,.084);
         vec2 r=texture2D(grain,v+time*vec2(.0024,.009)).rg
                -texture2D(grain,v*.47+time*vec2(-.0038,.006)).gb;
-        vec2 delta=r*vec2(.043,.112)*(.45+distanceFade);
+        vec2 delta=r*vec2(.026,.068)*(.35+distanceFade);
         vec3 sky=texture2D(reflected,clamp(uv+delta,.003,.997)).rgb;
         float edge=smoothstep(.0,.06,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
-        float glint=smoothstep(.073,.25,r.y)*distanceFade;
+        float glint=smoothstep(.11,.34,r.y)*distanceFade;
         float mist=smoothstep(850.,4750.,d);
-        vec3 base=water+vec3(.044,.075,.097);
-        vec3 col=mix(base,sky*vec3(.78,.89,.97),gloss*edge*(.23+.6*f*f));
-        col+=vec3(.34,.32,.24)*glint*glint;
+        vec3 base=water+vec3(.013,.029,.041);
+        vec3 col=mix(base,sky*vec3(.72,.86,.91),gloss*edge*(.15+.56*f*f));
+        col+=vec3(.115,.108,.089)*glint*glint;
         col=mix(col,vec3(.47,.67,.76),mist*.69);
         gl_FragColor=vec4(col,1.);
         #include <tonemapping_fragment>

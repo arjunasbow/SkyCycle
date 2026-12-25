@@ -187,7 +187,7 @@ export function pelotonDistance(s: number) {
 export function flypast(metres: number) {
   const delta = ((metres - MAIN_BRIDGE) % CIRCUIT + CIRCUIT * 1.5) % CIRCUIT - CIRCUIT * .5;
   // Distance-local staging keeps a slow or fast group under the same rotor.
-  return { delta, s: PASS.bridge + delta * 2.05, visible: Math.abs(delta) < 280 };
+  return { delta, s: PASS.bridge + delta * (delta < 0 ? .58 : 1.12), visible: Math.abs(delta) < 280 };
 }
 
 export function roadPose(f: FlightState, race: RaceState) {

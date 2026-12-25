@@ -21,7 +21,7 @@ export function lightValley(scene: T.Scene, paint: Paint) {
   return (eye: T.Vector3, lift: number) => {
     dome.position.copy(eye);
     const alpine = ease(2890,4720,-eye.z);
-    fog.density = mix(mix(.000425,.000288,alpine),.000171,lift);
+    fog.density = mix(mix(.00036,.00027,alpine),.000206,lift);
     fog.color.setHex(HORIZON).lerp(new T.Color(0xe4e1ce),lift*.32);
   };
 }
@@ -192,17 +192,17 @@ export function addRanges(scene:T.Scene,paint:Paint) {
         const t=k/levels;
         const cut=1-Math.pow(1-t,1.75);
         const fold=noise(s*.006+5*t,k*.133+56*id)*117+noise(s*.019,k*.177+19)*50+noise(s*.07,k*.25)*29;
-        const y=top*t+fold*.36-(1-t)*140;
+        const y=top*t*(main?.62:near?.76:.84)+fold*.37-(1-t)*140;
         const width=main?1200:near?680:1300;
-        const h=toe+cut*width+fold+53*Math.sin(16*t+s*.002)-195*ease(.62,.67,t);
-        let x=s,u=h;
-        if(id===1||id===2) { x=side*h; u=s+6060+side*167; }
+        const h=toe+cut*width+fold+53*Math.sin(16*t+s*.002)-88*ease(.62,.67,t);
+        let x=s,u=h+385;
+        if(id===1||id===2) { x=side*(h+155); u=s+6150+side*167; }
         if(id===3||id===4) { x=side*h; u=s+3250; }
         if(id===5) u=-h+655;
         if(id===6) u=h+5390;
-        const snow = ease(1010,1480,y)*ease(-36,-99,fold+Math.sin(t*21)*50+noise(s*.029,k*.43)*55);
+        const snow = ease(590,890,y)*ease(10,-71,fold+Math.sin(t*21)*50+noise(s*.029,k*.43)*55);
         peaks.setHex(0x375850).lerp(cool.setHex(0x89857d),ease(290,870,y+fold*1.6));
-        peaks.lerp(cool.setHex(0xd7d5c6),ease(700,1400,y)).lerp(cool.setHex(0xfffcf4),snow);
+        peaks.lerp(cool.setHex(0xd7d5c6),ease(520,1150,y)).lerp(cool.setHex(0xfffcf4),snow);
         if(!near)peaks.setHex(0x7794ad).lerp(cool.setHex(0xbed0db),.22+.24*t+fold*.0014);
         const vertex=b.vertex(x,y,-u,peaks,(.96+noise(s*.025,k*.43)*.13)*(1+snow*.55),s/260,(y+fold*.62)/156);
         if(i&&k){

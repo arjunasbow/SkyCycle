@@ -43,3 +43,8 @@ At reference power the path enters the mill bridge about 53 s, reaches Marienfel
 
 Both rides now load the same live scene through Game. The survey, sky, water and locally painted surfaces, abbey and street, two bridge structures, viaduct and train, castle massing, timed return to the square, plane-relative gates, pack, flyer, bird and alpine reversal are connected. First combined renders on Edge WebGL and WebGPU worked. In the first WebGL sample, the upper bound reached 572k triangles around Marienfels even before planting. The full view and reflected scene need simplification. Changes to check include the high water highlights, distant mountain walls, camera on the bridge, patches of unplanted slope, road furniture and castle interiors. Continue with planted terrain, agricultural and airfield models, shipping, cascade and lake, animated finish, integration and verification. Recreate local sheets with scripts/amber-review.py on port 5194.
 
+
+### Woods, water and the view from the bend
+
+Planted the shared canopy by the rendered elevation of each root, with forked trunks and broader overlapping leaf sprays in the rider's avenue. Retuned water glints and the bridge encounter. At first the west rail tunnel pulled a strip of ground above the river, leaving a white gap. Regraded the edge and added a regression check. Lowered the field on the brook and eased the line of sight toward the viaduct. In the new road sequence the train crosses between 210 and 223 s. Verified the new foliage on both backends. All eight survey and course tests passed. A WebGPU frame around the bridge still reported 1.27M triangles across passes, so reducing the cost of the mirror and outer terrain remains important.
+
