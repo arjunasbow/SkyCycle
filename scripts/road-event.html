@@ -66,8 +66,17 @@ panel(8,8,1008,128,blue,(w,h)=>{
 panel(8,148,220,220,blue,()=>crest(110,110,110));
 panel(240,148,508,120,blue,(w,h)=>{
   field(w,42,-.75);
-  sun(64,60,42,gold);
-  label('SkyCycle',244,79,'italic bold 58px Arial, sans-serif',paper);
+  c.save();c.translate(90,58);c.scale(.21,.21);
+  for (const side of [-1,1]) for (let i=0;i<4;i++) {
+    const y=-44+i*33;
+    shape([[side*85,y],[side*(391-42*i),y-34],[side*(367-42*i),y-4],[side*85,y+22]],paper);
+  }
+  disc(0,0,108,gold);disc(0,0,92,blue);
+  for(let i=0;i<6;i++) {
+    c.rotate(Math.PI/6);shape([[-92,0],[92,0]],paper,7);
+  }
+  disc(0,0,27,paper);disc(0,0,12,blue);c.restore();
+  label('SkyCycle',299,79,'italic bold 55px Arial, sans-serif',paper);
   rect(0,h-8,w,5,gold);
 });
 panel(240,284,508,120,paper,(w,h)=>{

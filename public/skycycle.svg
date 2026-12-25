@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-400 -125 800 250" width="800" height="250">
+  <title>SkyCycle</title>
+  <!-- The four tapered feathers and twelve spokes of the Wiesenau hangar. -->
+  <g fill="#133966">
+    <path id="wing" d="M85 -44 391 -78 367 -48 85 -22Z M85 -11 349 -45 325 -15 85 11Z M85 22 307 -12 283 18 85 44Z M85 55 265 21 241 51 85 77Z"/>
+    <use href="#wing" transform="scale(-1 1)"/>
+    <circle r="102" stroke="#dca95e" stroke-width="16"/>
+    <g stroke="#fff6dd" stroke-width="8">
+      <path id="spokes" d="M-94 0H94 M0 -94V94"/>
+      <use href="#spokes" transform="rotate(30)"/>
+      <use href="#spokes" transform="rotate(60)"/>
+    </g>
+    <circle r="19" stroke="#fff6dd" stroke-width="16"/>
+  </g>
+</svg>

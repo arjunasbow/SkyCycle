@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-32 -32 64 64">
+  <rect x="-32" y="-32" width="64" height="64" rx="14" fill="#133966"/>
+  <g fill="#fff6dd">
+    <path id="wing" d="M10 -8 31 -15 28 -9 10 -4Z M10 -1 28 -6 25 -1 10 3Z M10 6 25 2 22 7 10 10Z"/>
+    <use href="#wing" transform="scale(-1 1)"/>
+    <circle r="12" stroke="#e8b966" stroke-width="4" fill="#133966"/>
+    <path d="M-11 0H11 M0 -11V11 M-8 -8 8 8 M-8 8 8 -8" stroke="#fff6dd" stroke-width="2"/>
+    <circle r="4"/>
+  </g>
+</svg>

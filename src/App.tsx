@@ -53,7 +53,7 @@ export default function App() {
   const fresh = (at: number | undefined) => now - (at ?? sample.timestamp) < 3000 && ['connected', 'simulated'].includes(state.status);
   const value = (v: number | undefined, at?: number) => v !== undefined && fresh(at) ? Math.round(v) : '—';
   return <div className="app-shell">
-    <header className="topbar"><a className="brand" href="#"><span className="brand-mark">✳</span> SkyCycle<span className="lab">FLIGHT LAB</span></a><span className="edition">PEDAL POWERED. POSSIBILITY DRIVEN.</span><span className="version" title={`${BUILD_INFO.commit} | ${BUILD_INFO.builtAt}`}>{BUILD_INFO.label} <i/></span></header>
+    <header className="topbar"><a className="brand" href="#"><img className="brand-mark" src="/skycycle.svg" alt=""/> SkyCycle<span className="lab">FLIGHT LAB</span></a><span className="edition">PEDAL POWERED. POSSIBILITY DRIVEN.</span><span className="version" title={`${BUILD_INFO.commit} | ${BUILD_INFO.builtAt}`}>{BUILD_INFO.label} <i/></span></header>
     <main className={tab === 'flight' ? 'flight-page' : undefined}>
       {tab === 'diagnostics' && <div className="page-heading"><div><div className="eyebrow">A LITTLE EFFORT. A WHOLE NEW PERSPECTIVE.</div><h1>Your next ride is up.</h1><p>Connect your bike. Find your rhythm. Take to the skies.</p></div><span className="phase-tag">HARDWARE COMPATIBILITY UNVERIFIED</span></div>}
       <nav className="tabs" aria-label="Workspace"><button className={tab === 'diagnostics' ? 'selected' : ''} onClick={() => setTab('diagnostics')}><span>Bike diagnostics</span></button><button className={tab === 'flight' ? 'selected' : ''} onClick={() => setTab('flight')}><span>Flight simulator</span></button>{tab === 'diagnostics' && <span className="tab-note">READ-ONLY BLUETOOTH · NO RESISTANCE CONTROL</span>}</nav>
@@ -86,7 +86,7 @@ export default function App() {
         </section>
         <div className="bottom-cards"><div><span>01 / CONNECT</span><h3>Made for your setup.</h3><p>Open the HTTPS site in Bluefy on iPhone. Pair your bike, then mirror your display by cable.</p></div><div><span>02 / VERIFY</span><h3>Evidence before assumptions.</h3><p>Yesoul GM1 Plus compatibility is unverified. Service discovery and measurement logs are the first step.</p></div><button onClick={() => setTab('flight')}><span>03 / EXPLORE</span><h3>The valley is calling. ↗</h3><p>Launch the flight simulation. Bluetooth is optional; a sense of adventure isn’t.</p></button></div>
       </>}
-    </main><footer><span>✳ SkyCycle</span><p>AN ORIGINAL PEDAL-POWERED FLIGHT EXPERIMENT</p><span>Built for the joy of the ride.</span></footer>
+    </main><footer><span><img className="brand-mark" src="/skycycle.svg" alt=""/> SkyCycle</span><p>AN ORIGINAL PEDAL-POWERED FLIGHT EXPERIMENT</p><span>Built for the joy of the ride.</span></footer>
   </div>;
 }
 function Metric({ label, value, unit, type }: { label: string; value: string | number; unit: string; type: string }) { return <div className={`metric ${type}`}><span className="eyebrow">{label}</span><div><strong>{value}</strong><span>{unit}</span></div><svg viewBox="0 0 200 25" preserveAspectRatio="none" aria-hidden="true"><path d={type === 'power' ? 'M0 23L20 21L30 12L43 17L55 5L70 12L90 9L110 15L130 4L150 11L175 6L200 7' : 'M0 22Q25 25 40 16T75 15T110 10T145 9T180 6L200 5'} fill="none" stroke="currentColor" strokeWidth="2"/></svg><small>{type === 'speed' ? 'Available with compatible measurements' : 'Live values · stale after 3 seconds'}</small></div>; }
