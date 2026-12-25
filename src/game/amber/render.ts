@@ -26,6 +26,7 @@ export function amberRenderer(scene:T.Scene,quality:Quality,road:boolean,river:T
   const up=new T.Vector3().crossVectors(SUN,right);
   const clipped:{node:T.Object3D;centre:T.Vector3;distance:number}[]=[];
   const terrain:{node:T.Mesh;tile:Ranges}[]=[];
+  const frustum=new T.Frustum(), vp=new T.Matrix4();
   const radius=road?61:102;
   const shadow=quality!=='low';
   const pixels=quality==='high'?1536:1024;
@@ -44,17 +45,22 @@ export function amberRenderer(scene:T.Scene,quality:Quality,road:boolean,river:T
       clipped.push({node,centre,distance:(sphere.radius+node.userData.amberRange)**2});
     }
     if(node.userData.amberTile && node instanceof T.Mesh)terrain.push({node,tile:node.userData.amberTile});
-    if(node===river||node.userData.noReflection||node.userData.amberRange<360)return;
+    if(node===river||node.userData.noReflection||node.userData.amberRange<580)return;
     if(node instanceof T.Light || (node instanceof T.Mesh && !(node instanceof T.SkinnedMesh) &&
         (node.parent===scene || node.userData.reflect))) node.layers.enable(reflectLayer);
   });
   const tileSize=radius*2/pixels;
-  function adjustDensity(cam:T.Camera) {
-    for(const entry of clipped)entry.node.visible=entry.centre.distanceToSquared(cam.position)<entry.distance;
+  function adjustDensity(cam:T.Camera,mirrorPass=false) {
+    if(!mirrorPass)for(const entry of clipped)entry.node.visible=entry.centre.distanceToSquared(cam.position)<entry.distance;
     const u=-cam.position.z;
+    cam.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse),cam.coordinateSystem);
     for(const {node,tile} of terrain){
-      const distance=Math.max(0,tile.min-u,u-tile.max)+cam.position.y*.5;
-      const index=distance<(road?230:380)?0:distance<1180?1:2;
+      node.visible=frustum.intersectsBox(node.geometry.boundingBox!);
+      if(!node.visible)continue;
+      const distance=Math.max(0,tile.min-u,u-tile.max)+Math.abs(cam.position.y)*.31;
+      const index=mirrorPass?(distance<306?1:distance<1080?2:3)
+        :distance<(road?106:145)?0:distance<492?1:distance<1390?2:3;
       const range=tile.ranges[index];
       node.geometry.setDrawRange(range.start,range.count);
     }
@@ -89,10 +95,18 @@ export function amberRenderer(scene:T.Scene,quality:Quality,road:boolean,river:T
     reflected.updateMatrixWorld();
     mirror.matrix.multiplyMatrices(reflected.projectionMatrix,reflected.matrixWorldInverse);
     const prev=renderer.getRenderTarget() as T.WebGLRenderTarget | null;
+    const update=sun.shadow.needsUpdate;
     try {
+      // Only a primary pass can refresh the static shadow map. Its
+      // contents must never depend on the reduced reflection layer.
+      sun.shadow.needsUpdate=false;
+      adjustDensity(reflected,true);
       renderer.setRenderTarget(target);
       renderer.render(scene,reflected);
-    } finally { renderer.setRenderTarget(prev); }
+    } finally {
+      sun.shadow.needsUpdate=update;
+      renderer.setRenderTarget(prev);
+    }
   }
   return {
     async prepare(renderer:Renderer,camera:T.PerspectiveCamera) {
@@ -116,13 +130,13 @@ export function amberRenderer(scene:T.Scene,quality:Quality,road:boolean,river:T
     },
     render(renderer:Renderer,camera:T.PerspectiveCamera,time:number,reduced:boolean) {
       if(disposed)return;
-      adjustDensity(camera);
       shadows(camera);
       const reflective=1-ease(180,420,camera.position.y);
       if(reflective>0&&(time<lastReflection||time-lastReflection>=1/(quality==='high'?30:18))) {
         reflect(renderer,camera);
         lastReflection=time;
       }
+      adjustDensity(camera);
       wet?.update(reduced?0:time,reflective);
       renderer.render(scene,camera);
     },

@@ -107,7 +107,7 @@ export function woodland(scene:T.Scene,quality:Quality,paint:Paint) {
       cover=Math.max(cover,foothill*.79);
       const forestEdge=bell(u,3880,950,1380)*ease(1,11,d);
       const cut=1-.93*region(x,u,205,1630,68,110,46);
-      const density=(.006+cover*.56+.15*margin+.16*forestEdge)*cut;
+      const density=(.006+cover*.62+.15*margin+.16*forestEdge)*cut*(1-.95*ease(506,848,d));
       if(probability>density || (low && d>112 && i%5===1)) continue;
       let h=(9+variation*13)*(1+ease(120,544,d)*.51);
       if(margin>.4)h*=.66;
@@ -116,7 +116,7 @@ export function woodland(scene:T.Scene,quality:Quality,paint:Paint) {
       const autumn=!conifer && hashFall(x,u,variation);
       const willow=margin>.61 && !conifer;
       const tile=willow?3:conifer?4+(i%3):i%3;
-      const w=h*(conifer?.64:.84+.23*kind);
+      const w=h*(conifer?.76:.84+.23*kind);
       // Break up a stand with gaps over limestone and scree.
       if(y>21 && Math.abs(surface(x+3,z)-y)>5.3)continue;
       const light=(.69+.19*noise(x*.022,u*.025)+.45*variation)*(1-.2*ease(52,221,y));
@@ -138,6 +138,7 @@ export function woodland(scene:T.Scene,quality:Quality,paint:Paint) {
         if(rand()<.74)planted(forest,trunks,q.x,q.z,h*.9,h*.82,new T.Color(0xd0d5b9),Math.floor(497+d));
       }
     }
+    hillside(grove,start,low);
     if(grove.index.length){
       const cover=grove.mesh(scene,mat,'Riparian woods and hillside forest',true,false);
       cover.receiveShadow=false;
@@ -153,4 +154,34 @@ export function woodland(scene:T.Scene,quality:Quality,paint:Paint) {
 }
 function hashFall(x:number,u:number,v:number) {
   return v>.92+.14*noise(x*.014,u*.017);
+}
+
+// Each patch follows the local fall line. The four corners are surveyed
+// independently so the understorey wraps over spurs and into hollows.
+// In the high view this closes the gaps between widely spaced tall trees.
+function hillside(patch:Batch,start:number,low:boolean) {
+  const rng=seeded(start+82331);
+  for(let i=0;i<(low?1280:2160);i++){
+    const side=i%2?1:-1,u=start+rng()*480,b=river(u);
+    const d=45+rng()**1.42*1200,x=b.x+(b.half+d)*side,z=-u;
+    const y=surface(x,z);
+    if(y<34||y>592||reserve(x,u)||roadGap(x,z)<32)continue;
+    const edge=ease(0,100,y)*(1-ease(700,1210,d));
+    const patchiness=noise(x*.009,u*.009);
+    if(rng()>(.29+woodCover(x,u,y,d)*.78+.23*patchiness)*edge)continue;
+    const w=8.5+7*ease(130,680,d)+rng()*7,ang=rng()*3.14;
+    const dx=Math.cos(ang)*w,dz=Math.sin(ang)*w;
+    const tile=rng()<.5?8:9;
+    const c=new T.Color(patchiness>.24?0xa4a991:0x97aaa6);
+    c.multiplyScalar((.65+rng()*.45)*(.97-.19*ease(112,648,d)));
+    const corner=(a:number,l:number)=>{
+      const X=x+dx*a-dz*l,Z=z+dz*a+dx*l;
+      const Y=surface(X,Z);
+      return patch.vertex(X,Y+1.3,Z,c,.65+.21*noise(X*.019,Z*.014)+.17*l,
+        ((a+1)*.477+.02+tile%4)*.25,((l+1)*.477+1.02)*.25);
+    };
+    const sw=corner(-1,-1),se=corner(1,-1),nw=corner(-1,1),ne=corner(1,1);
+    const centre=patch.vertex(x,y+11.1,z,c,1.22,(tile%4+.5)*.25,.375);
+    patch.index.push(sw,se,centre,se,ne,centre,ne,nw,centre,nw,sw,centre);
+  }
 }

@@ -95,14 +95,15 @@ export function flyingView(f: FlightState, reduced: boolean, postlude = 0, earne
       : approach({ ...f, x:0, y:45, z:110 - PASS.lake - 555 - (postlude-transition)*16, bank:0, heading:0, pitch:0 }, reduced);
     frame.veil = ease(.5,transition,postlude) * (1-ease(transition,4.4,postlude));
     const sail = ease(transition,14,postlude);
-    frame.eye.y += sail * 6;
-    frame.eye.x -= sail * 7;
-    frame.fov -= sail * 7;
+    frame.eye.y += sail * .74;
+    frame.eye.x -= sail * 5;
+    frame.focus.y -= sail * 1.6;
+    frame.fov -= sail * 4.5;
     return frame;
   }
   const time = Math.min(SKY_CODA, postlude);
-  const veil = ease(4.5,7.6,time) * (1 - ease(8.35,12.8,time));
-  if (time < 8) {
+  const veil = ease(4.7,6.28,time) * (1 - ease(6.7,10.35,time));
+  if (time < 6.5) {
     const frame = approach(f,reduced);
     const climb = ease(0,12,time);
     const delta = 128 * ease(0,9,time);
@@ -112,7 +113,7 @@ export function flyingView(f: FlightState, reduced: boolean, postlude = 0, earne
       p.z -= delta * Math.cos(heading);
       p.y += 570 * climb;
     }
-    const pitchUp = (reduced ? .12 : .45)*ease(.15,5,time);
+    const pitchUp = (reduced ? .12 : .33)*ease(.15,5,time);
     frame.rider.pitch += pitchUp;
     frame.focus.y += 47*pitchUp;
     frame.eye.y -= 13*pitchUp;
@@ -122,14 +123,14 @@ export function flyingView(f: FlightState, reduced: boolean, postlude = 0, earne
   // The reversal of view occurs in the cloud. The camera looks downstream
   // over the actual lake, castle, railway and road. No diorama or image plate.
   const t = ease(8,28,time);
-  const eye = { x: 1180 - 480*t, y: 845 + 478*t, z: -5750 + 408*t };
-  const focus = { x: -80 + 115*t, y: 80, z: -2880 + 182*t };
+  const eye = { x: 930 - 1680*t, y: 830+420*Math.sin(Math.PI*t)-54*t, z: -6190 + 2580*t };
+  const focus = { x: -166 + 377*t, y: 60, z: -3500 + 1820*t };
   const heading = Math.atan2(focus.x - eye.x, eye.z - focus.z);
   const angle = Math.atan2(eye.y - focus.y, Math.hypot(focus.x-eye.x,focus.z-eye.z));
   const lead = 23 + 14*t;
   const rider = { x:eye.x + Math.sin(heading)*lead + 4.2*t, z:eye.z - Math.cos(heading)*lead,
     y:eye.y - 3 - lead*Math.tan(angle+.16), heading, grade:0, bank:reduced ? 0 : -.065, pitch:.05 };
-  return { rider, eye, focus, roll:0, fov:55 - 7*t, veil, lift:1 };
+  return { rider, eye, focus, roll:0, fov:59 - 15*t, veil, lift:1 };
 }
 
 const airLabels: [number,string][] = [

@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { CIRCUIT, HALF_ROAD, MAIN_BRIDGE, MILL_BRIDGE, bridgeSpan, ground, river, roadAt, roadGap, station } from './geography';
 
 describe('the Marienfels survey', () => {
-  it('submerges the edges of the terrain strip even below the train tunnels', () => {
-    for (let u=1500; u<2220; u+=3) {
+  it('submerges both edges along the whole reach, including the tunnel and castle', () => {
+    for (let u=-1850; u<8000; u+=3) {
       const {x,half}=river(u);
-      for (const sign of [-1,1]) expect(ground(x+sign*(half-8),-u)).toBeLessThan(-1);
+      for (const sign of [-1,1]) expect(ground(x+sign*(half-8),-u)).toBeLessThan(-.3);
     }
     expect(ground(180,-1600)).toBeLessThan(14);
   });

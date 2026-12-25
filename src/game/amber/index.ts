@@ -27,6 +27,7 @@ import { verge } from './roadside';
 import { shipping } from './boats';
 import { shore } from './shore';
 import { falls } from './falls';
+import { cloudBreak } from './clouds';
 
 export { flyAmber, loopFlight, roadPose, RACE_CODA, LAKE_CODA, SKY_CODA, flightPose, SCENE_SCALE } from './course';
 export { flyingLabel, ridingLabel } from './view';
@@ -75,6 +76,7 @@ export function createAmber(quality: Quality, road: boolean): World & { view(inp
   const steam=shipping(scene,colour,road);
   shore(scene,quality,paint,palette.material);
   const cascade=road?undefined:falls(scene,quality,paint);
+  const clouds=road?undefined:cloudBreak(scene);
   vineyards(scene,quality,paint,palette.material);
   meadow(scene,quality,paint,colour);
   verge(scene,quality,road,paint,signs,palette.material,colour);
@@ -108,6 +110,7 @@ export function createAmber(quality: Quality, road: boolean): World & { view(inp
       fields(time,reduced);
       steam(time,reduced);
       cascade?.(time,reduced);
+      if(air)clouds?.(air,postlude,qualified);
       const railTime=road ? 105+(lapDistance(race.distance*SCENE_SCALE)-2140)/10
         : 105+(s-PASS.rail)/20.7+4;
       train(railTime,reduced);

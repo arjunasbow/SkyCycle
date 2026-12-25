@@ -6,7 +6,7 @@ export const SUN = new T.Vector3(-.78,.62,.50).normalize();
 export const HORIZON = 0xb7d4e4;
 
 export function lightValley(scene: T.Scene, paint: Paint) {
-  const hemi = new T.HemisphereLight(0xd3e7ff,0x939573,1.63);
+  const hemi = new T.HemisphereLight(0xd3e7ff,0x9ca593,1.67);
   const sun = new T.DirectionalLight(0xffebce,2.25);
   sun.position.copy(SUN).multiplyScalar(260);
   const fog = new T.FogExp2(HORIZON,.00043);
@@ -21,8 +21,8 @@ export function lightValley(scene: T.Scene, paint: Paint) {
   return (eye: T.Vector3, lift: number) => {
     dome.position.copy(eye);
     const alpine = ease(2890,4720,-eye.z);
-    fog.density = mix(mix(.00036,.00027,alpine),.000206,lift);
-    fog.color.setHex(HORIZON).lerp(new T.Color(0xe4e1ce),lift*.32);
+    fog.density = mix(mix(.000365,.000297,alpine),.000193,lift);
+    fog.color.setHex(HORIZON).lerp(new T.Color(0xf1dfcd),lift*.22);
   };
 }
 
@@ -33,7 +33,7 @@ for(let i=10;i<=391;i+=3) sections.push(i);
 for(let i=396;i<552;i+=6) sections.push(i);
 for(let i=552;i<864;i+=13) sections.push(i);
 for(let i=864;i<1572;i+=26) sections.push(i);
-sections.push(1580,1650,1720,1810,1910,2050,2180,2340,2520,2760,3090,3430,3760,4280);
+for(let i=1580;i<=4400;i+=60)sections.push(i);
 const rows = [-1850];
 while(rows[rows.length-1]<8140) {
   const u = rows[rows.length-1];
@@ -51,9 +51,14 @@ function survey() {
     for(let j=0;j<n;j++){
       const d=sections[j],x=bank.x+side*(bank.half+d);
       let h=ground(x,-u);
-      const far=ease(860,2210,d);
-      const ridge=270+420*noise(x*.0014,u*.0013)+130*noise(x*.008,u*.007);
-      h+=far*(ridge+445*ease(2910,5550,u));
+      const far=ease(710,2170,d);
+      // Past the cultivated valley the ridge axes follow faults across the
+      // river, not its curves. Attenuate small folds before reducing density.
+      const folds=noise(x*.00149+u*.00046,u*.00113+side*71);
+      const ridge=330+243*folds+121*noise(x*.0029-u*.0012,u*.0022);
+      const alpine=ease(2750,5400,u);
+      const granite=225+83*alpine+ridge*(1+.58*alpine)+noise(x*.007,u*.006)*42;
+      h=mix(h,granite,far);
       data[(side<0?0:width)+i*n+j]=h;
     }
   }
@@ -106,29 +111,40 @@ function groundTint(x:number,u:number,h:number,d:number,grade:number) {
     grass.lerp(shade.setHex(0x91ab5d),region(x,u,-320,-137,19,256,22));
     grass.lerp(shade.setHex(0xaff18b),.22*region(x,u,-320,-122,5,241,3));
   }
-  grass.lerp(shade.setHex(0x415e36),woods);
-  grass.lerp(shade.setHex(0x27483d),ease(135,650,h)*.82);
-  const rock=ease(.65,1.43,grade)*ease(15,100,h);
-  grass.lerp(shade.setHex(0x948975),rock*.92);
-  grass.lerp(shade.setHex(0x9ca9a8),ease(720,1070,h));
+  const high=ease(82,344,h);
+  grass.lerp(shade.setHex(0x455f39),woods);
+  grass.lerp(shade.setHex(0x406653),high*.77);
+  const rock=ease(.71,1.68,grade)*ease(15,100,h);
+  grass.lerp(shade.setHex(0x9b9382),rock*.86);
+  const highland=ease(380,1020,h)*ease(2340,3640,u);
+  grass.lerp(shade.setHex(0x93a4aa),highland);
+  grass.lerp(shade.setHex(0x7394aa),ease(560,2800,d)*.78);
   grass.lerp(shade.setHex(0xb6ab8e),1-ease(2,7+3.1*light,d));
   if (u>520 && u<1690 && Math.abs(x)<450) {
     const road=roadGap(x,-u);
     grass.lerp(shade.setHex(0xb5a782),1-ease(8,9.8,road));
   }
-  return grass.multiplyScalar((1.03+.16*light+.16*noise(x*.048,u*.071))*(1-.18*ease(40,440,h)));
+  return grass.multiplyScalar(1.03+.14*light+.15*noise(x*.048,u*.071)+.12*high);
 }
 
 // Three levels share the same heights. Retain all boundary points on long
 // sections, and stitch the decimated interior back to the full border.
-function landscapeIndex(count:number,side:number,stride:number) {
+function landscapeIndex(count:number,side:number,stride:number,spacing:number) {
   const result:number[]=[];
   const tri=(a:number,b:number,c:number)=>side>0?result.push(a,b,c):result.push(a,c,b);
   function stripe(i:number,jump:number) {
     const line=(r:number)=>{
       const vertices:number[]=[];
-      const s=(r===0||r===count)?1:stride;
-      for(let j=0;j<n-1;j+=s)vertices.push(j);
+      // Never decimate an already sparse summit. Using the same index
+      // stride from the shore to the skyline made kilometre-wide wedges.
+      const gap=(r===0||r===count)?0:spacing;
+      let next=-Infinity;
+      for(let j=0;j<n-1;j++){
+        if(sections[j]<next&&j!==1)continue;
+        vertices.push(j);
+        const step=gap*(sections[j]<0?0:sections[j]<36?.54:sections[j]>940?1.54:1);
+        next=sections[j]+step;
+      }
       vertices.push(n-1);
       return vertices;
     };
@@ -157,22 +173,24 @@ export function addBanks(scene:T.Scene,paint:Paint) {
           const k=offset+i*n+j,h=H[k];
           const slope=Math.abs(H[k+1]-h)/Math.max(1,sections[j+1]-d);
           const tint=groundTint(x,u,h,d,Number.isFinite(slope)?slope:1);
-          batch.vertex(x,h,-u,tint,1,(x+h*.4)/65,(u+h*.68)/65);
+          batch.vertex(x,h,-u,tint,1,(x+side*h*.56)/65,(u+h*.08)/65);
         }
       }
-      batch.index=landscapeIndex(end-start,side,1);
+      batch.index=landscapeIndex(end-start,side,1,0);
       const mesh=batch.mesh(scene,mat,'Riverside relief',false);
       mesh.receiveShadow=true;
       const base=mesh.geometry;
       // Frustum bounds of the outer ridges extend kilometres behind the
       // camera. Select density by upstream station, independent of those bounds.
       const ranges=[{start:0,count:batch.index.length}];
-      for (const stride of [3,7]) {
-        const idx=landscapeIndex(end-start,side,stride);
+      for (const gap of [10,27,64]) {
+        const stride=Math.max(1,Math.round(gap*(end-start)/(rows[end]-rows[start])));
+        const idx=landscapeIndex(end-start,side,stride,gap);
         ranges.push({start:batch.index.length,count:idx.length});
-        batch.index.push(...idx);
+        for(const vertex of idx)batch.index.push(vertex);
       }
       base.setIndex(batch.index);
+      base.computeBoundingBox();
       base.setDrawRange(0,ranges[0].count);
       mesh.userData.amberTile={min:rows[start],max:rows[end],ranges};
       start=end;
@@ -191,33 +209,36 @@ const crown = profile([
 ],1);
 export function addRanges(scene:T.Scene,paint:Paint) {
   const mat = new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:paint.heath});
-  const distant = new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,map:paint.heath,fog:false});
+  const distant = new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false});
   const peaks=new T.Color(), cool=new T.Color();
   for(let id=0;id<7;id++){
     const b=new Batch(),main=id===0,near=id<3,side=id===1||id===3?-1:1;
-    const steps=main?540:near?284:230,levels=main?27:near?16:10;
+    const steps=main?416:near?232:175,levels=main?25:near?15:7;
     for(let i=0;i<=steps;i++){
       const a=i/steps, s=(a-.5)*(main?9800:near?4850:13700);
-      const top=(main?crown(s):near?1010+noise(s*.0019,id*82)*395:800+460*noise(s*.0011,id*22))+
-        (noise(s*.011,49*id)*119+noise(s*.037,9+id)*47+noise(s*.17,21)*26);
-      const toe=(main?6660:near?820:3220)+noise(s*.0013,id*71)*245;
+      const top=(main?crown(s):near?1010+noise(s*.0013,id*82)*283:815+340*noise(s*.0008,id*22))+
+        (noise(s*.011,49*id)*86+noise(s*.037,9+id)*32+noise(s*.17,21)*15);
+      const toe=(main?6440:near?800:3130)+noise(s*.0013,id*71)*245;
+      const fade=near&&!main?ease(-2380,-1450,s)*(1-ease(1620,2390,s)):1;
       for(let k=0;k<=levels;k++){
         const t=k/levels;
-        const cut=1-Math.pow(1-t,1.75);
-        const fold=noise(s*.006+5*t,k*.133+56*id)*117+noise(s*.019,k*.177+19)*50+noise(s*.07,k*.25)*29;
-        const y=top*t*(main?.62:near?.76:.84)+fold*.37-(1-t)*140;
-        const width=main?1200:near?680:1300;
-        const h=toe+cut*width+fold+53*Math.sin(16*t+s*.002)-88*ease(.62,.67,t);
-        let x=s,u=h+385;
+        const cut=1-Math.pow(1-t,2.1);
+        const fold=noise(s*.005+2.25*t,k*.113+56*id)*166+noise(s*.016,k*.177+19)*54+noise(s*.07,k*.25)*23;
+        const y=top*t*fade*(main?.596:near?.82:.87)+fold*.26-(1-t)*147;
+        const width=main?1370:near?880:1400;
+        const h=toe+cut*width+fold+43*Math.sin(16*t+s*.002)-45*ease(.61,.67,t);
+        let x=s+155*noise(s*.0018,id+15)*(1-t),u=h+385;
         if(id===1||id===2) { x=side*(h+155); u=s+6150+side*167; }
         if(id===3||id===4) { x=side*h; u=s+3250; }
         if(id===5) u=-h+655;
         if(id===6) u=h+5390;
-        const snow = ease(590,890,y)*ease(10,-71,fold+Math.sin(t*21)*50+noise(s*.029,k*.43)*55);
-        peaks.setHex(0x375850).lerp(cool.setHex(0x89857d),ease(290,870,y+fold*1.6));
-        peaks.lerp(cool.setHex(0xd7d5c6),ease(520,1150,y)).lerp(cool.setHex(0xfffcf4),snow);
-        if(!near)peaks.setHex(0x7794ad).lerp(cool.setHex(0xbed0db),.22+.24*t+fold*.0014);
-        const vertex=b.vertex(x,y,-u,peaks,(.96+noise(s*.025,k*.43)*.13)*(1+snow*.55),s/260,(y+fold*.62)/156);
+        const exposure=fold+Math.sin(t*26+s*.002)*51+noise(s*.021,k*.48)*64;
+        const snow = ease(521,885,y)*ease(0,-95,exposure);
+        peaks.setHex(0x425e59).lerp(cool.setHex(0x72848b),ease(180,580,y+fold));
+        peaks.lerp(cool.setHex(0xbdb6a4),ease(414,1050,y+exposure)).lerp(cool.setHex(0xfffcf4),snow);
+        if(!near)peaks.setHex(0x7594ae).lerp(cool.setHex(0xb9cddc),.2+.22*t+fold*.0012);
+        const beds=.96+.054*Math.sin(y*.089+s*.007+noise(s*.011,t*15)*2);
+        const vertex=b.vertex(x,y,-u,peaks,near?(beds+noise(s*.017,k*.43)*.103)*(1+snow*.58):1,s/191,(y+fold*.42)/113);
         if(i&&k){
           const l=levels+1;
           b.quad(vertex-l-1,vertex-1,vertex,vertex-l);

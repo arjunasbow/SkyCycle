@@ -193,14 +193,17 @@ export function ground(x: number, z: number) {
   if (bank < -10) return -5;
   const gorge = ease(2380, 3400, u) * (1 - ease(4410, 4800, u));
   const upper = ease(2580, 4930, u);
-  const floodplain = 134 + 145 * (1 - ease(370, 1750, u)) - gorge * 118
-    + 51 * noise(x * .002, u * .003) + (x < mid ? 30 : -12);
+  const valley = ease(2640, 3320, u);
+  const buttress = noise((x + 80*noise(x*.005,u*.003)) * .0028, u * .0037);
+  const floodplain = 134 + 145 * (1 - ease(370, 1750, u)) - gorge * 86
+    + 51 * noise(x * .002, u * .003) + valley*86*buttress + (x < mid ? 30 : -12);
   const foot = Math.max(0, bank - Math.max(10, floodplain));
   const fine = noise(x * .0237, u * .021);
   const ridges = .71 + .3 * noise(x * .0028, u * .0033) + .13 * noise(x * .008, u * .009)
-    + .052 * fine + .024 * noise(x * .054, u * .043);
+    + .052 * fine + .024 * noise(x * .054, u * .043)
+    + valley * (.15*noise(x*.005+u*.002,u*.0034) + .067 * noise((x-u)*.014,(u+x)*.006));
   let h = (6 + 8 * noise(x * .006, u * .005) + 1.65 * fine) * ease(-6, 55, bank)
-    + (1 - Math.exp(-foot / 344)) * (346 + 320 * upper + 165 * gorge) * ridges;
+    + (1 - Math.exp(-foot / (344+valley*112))) * (346 + 267 * upper + 126 * gorge) * ridges;
   h += 9 * ease(35, 185, bank);
   h = mix(bank * .18, Math.max(h, 1 + .04 * bank), ease(0, 24, bank));
   if (u < 850) {
@@ -222,9 +225,6 @@ export function ground(x: number, z: number) {
     const meadow = region(x, u, 209, 1615, 65, 58, 76);
     h = mix(h, Math.min(h, 9.5 + 2.4 * fine + .04 * (1610-u)), meadow);
     h = mix(h, 4, region(x, u, 210, 1810, 29, 66, 70));
-    // Both banks must still run below the water plane at the end of the
-    // strip, even where we have built up the hill for the west portal.
-    if (bank < 35) h = mix(Math.min(h, bank * .19), h, ease(-1,34,bank));
   }
   if (u > 1600 && u < 2000) h = carveBrook(x, u, h);
   if (u > 2450 && u < 3320) {
@@ -244,5 +244,7 @@ export function ground(x: number, z: number) {
       h = mix(h, road.y - .20, ease(-5, -.8, bridge) * bell(road.gap, 0, 10.1, 32));
     }
   }
-  return h;
+  // Neither the railway cutting nor the foundation of the upper keep may
+  // lift the submerged edge of the terrain strip out of the water.
+  return u>1490&&bank<35 ? mix(Math.min(h,bank*.19),h,ease(-1,34,bank)) : h;
 }

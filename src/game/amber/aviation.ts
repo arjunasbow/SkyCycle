@@ -175,9 +175,13 @@ export function addAviation(scene:T.Scene,quality:Quality,road:boolean) {
       });
       if(victory&&frame){
         const beat=ease(308,329,time);
-        airship.scale.setScalar(1.38);
-        airship.rotation.y=-Math.PI*.42;
-        airship.position.set(frame.eye.x+mix(-352,164,beat),frame.eye.y-23,frame.eye.z+409);
+        airship.scale.setScalar(1.3);
+        airship.rotation.y=-Math.PI*.47;
+        const a=frame.rider.heading;
+        const cross=mix(365,-423,beat);
+        airship.position.set(frame.eye.x+Math.sin(a)*475+Math.cos(a)*cross,
+          frame.eye.y+mix(24,-32,beat)-56*Math.sin(beat*Math.PI),
+          frame.eye.z-Math.cos(a)*475+Math.sin(a)*cross);
       }else{
         airship.scale.setScalar(1);
         airship.position.set(-228+116*Math.sin(t*.024),236,-908+210*Math.cos(t*.018));

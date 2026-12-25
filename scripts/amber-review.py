@@ -21,6 +21,7 @@ parser.add_argument('--reduced',action='store_true')
 parser.add_argument('--baseline',action='store_true')
 parser.add_argument('--effort',type=float,default=1)
 parser.add_argument('--profile',type=int,default=0)
+parser.add_argument('--cost',action='store_true',help='Break down drawn triangles per pass and mesh in WebGL')
 parser.add_argument('--film',help='time intervals like 44-56,88-96')
 parser.add_argument('--fps',type=int,default=30)
 parser.add_argument('--port',type=int,default=5194)
@@ -43,7 +44,7 @@ with sync_playwright() as pw:
     page.on('pageerror',lambda e: report(str(e)))
     page.on('console',lambda m: report(m.text) if m.type=='error' else None)
     page.goto(f'http://127.0.0.1:{args.port}/')
-    info=page.evaluate("""async ({mode,effort,gpu,baseline,quality,reduced})=>{
+    info=page.evaluate("""async ({mode,effort,gpu,baseline,quality,reduced,cost})=>{
       const road=mode==='road', env=road?'road':'valley';
       const G=await import('/src/game/graphics.ts');
       const A=await import('/src/game/amber/index.ts');
@@ -67,6 +68,16 @@ with sync_playwright() as pw:
       };
       reset();
       window.game={w,r,cam,graphics};
+      const byName=new Map();
+      if(!gpu&&cost){
+        const submit=r.renderBufferDirect.bind(r);
+        r.renderBufferDirect=(camera,scene,geometry,mat,obj,group)=>{
+          const label=(camera.isOrthographicCamera?'shade':camera===cam?'main':'reflection')+' • '+(obj.name||obj.parent?.name||'other');
+          const pre=r.info.render.triangles;
+          submit(camera,scene,geometry,mat,obj,group);
+          byName.set(label,(byName.get(label)??0)+r.info.render.triangles-pre);
+        }
+      }
       function set(t){
         if(t<last)reset();
         const coda=t>300&&t<330&&!baseline?t-300:0,goal=Math.round((t-coda)*60);
@@ -104,6 +115,7 @@ with sync_playwright() as pw:
       }
       window.draw=t=>{
         const veil=set(t);
+        if(t>=0)w.bike.visible=true;
         if(t<0){
           const vantage=t===-1?[-144,48,-986,155,33,-992]:t===-2?[-235,173,-2671,156,159,-3012]:
              t===-3?[-24,41,-1270,5,7,-1460]:[-57,141,-782,187,17,-1011];
@@ -111,9 +123,11 @@ with sync_playwright() as pw:
           w.bike.visible=false;
           w.targetObjects.forEach(o=>o.visible=false);
         }
+        byName.clear();
         graphics.render(w.scene,cam,t,reduced,1/60);
         const info=r.info.render;
-        return {t,veil,calls:info.drawCalls??info.calls,triangles:info.triangles,...r.info.memory};
+        return {t,veil,calls:info.drawCalls??info.calls,triangles:info.triangles,...r.info.memory,
+          ...(cost?{cost:Object.fromEntries([...byName.entries()].sort((a,b)=>b[1]-a[1]))}:{})};
       };
       window.shot=async t=>{
         const row=draw(t);
@@ -171,7 +185,7 @@ with sync_playwright() as pw:
             if i%12==11 or i==len(times)-1:
                 sheet.crop((0,0,3*sw,(1+(i%12)//3)*sh)).save(out/f'sheet{i//12}.jpg',quality=93)
                 sheet=Image.new('RGB',(3*sw,4*sh))
-            print(result,flush=True)
+            print({k:v for k,v in result.items() if k!='cost'},flush=True)
         (out/'stats.json').write_text(json.dumps(dict(**info,settings=vars(args),frames=data),indent=2))
     page.evaluate('release()')
     browser.close()

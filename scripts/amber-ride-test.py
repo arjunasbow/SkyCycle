@@ -1,0 +1,237 @@
+"""Drive the actual SkyCycle UI and recorder with simulated telemetry.
+
+Start Vite on loopback port 5194, then run python scripts/amber-ride-test.py.
+Use --live with --case summit or --case race for a continuous wall-clock ride.
+The default fast run steps the full 60 Hz simulation in isolated Edge sessions.
+"""
+import argparse
+import json
+import math
+import re
+import time
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+parser=argparse.ArgumentParser()
+parser.add_argument('--port',type=int,default=5194)
+parser.add_argument('--case',choices=['summit','lake','race','group','scenic','switch','all'],default='all')
+parser.add_argument('--live',action='store_true')
+parser.add_argument('--webkit',action='store_true')
+parser.add_argument('--webgl',action='store_true')
+parser.add_argument('--size',default='1264x800')
+parser.add_argument('--label',default='rides')
+options=parser.parse_args()
+out=Path('.local/amber')/options.label
+out.mkdir(parents=True,exist_ok=True)
+width,height=map(int,options.size.split('x'))
+cases=['summit','lake','race','group','scenic','switch'] if options.case=='all' else [options.case]
+if options.live: assert set(cases).issubset({'summit','lake','race'})
+
+def stepped(route):
+    response=route.fetch()
+    body=response.text()
+    for before,after in [('accumulator += dt;','accumulator += window.replay.shift() ?? 0;'),
+                         ('Math.min(hold, postlude + dt)','Math.min(hold, postlude + (window.coda.shift() ?? 0))')]:
+        assert body.count(before)==1, before
+        body=body.replace(before,after)
+    route.fulfill(response=response,body=body)
+
+def progress(page,seconds,queue='replay'):
+    n=math.ceil(seconds/(4 if queue=='replay' else .5))
+    page.evaluate('([queue,steps])=>window[queue].push(...steps)',[queue,[seconds/n]*n])
+    page.wait_for_function('q=>window[q].length===0',arg=queue)
+    page.evaluate('()=>new Promise(requestAnimationFrame)')
+
+def records(page):
+    return page.evaluate("JSON.parse(localStorage.getItem('skycycle.rides.v1'))?.rides ?? []")
+
+def trial(page,label):
+    print('start',label,flush=True)
+    name=out/label
+    errors=[]
+    def note(message):
+        if len(errors)<4:print(message[:560],flush=True)
+        errors.append(message[:550])
+    page.on('pageerror',lambda e:note(str(e)))
+    page.on('console',lambda m:note(m.text) if m.type=='error' else None)
+    page.on('response',lambda r:note(f'{r.status} {r.url}') if r.status>=400 else None)
+    page.set_default_timeout(18000)
+    page.route_web_socket('**/*',lambda _:None)
+    page.route('**/favicon.ico',lambda r:r.fulfill(status=204))
+    if not options.live:
+        page.route('**/src/game/Game.tsx*',stepped)
+        page.add_init_script('window.replay=[];window.coda=[];')
+    if options.webgl:page.add_init_script("Object.defineProperty(navigator,'gpu',{value:undefined})")
+    page.goto(f'http://127.0.0.1:{options.port}/')
+    def click(text):
+        page.get_by_role('button',name=text,exact=True).click()
+    def capture(suffix):
+        page.screenshot(path=f'{name}-{suffix}.png',full_page=True)
+    def launch(title='Play'):
+        click(title)
+        expect(canvas).to_have_count(1,timeout=50000)
+        expect(hud).to_be_visible(timeout=14000)
+        assert canvas.evaluate('e=>e.width>0&&e.height>0')
+        return canvas.evaluate("e=>e.getContext('webgpu')?'WebGPU':'WebGL'")
+    def select(world):
+        page.get_by_label('World',exact=True).select_option(world)
+    def settings():
+        click('Settings')
+        expect(page.get_by_role('region',name='Flight settings')).to_be_visible()
+    road=label in ['race','group']
+    unlimited=label in ['scenic','group']
+    world='road' if road else 'valley'
+    quiet=label in ('lake','group')
+    quality='low' if label=='lake' else 'medium' if unlimited or width<1000 else 'high'
+    watts=60 if label=='lake' else 45
+    canvas=page.locator('.scene-host canvas')
+    menu=page.locator('.ride-menu')
+    hud=page.locator('.flight-hud')
+    expect(page.get_by_label('Simulated watts')).to_have_value('45')
+    click('Flight simulator')
+    select(world)
+    expect(menu).to_contain_text('Amber Valley')
+    if unlimited:
+        page.get_by_role('button',name=re.compile('^Group ride' if road else '^Scenic ride')).click()
+    if road:page.get_by_label('Pack pace').select_option('gentle' if unlimited else 'challenging')
+    settings()
+    detail=page.get_by_label('Valley detail')
+    detail.select_option(quality)
+    page.get_by_label('Reduced effects').set_checked(quiet)
+    page.get_by_label('Comfortable power',exact=True).fill(str(watts))
+    if options.live:page.get_by_label('Frame stats').check()
+    click('Close settings')
+    capture('entry')
+    backend=launch()
+    if options.webgl:assert backend=='WebGL'
+    print(label,backend,quality,flush=True)
+    if options.live:
+        now=time.monotonic()
+        page.evaluate("""() => {
+          window.stints=[];let last=0,start=0;
+          function tick(t){
+            if(!document.querySelector('.flight-hud'))return;
+            if(!last)start=t;
+            if(last)stints.push([t-start,t-last]);
+            last=t;requestAnimationFrame(tick);
+          }
+          requestAnimationFrame(tick);
+        }""")
+        page.locator('.amber-hold').wait_for(timeout=430000)
+        duration=time.monotonic()-now
+        times=page.evaluate('stints')
+        def summary(a):
+            f=sorted(row[1] for row in a)
+            return dict(fps=round(len(f)*1000/sum(f),1),p95=round(f[int(len(f)*.95)],2),
+                        over34=sum(i>34 for i in f),over50=sum(i>50 for i in f),peak=round(max(f),2))
+        perf=dict(backend=backend,duration=duration,size=options.size,quality=quality,
+                  overall=summary(times),minutes=[summary([r for r in times if 60000*m<=r[0]<60000*(m+1)]) for m in range(5)])
+        print(perf,flush=True)
+        Path(f'{name}-live.json').write_text(json.dumps(perf,indent=2))
+    else:
+        expect(hud.locator('strong').last).to_have_text('00:00' if unlimited else '05:00')
+        capture('start')
+        if label=='switch':
+            progress(page,41)
+            settings()
+            expect(detail).to_be_disabled()
+            click('Reset ride')
+            expect(canvas).to_have_count(0)
+            assert records(page)[0]['status']=='saved'
+            for i,env in enumerate(['road','space','kaleidoscope','egypt','valley']):
+                select(env)
+                launch()
+                progress(page,10)
+                click('Pause')
+                capture(env)
+                assert len(records(page))==i+2
+                assert records(page)[0]['world']==env
+                assert records(page)[0]['status']=='autosaved'
+                if i<4:
+                    select(['space','kaleidoscope','egypt','valley'][i])
+                    expect(canvas).to_have_count(0)
+            assert not errors,errors[:2]
+            print('world switching OK',flush=True)
+            return
+        elapsed=0
+        for t in ([7,76,121,188,216,237,281,298] if road else [4,52,65,91,121,177,221,267,298]):
+            if t==121: t+=.4
+            progress(page,t-elapsed)
+            elapsed=t
+            if t==121.4:
+                click('Pause')
+                expect(menu).to_contain_text('Ride paused')
+                partial=records(page)[0]
+                assert partial['status']=='autosaved' and abs(partial['seconds']-t)<.02
+                capture('paused')
+                assert page.evaluate("""async()=>{replay.push(1);for(let i=0;i<5;i++)await new Promise(requestAnimationFrame);return replay.pop()}""")==1
+                assert records(page)[0]==partial
+                click('Resume')
+            if not unlimited:capture(f'{t:g}')
+        if unlimited:
+            progress(page,17 if road else 474)
+            expect(hud).to_be_visible()
+            assert not page.locator('.amber-hold').count()
+            click('Pause')
+            click('Finish & save')
+            expect(menu).to_contain_text('Ride complete')
+            entry=records(page)[0]
+            assert entry['mode']=='scenic' and entry['status']=='completed'
+            assert abs(entry['seconds']-(315 if road else 772))<.021
+            capture('done')
+            assert not errors,errors[:2]
+            print('unlimited OK',label,flush=True)
+            return
+        progress(page,2.14)
+    expect(page.locator('.amber-hold')).to_have_count(1)
+    expect(menu).to_have_count(0)
+    saved=records(page)
+    assert len(saved)==1
+    entry=saved[0]
+    assert entry['world']==world and entry['simulated'] and entry['mode']=='arcade'
+    assert entry['status']=='completed' and abs(entry['seconds']-300)<.02 and abs(entry['activeSeconds']-300)<.02
+    assert abs(entry['wattSeconds']/entry['seconds']-45)<.01 and entry['maxCadence']==80
+    if road:
+        assert 1<=entry['position']<=6 and 1900<entry['metres']<2000
+    else:
+        assert entry['score']>=100*entry['rings']+250*entry['balloons']
+        if label=='summit':assert entry['rings']>25 and entry['balloons']>=1
+    if not options.live:
+        hold=10.5 if road else 28 if label=='summit' else 14
+        late=6 if road else hold-2
+        progress(page,late,'coda')
+        expect(menu).to_have_count(0)
+        capture('coda')
+        progress(page,hold-late+.1,'coda')
+    expect(menu).to_contain_text('05:00',timeout=46000)
+    expect(menu).to_contain_text('Marienfels' if road else 'Above the clouds' if label=='summit' else 'Ride complete')
+    expect(menu).to_contain_text(f"Place {entry['position']} of 6" if road else f"{entry['score']} points")
+    assert saved==records(page)
+    capture('result')
+    print(label,menu.inner_text().replace('\n',' '),flush=True)
+    if not options.live:
+        launch('Ride again')
+        expect(hud.locator('strong').last).to_have_text('05:00')
+        progress(page,7)
+        click('Pause')
+        click('Finish & save')
+        assert len(records(page))==2 and records(page)[1]==entry
+        expect(menu).to_contain_text('Ride complete')
+    assert not errors,errors[:2]
+    Path(f'{name}-diary.json').write_text(json.dumps(records(page),indent=2))
+    print(label,'OK',flush=True)
+
+with sync_playwright() as pw:
+    browser=pw.webkit.launch() if options.webkit else pw.chromium.launch(channel='msedge',
+        args=['--disable-background-timer-throttling','--enable-unsafe-swiftshader'])
+    for case in cases:
+        page=browser.new_page(viewport={'width':width,'height':height},has_touch=width<1000)
+        try:
+            trial(page,case)
+        except Exception:
+            page.screenshot(path=str(out/f'{case}-error.png'),full_page=True)
+            print(page.locator('body').inner_text()[-830:],flush=True)
+            raise
+        finally:
+            page.context.close()
+    browser.close()

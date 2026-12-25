@@ -63,3 +63,12 @@ Added original heraldic fabrics, lancets and shutters from scripts/fortress-pane
 
 The paddle steamer follows the waterway, drawing a wake and moving out of the channel to pass the abbey landing. It was visible at 38–46 s by road and 60–68 s in flight. Gravel bars follow the curves of the channel. The lake has a church, landing stages, traditional houses and sails with bowed panels. The two drops of Silberfall follow the actual cliff. The flight now turns towards the falling water, passes along the mist and turns back toward a glimpse of the lake. Checked 207–273 s into the journey and started an instrumented breakdown of frame costs. Weakest areas in this review were the coarse shape of the outer ridges and the dark, stretched treatment of some mountainsides.
 
+
+## 25 December • Playable checkpoint
+
+The lake cruise and the earned climb now have separate endings. The climb passes through cloud and looks back over the valley with an airship and gliding birds. Reduced distant terrain and reflection work, checked for water showing through banks along the river and lake, and added a regression test. The review script can report costs by mesh.
+
+All 180 automated tests and the local production build passed. Vite still warns about the size of the Three.js bundles. The Edge WebGPU interface check ran both flight endings, a five-minute race, group riding, an unlimited scenic circuit and switching to the other worlds. The test drives simulated power with accelerated time and checks the diary in isolated browser profiles. Run `python scripts/amber-ride-test.py` with Vite on port 5194 to repeat.
+
+The requested priority at this checkpoint is playable code. Leave GitHub and deployment to Brian. For the next visual pass, review the distant hillside above the railway, the final ridge and lake banks, and the visibility of the riders from the air. Inspect continuous footage, assemble the comparison gallery from the captures, and measure sustained riding on hardware including iPhone, Bluefy and a physical trainer. The existing frames and run logs are in the local ignored directory `.local/amber`.
+
