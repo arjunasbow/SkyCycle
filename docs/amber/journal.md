@@ -58,3 +58,8 @@ Two historic timber hangars serve the meadow and its roadside end. The same pain
 
 Added original heraldic fabrics, lancets and shutters from scripts/fortress-panels.html, a winding drum on the cistern, broken stone and wild grape, a timber gallery, and stairs up to the surviving chapel. The first low pass revealed that a spur of rock hid the chapel doorway. Shifted the joint in the ridge and planted paired clumps of grass, keeping the flight opening from both directions. The annexes use the existing material and the roofline survives at road distance.
 
+
+### From the river to Spiegelsee
+
+The paddle steamer follows the waterway, drawing a wake and moving out of the channel to pass the abbey landing. It was visible at 38–46 s by road and 60–68 s in flight. Gravel bars follow the curves of the channel. The lake has a church, landing stages, traditional houses and sails with bowed panels. The two drops of Silberfall follow the actual cliff. The flight now turns towards the falling water, passes along the mist and turns back toward a glimpse of the lake. Checked 207–273 s into the journey and started an instrumented breakdown of frame costs. Weakest areas in this review were the coarse shape of the outer ridges and the dark, stretched treatment of some mountainsides.
+

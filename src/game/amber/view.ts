@@ -61,14 +61,16 @@ function approach(f: FlightState, reduced: boolean): AirFrame {
   const view = flightLine(s);
   const peek = flightLine(s + 63);
   const toRight = Math.cos(view.heading);
-  const right = (bell(u, 965, 60, 184) * 23 + bell(u, 3745, 37, 196) * 15) * toRight;
+  const waterfall = bell(u, 3741, 42, 154);
+  const right = bell(u, 965, 60, 184) * 23 * toRight + waterfall * (reduced?18:32)
+    - bell(u, 4565, 55, 162)*14*toRight;
   const lift = 8.8 + crossing * 4.7 - under * 3.8 + 3.2 * reveal;
   const above = Math.max(0, view.grade) * 12;
   const follow = 19 + reveal * 4 - under * 3;
   const eye = {
-    x: rider.x - Math.sin(rider.heading) * follow,
+    x: rider.x - Math.sin(rider.heading) * follow - waterfall*toRight*(reduced?2:8),
     y: rider.y + lift - above,
-    z: rider.z + Math.cos(rider.heading) * follow,
+    z: rider.z + Math.cos(rider.heading) * follow - waterfall*Math.sin(view.heading)*(reduced?2:8),
   };
   eye.y = Math.max(eye.y, ground(eye.x, eye.z) + 2.5);
   for(const [x,station,w,h,top] of [[-18,680,12,16,14.4],[210,1810,16,18,37],[160,2995,13,101,186]]) {
@@ -78,10 +80,10 @@ function approach(f: FlightState, reduced: boolean): AirFrame {
   }
   const focus = {
     x: mix(rider.x + Math.sin(rider.heading)*45, peek.x, .38) + Math.cos(view.heading)*right,
-    y: rider.y + 2.7 + clamp((peek.y - view.y)*.55, -9, 8) + f.pitch*15 - crossing*13 - reveal*17,
+    y: rider.y + 2.7 + clamp((peek.y - view.y)*.55, -9, 8) + f.pitch*15 - crossing*13 - reveal*17 + waterfall*10,
     z: mix(rider.z - Math.cos(rider.heading)*45, peek.z, .38) + Math.sin(view.heading)*right,
   };
-  return { rider, eye, focus, fov: 57 + 3*under + 4*reveal, roll: reduced ? 0 : -.052*rider.bank, lift:0, veil:0 };
+  return { rider, eye, focus, fov: 57 + 3*under + 4*reveal + 7*waterfall, roll: reduced ? 0 : -.052*rider.bank, lift:0, veil:0 };
 }
 
 export function flyingView(f: FlightState, reduced: boolean, postlude = 0, earned = false): AirFrame {

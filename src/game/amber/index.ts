@@ -24,6 +24,9 @@ import { signPaint } from './signs';
 import { vineyards } from './vines';
 import { meadow } from './meadow';
 import { verge } from './roadside';
+import { shipping } from './boats';
+import { shore } from './shore';
+import { falls } from './falls';
 
 export { flyAmber, loopFlight, roadPose, RACE_CODA, LAKE_CODA, SKY_CODA, flightPose, SCENE_SCALE } from './course';
 export { flyingLabel, ridingLabel } from './view';
@@ -69,6 +72,9 @@ export function createAmber(quality: Quality, road: boolean): World & { view(inp
   const palette=villagePaint(quality), signs=signPaint(quality);
   const colour=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   const fields=homesteads(scene,palette.material,signs,colour);
+  const steam=shipping(scene,colour,road);
+  shore(scene,quality,paint,palette.material);
+  const cascade=road?undefined:falls(scene,quality,paint);
   vineyards(scene,quality,paint,palette.material);
   meadow(scene,quality,paint,colour);
   verge(scene,quality,road,paint,signs,palette.material,colour);
@@ -100,6 +106,8 @@ export function createAmber(quality: Quality, road: boolean): World & { view(inp
       gates.update(s,time,dt,reduced,postlude);
       track(time,reduced);
       fields(time,reduced);
+      steam(time,reduced);
+      cascade?.(time,reduced);
       const railTime=road ? 105+(lapDistance(race.distance*SCENE_SCALE)-2140)/10
         : 105+(s-PASS.rail)/20.7+4;
       train(railTime,reduced);

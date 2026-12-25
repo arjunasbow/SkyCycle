@@ -94,6 +94,8 @@ export function woodland(scene:T.Scene,quality:Quality,paint:Paint) {
       const side=i%2?1:-1,u=start+local()*480, bank=river(u);
       const d=2+local()**1.54*850, x=bank.x+side*(bank.half+d), z=-u;
       const probability=local(),kind=local(),variation=local(),ang=local()*6.28;
+      if(u>4527&&u<5068&&d<63&&d>8&&side<0)continue;
+      if(u>4760&&u<5790&&d<49&&d>16&&side>0)continue;
       if(reserve(x,u)||roadGap(x,z)<13.3) continue;
       const y=surface(x,z);
       if(y<.3||y>476)continue;
