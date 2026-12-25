@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amber Valley · SkyCycle</title>
+<link rel="icon" href="../../public/skycycle-icon.svg">
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:0 4vw 3rem;max-width:1360px;background:#f7f6ef;color:#14384a;font:16px/1.5 system-ui,sans-serif}
+header,nav,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{height:74px;border-bottom:1px solid #ccc9b8;font-weight:750;font-size:21px;letter-spacing:-.04em}
+header img{width:93px}
+header span,small{font:650 11px/1.4 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.13em;color:#686c5b}
+header span{margin-left:auto}
+.row{justify-content:space-between;margin:1.6rem 0 1.1rem}
+h1,h2{font:normal clamp(2.1rem,5vw,4rem)/1 Georgia,serif;letter-spacing:-.045em;margin:0}
+h2{font-size:clamp(1.7rem,3vw,2.4rem)}
+nav{gap:4px}
+button{color:inherit;border:1px solid #ccc9b8;background:transparent;cursor:pointer;font:600 14px/1.3 system-ui,sans-serif;padding:11px 16px;border-radius:4px}
+button[aria-pressed=true], button:hover{background:#153d4a;border-color:#153d4a;color:white}
+button:focus-visible{outline:3px solid #d49125;outline-offset:3px}
+figure{margin:0}
+#frame{position:relative;background:#d6e5ec;line-height:0;border-radius:7px;overflow:hidden}
+#frame img{width:100%;aspect-ratio:16/9;object-fit:cover}
+#frame button{position:absolute;background:#fffef0ed;color:#173a4a;right:14px;bottom:14px;border:none}
+#frame button:hover{background:#fff}
+figcaption{display:grid;grid-template-columns:1fr auto;align-items:center;margin-top:18px;gap:12px}
+#caption{margin:8px 0 0;color:#526267}
+#steps{display:flex;gap:5px}
+#steps button{font:22px/1 system-ui;padding:.45em .65em}
+#strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:7px;border-top:1px solid #ccc9b8;margin-top:1.4rem;padding:1.4rem 0}
+#strip button{padding:0;border:0;position:relative}
+#strip img{display:block;width:100%;border-radius:4px;aspect-ratio:16/9}
+#strip button[aria-pressed=true]{outline:3px solid #b47520;outline-offset:1px}
+#strip span{position:absolute;bottom:3px;left:5px;font:600 11px monospace;color:#fff;background:#14384acc;padding:3px;border-radius:2px}
+footer{padding-top:14px;border-top:1px solid #ccc9b8;font-size:13px;color:#526267}
+a{color:inherit}
+@media(max-width:600px){header span{display:none}nav button{padding:9px;font-size:12px}#strip{grid-template-columns:repeat(3,1fr)}#caption{font-size:14px}#frame button{padding:7px;font-size:12px;bottom:6px;right:6px}figcaption{align-items:start}}
+</style>
+</head>
+<body>
+<header><img alt="" src="../../public/skycycle.svg">SkyCycle<span>Flight lab &nbsp; / &nbsp; Field notes</span></header>
+<div class="row"><h1>Amber Valley</h1><nav aria-label="View">
+<button data-view="sky">Above the Wachau</button>
+<button data-view="race">The Road Race</button>
+<button data-view="compare">Before &amp; after</button>
+</nav></div>
+<figure>
+<div id="frame"><img id="photo" alt=""><button id="switch" hidden>Show earlier ride</button></div>
+<figcaption>
+<div aria-live="polite"><small id="where"></small><h2 id="title"></h2><p id="caption"></p></div>
+<div id="steps"><button aria-label="Previous frame">←</button><button aria-label="Next frame">→</button></div>
+</figcaption>
+</figure>
+<div id="strip" aria-label="Choose a frame"></div>
+<footer>Local WebGL captures at High detail with simulated reference effort. The two overlooks use independent cameras. <a href="journal.md">Studio journal</a></footer>
+<script>
+const sky=[
+ [0,'Wiesenau flying field','The hangar carries the winged wheel. The bicycle has a pair of braced linen wings.'],
+ [51,'Mühlbrücke','A low passage under the mill bridge. The blue ring here is worth 200 points.'],
+ [-1,'Marienfels from the river','The abbey’s blue tower stands between the busy quay and the terraces.'],
+ [65,'The abbey landing','The paddle steamer heads upstream past Marienfels.'],
+ [91,'The crossing','Look for the cyclists on the long stone bridge.'],
+ [110,'The Falkenbach express','The train passes over the rider just before the flight through the arch.'],
+ [161,'The ridge ahead','The flight climbs out of the gorge towards Falkenstein.'],
+ [-2,'Falkenstein from the west','The steep rock below the walls shapes the courtyard.'],
+ [178,'Inside the court','The route passes the chapel and the old gallery.'],
+ [185,'Over the far wall','The last blue gate is behind us. A clean run has already earned the climb.'],
+ [230,'Silberfall','Two streams of white water break over a wooded shelf.'],
+ [282,'Spiegelsee','The gorge opens onto the lake. The route turns towards the western shore.'],
+ [300,'St. Leonhard','The clock stops beside the church. The flight continues along the quay or climbs into the clouds.'],
+ [312,'Breaking cloud','The first look back over the lake.'],
+ [319,'Silberpfeil','The airship crosses the river above the flock.'],
+ [327,'The way home','The castle, town and road appear below.']
+].map(r=>['sky',...r]);
+const race=[
+ [0,'Market square','The peloton sets out beneath the clock tower.'],
+ [7,'The south gate','The road leads past the abbey and out through the gate.'],
+ [77,'The flying field','The hangar and the pasture seen from the road.'],
+ [112,'Fuchsenwald','The peloton enters the beech woods.'],
+ [188,'The crossing','The winged bicycle sweeps over the long bridge.'],
+ [216,'Below the viaduct','The same railway, seen from the climb.'],
+ [237,'The wine terraces','Stone retaining walls follow the turn above town.'],
+ [304,'Back in Marienfels','Race positions are set at five minutes. The riders return in finishing order.'],
+ [306.7,'Across the line','The procession leaves the recorded distance and ranking unchanged.']
+].map(r=>['race',...r]);
+const views={sky,race,compare:[sky[0],sky[3],sky[8],race[0],race[4],race[8]]};
+const el=id=>document.getElementById(id);
+let view='sky',index=0,old=false;
+function file([id,t],prior=false){
+ return 'frames/'+id+(prior?'-old':'')+'-'+(prior&&t===306.7?299:t)+'.webp';
+}
+function time(t){
+ return t<0?'Overlook':Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+}
+function display(i,prior=false){
+ const rows=views[view];
+ index=(i+rows.length)%rows.length;
+ old=prior;
+ const row=rows[index], [id,t,title,note]=row;
+ el('photo').src=file(row,old);
+ el('photo').alt=old?'Earlier '+(id==='sky'?'flight':'road ride')+' at '+time(t===306.7?299:t):title;
+ el('title').textContent=old?'Earlier '+(id==='sky'?'flight':'road ride'):title;
+ el('where').textContent=(old?'Original':id==='sky'?'Flight':'Road')+'   /   '+time(old&&t===306.7?299:t)+'   ·   '+(index+1)+' of '+rows.length;
+ el('caption').textContent=old?(t===306.7?'The previous race brought the banner to the rider at the end of the timer.':'The earlier route at the same elapsed time and effort.'):note;
+ el('switch').hidden=!views.compare.includes(row);
+ el('switch').textContent=old?'Show Amber Valley':'Show earlier ride';
+ Array.from(el('strip').children).forEach((b,j)=>b.setAttribute('aria-pressed',j===index));
+}
+function select(name){
+ view=name;
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===view));
+ el('strip').replaceChildren(...views[view].map((r,i)=>{
+  const b=document.createElement('button'),img=new Image(),label=document.createElement('span');
+  img.src=file(r);img.alt=r[2];label.textContent=time(r[1]);
+  b.append(img,label);b.onclick=()=>display(i);
+  return b;
+ }));
+ display(0);
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>select(b.dataset.view));
+el('steps').firstElementChild.onclick=()=>display(index-1);
+el('steps').lastElementChild.onclick=()=>display(index+1);
+el('switch').onclick=()=>display(index,!old);
+document.addEventListener('keydown',e=>{
+ if(e.key==='ArrowRight')display(index+1);
+ if(e.key==='ArrowLeft')display(index-1);
+});
+select('sky');
+</script>
+</body></html>

@@ -1,6 +1,6 @@
 # Amber Valley • Studio journal
 
-Work on `experiment/amber-valley-renaissance` only. Baseline `2900ced`. Keep release branches and hosting unchanged.
+The experiment began on `experiment/amber-valley-renaissance` at `2900ced`. After Brian’s first ride and review the work moved to local `main`. Brian is handling GitHub and hosting. [Open the comparison gallery](gallery.html).
 
 ## 24 December • Survey and layout
 
@@ -19,13 +19,13 @@ Three.js, y up, east is +x, upstream is **u = −z**. Coordinates below are (x,u
 
 ### Working list
 
-- [ ] Survey, river, terrain, routes, banks, shared landmark clearances
-- [ ] Settlement, castle, bridge structures, train and shipping
-- [ ] Light, water, sky, mountain profiles, trees, orchards, vines and meadows
-- [ ] Course, airborne controls, targets, reciprocal encounters and endings
-- [ ] Cyclists, asphalt, spectators, fixed arrival and place labels
-- [ ] Integrated play, graphics fallback, resource lifecycle, pause, replay and diary
-- [ ] Visual passes, motion checks, automated coverage, profiles, gallery and review notes
+- [x] Survey, river, terrain, routes, banks, shared landmark clearances
+- [x] Settlement, castle, bridge structures, train and shipping
+- [x] Light, water, sky, mountain profiles, trees, orchards, vines and meadows
+- [x] Course, airborne controls, targets, reciprocal encounters and endings
+- [x] Cyclists, asphalt, spectators, fixed arrival and place labels
+- [x] Integrated play, graphics fallback, resource lifecycle, pause, replay and diary
+- [x] Visual passes, motion checks, automated coverage, profiles, gallery and review notes
 
 ### Survey checks
 
@@ -70,5 +70,46 @@ The lake cruise and the earned climb now have separate endings. The climb passes
 
 All 180 automated tests and the local production build passed. Vite still warns about the size of the Three.js bundles. The Edge WebGPU interface check ran both flight endings, a five-minute race, group riding, an unlimited scenic circuit and switching to the other worlds. The test drives simulated power with accelerated time and checks the diary in isolated browser profiles. Run `python scripts/amber-ride-test.py` with Vite on port 5194 to repeat.
 
-The requested priority at this checkpoint is playable code. Leave GitHub and deployment to Brian. For the next visual pass, review the distant hillside above the railway, the final ridge and lake banks, and the visibility of the riders from the air. Inspect continuous footage, assemble the comparison gallery from the captures, and measure sustained riding on hardware including iPhone, Bluefy and a physical trainer. The existing frames and run logs are in the local ignored directory `.local/amber`.
+At this checkpoint Brian asked for a playable build while credits ran low. Frames and run logs are in the local ignored directory `.local/amber`.
 
+## 25 December • The ride to St. Leonhard
+
+The first ride highlighted a conflict between aiming for the rings and keeping average power above the reference. A clean run now earns the climb outright. The last of 27 targets is the blue gate over the far castle wall, around 3:05 at reference effort. All the scoring balloons in arcade mode are on the guided line. Scenic flight keeps the optional side balloons and its full return loop. We made the neutral lift response more forgiving for the arcade gates. Starting with zero power leaves the first ring untouched.
+
+From the castle the flight eases into a glide that uses the remaining time to arrive beside St. Leonhard at five minutes. Riders still have pitch and lateral controls in the gorge. The approach levels out near the church. If a rider is too far away at five minutes the view dissolves to the quay rather than racing through the valley. Both endings leave the diary clock at 300 seconds.
+
+Added braced wings to the propeller bike and its shadow on the bridge. The hangar’s four feathers and spoked wheel now identify SkyCycle in the header, footer, browser tab and on race banners. A compact version fits the tab. The woods above the flying field are now Fuchsenwald.
+
+The first waterfall pass had tall pillars with small flat tops. Shortening the rocks alone exposed their lower edges. Silberfall now drops from a 93 m shoulder with broken stone bands that follow the terrain. The western lakeside has a gentler slope, a paved quay, small launches, tower trim and a clock. Checked the approach to the village, both endings, and the meeting at the bridge in moving and still captures.
+
+Reviewing frame-to-frame brightness in the two silent films revealed that the race camera was rising into the finish banner at about 307.8 seconds. The arch begins 4.875 m above the road. The camera now remains below 4 m at the crossing and rises after it passes the banner. A regression test follows both camera settings through the finish at 60 Hz.
+
+### Repeating the checks
+
+Use a local Vite server on port 5194 with Edge, Python Playwright and Pillow. The film option also needs FFmpeg on the path or in the FFMPEG environment variable.
+
+```sh
+python scripts/amber-ride-test.py --label desktop
+python scripts/amber-ride-test.py --webgl --size 844x390 --label landscape
+python scripts/amber-ride-test.py --webkit --webgl --size 844x390 --case summit --label webkit
+python scripts/amber-ride-test.py --live --case summit --label sustained
+python scripts/amber-review.py flight --times=-1,-2,0,51,65,91,110,161,178,185,230,282,300,312,319,327 --webp --size 1056x594
+python scripts/amber-review.py road --mode road --times 0,7,77,112,188,216,237,304,306.7 --webp --size 1056x594
+python scripts/amber-review.py crossing --mode road --film 181-192 --fps 30
+python scripts/amber-review.py arrival --film 218-236,287-328 --fps 30
+```
+
+The [gallery](gallery.html) compares the earlier procedural worlds, still available through `--baseline`, with the shared valley. All 31 images came from local renders. Use the arrow keys to move through a ride. The comparison tab switches between versions. The times refer to simulated effort at the reference setting. The two overlooks use independent cameras.
+
+### Verification notes
+
+- 188 automated tests passed. The accelerated browser runs covered both five-minute endings, the road race, scenic and group rides, pause, replay, saving and switching worlds. Edge ran WebGPU and WebGL. At 45 W with a 50 W reference the player cleared 27/27 and earned 3,900 points. At 45 W with a 36 W reference a run missing 20 targets received the lake ending.
+- A wall-clock WebGPU flight at High in a 1264 × 800 desktop window reached the end of scoring in 300.04 seconds. Simulated 45 W against a 50 W reference cleared 25 rings and two balloons. The ascent played and the completed diary remained at five minutes. Browser callbacks averaged 139.8 per second with a 7.1 ms 95th percentile interval and nine intervals above 34 ms. These are browser scheduling measurements on this computer.
+- Ten short WebGL samples on the desktop Radeon 780M at 844 × 390, Medium, showed 7.0–7.1 ms at the 95th percentile between browser frame callbacks. These samples cover the bridge, village, castle, falls, lake, airship and finish. The simulation runs at 60 Hz.
+- Windows Playwright WebKit passed the timed flight and race. Page screenshots sometimes lost the canvas layer after adaptive resizing, also reproduced with a plain WebGL canvas. Direct reads of the WebGL buffer still showed the village, climb and race finish. Verify on a physical display before drawing conclusions about iOS.
+
+### Outstanding hardware checks
+
+- [ ] Run both rides on iPhone with Bluefy, including rotation, full screen and the mirrored display.
+- [ ] Check the lift cues, power dropouts, reconnect and diary with the physical trainer.
+- [ ] Measure sustained frame pacing and temperature on the phone at each detail setting.
