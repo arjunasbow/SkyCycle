@@ -77,7 +77,9 @@ function reserve(x:number,u:number) {
     || region(x,u,161,2987,67,125,1) || region(x,u,264,1810,232,26,1)
     || region(x,u,50,3820,68,33,12) || region(x,u,-318,-73,42,349,12)
     || region(x,u,-381,554,75,84,6) || region(x,u,-253,706,37,44,10)
-    || region(x,u,-163,803,29,39,5) || inBrook(x,u) || bridgeSpan(x,u)
+    || region(x,u,-163,803,29,39,5) || region(x,u,219,785,23,26,2)
+    || region(x,u,182,1395,22,22,2) || region(x,u,282,1683,15,12,2)
+    || inBrook(x,u) || bridgeSpan(x,u)
     || vineyard(x,u);
 }
 export function woodland(scene:T.Scene,quality:Quality,paint:Paint) {
@@ -97,6 +99,7 @@ export function woodland(scene:T.Scene,quality:Quality,paint:Paint) {
       if(y<.3||y>476)continue;
       const margin=bell(d,8,7,23);
       let cover=woodCover(x,u,y,d);
+      if(u<570&&side<0)cover=Math.max(cover,ease(13,54,y)*.84);
       if(u>550&&u<1530&&side<0)cover=Math.max(cover,.34*ease(54,116,d));
       const foothill=region(x,u,290,1090,94,180,100);
       cover=Math.max(cover,foothill*.79);

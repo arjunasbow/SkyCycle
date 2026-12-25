@@ -48,3 +48,8 @@ Both rides now load the same live scene through Game. The survey, sky, water and
 
 Planted the shared canopy by the rendered elevation of each root, with forked trunks and broader overlapping leaf sprays in the rider's avenue. Retuned water glints and the bridge encounter. At first the west rail tunnel pulled a strip of ground above the river, leaving a white gap. Regraded the edge and added a regression check. Lowered the field on the brook and eased the line of sight toward the viaduct. In the new road sequence the train crosses between 210 and 223 s. Verified the new foliage on both backends. All eight survey and course tests passed. A WebGPU frame around the bridge still reported 1.27M triangles across passes, so reducing the cost of the mirror and outer terrain remains important.
 
+
+### Airfield, farms and the wine terraces
+
+Two historic timber hangars serve the meadow and its roadside end. The same painter supplies the sign, homes, barns and press houses as the village. Added pasture, apricot trees, cut hay, cattle, flower beds, ruts, marker posts, fences and drainage. Moved the windsocks and removed a few trees after a cycling-height pass showed the winged wheel hidden. The retaining courses rise along the curves of the east bank, leaving paths for the harvest. Toned down both vine colours, cut back the rows at the road and put warning chevrons around the tight bend. Rechecked at 28, 76, 105, 166, 216, 236, 247 and 279 s and in the finishing procession. TypeScript check clean.
+

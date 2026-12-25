@@ -93,6 +93,19 @@ function groundTint(x:number,u:number,h:number,d:number,grade:number) {
   const cultivated = u>655 && u<1710 && vineyard(x,u);
   const woods = cultivated ? 0 : woodCover(x,u,h,d);
   grass.setHex(cultivated ? 0xb4a152 : 0x98ac5b).lerp(shade.setHex(0xb9b96a),.35+.32*light);
+  if(x<-55 && x>-556 && u<870 && u>-559 && h<52) {
+    // Hedged plots turned slightly to the river. Paint them into the
+    // relief so that no second ground surface can fight the road or woods.
+    const belt=region(x,u,-274,180,156,571,84)*ease(4,36,d)*(1-ease(20,54,h));
+    const px=x-.19*u+8*noise(x*.007,u*.008),pu=u+.16*x;
+    const i=Math.floor(px/62),j=Math.floor((pu+i*31)/107);
+    const pick=Math.abs(7*i+11*j+i*j)%7;
+    const palette=[0xd4b664,0xba9e5d,0xcac37b,0x8d9f4a,0x809747,0xabb762,0xb18458];
+    const furrows=.9+.1*Math.cos((pick%2?px:pu)*.455);
+    grass.lerp(shade.setHex(palette[pick]).multiplyScalar(furrows),.85*belt);
+    grass.lerp(shade.setHex(0x91ab5d),region(x,u,-320,-137,19,256,22));
+    grass.lerp(shade.setHex(0xaff18b),.22*region(x,u,-320,-122,5,241,3));
+  }
   grass.lerp(shade.setHex(0x415e36),woods);
   grass.lerp(shade.setHex(0x27483d),ease(135,650,h)*.82);
   const rock=ease(.65,1.43,grade)*ease(15,100,h);

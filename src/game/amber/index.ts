@@ -18,6 +18,12 @@ import { addVillage } from './village';
 import { flyingView, frameCamera, ridingView } from './view';
 import { addRiver } from './water';
 import { woodland } from './woodland';
+import { homesteads } from './farms';
+import { villagePaint } from './village-masonry';
+import { signPaint } from './signs';
+import { vineyards } from './vines';
+import { meadow } from './meadow';
+import { verge } from './roadside';
 
 export { flyAmber, loopFlight, roadPose, RACE_CODA, LAKE_CODA, SKY_CODA, flightPose, SCENE_SCALE } from './course';
 export { flyingLabel, ridingLabel } from './view';
@@ -60,7 +66,13 @@ export function createAmber(quality: Quality, road: boolean): World & { view(inp
   const water=addRiver(scene);
   woodland(scene,quality,paint);
   const track=addRoad(scene,quality,road,paint.canopy);
-  const abbey=addVillage(scene,quality,road,paint.canopy);
+  const palette=villagePaint(quality), signs=signPaint(quality);
+  const colour=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  const fields=homesteads(scene,palette.material,signs,colour);
+  vineyards(scene,quality,paint,palette.material);
+  meadow(scene,quality,paint,colour);
+  verge(scene,quality,road,paint,signs,palette.material,colour);
+  const abbey=addVillage(scene,quality,road,paint.canopy,palette);
   const castle=addFortress(scene,quality,road);
   const train=addRailway(scene,quality,road);
   const pack=addPeloton(scene,quality,road);
@@ -87,6 +99,7 @@ export function createAmber(quality: Quality, road: boolean): World & { view(inp
       flyer.pose(air,metres,time,dt,postlude?70:cadence,flight.thrust,reduced,companion);
       gates.update(s,time,dt,reduced,postlude);
       track(time,reduced);
+      fields(time,reduced);
       const railTime=road ? 105+(lapDistance(race.distance*SCENE_SCALE)-2140)/10
         : 105+(s-PASS.rail)/20.7+4;
       train(railTime,reduced);

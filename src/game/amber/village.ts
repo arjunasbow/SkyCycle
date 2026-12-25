@@ -7,8 +7,9 @@ import { quay, townTrees } from './village-quay';
 import { mineralMaps } from './fortress-stone';
 
 /** Marienfels. The same quay, market place and district silhouettes face both rides. */
-export function addVillage(scene: T.Scene, quality: Quality, road: boolean, canopy?: T.Texture): Promise<T.Texture[]> {
-  const { material, ready } = villagePaint(quality);
+export function addVillage(scene: T.Scene, quality: Quality, road: boolean, canopy?: T.Texture,
+    palette=villagePaint(quality)): Promise<T.Texture[]> {
+  const { material, ready } = palette;
   const monastery = new Masonry(), gate = new Masonry(), watch = new Masonry();
   abbey(monastery);
   gateway(gate);
