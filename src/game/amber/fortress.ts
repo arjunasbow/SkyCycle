@@ -3,6 +3,7 @@ import type { Quality } from '../world';
 import { CASTLE, mix, seeded } from './geography';
 import { Stone, mineralMaps, sides, vault, type Plan, type Point } from './fortress-stone';
 import { fortressRidge } from './fortress-rock';
+import { paintCourt } from './fortress-court';
 
 const granite = 0xc3ac91, ochre = 0xd7ae87, lime = 0xffe6c6, slate = 0x706967;
 const timber = 0x583a26, dark = 0x342c28;
@@ -147,7 +148,8 @@ export function addFortress(scene: T.Scene, quality: Quality, road: boolean) {
   gatehouse(stone, rock);
   outerWard(stone, rock);
   highRock(stone, rock);
+  const panels=road?Promise.resolve([]):paintCourt(scene,quality,stone,rock);
   rock.mesh(scene, quality, 'amber-fortress-crags');
   stone.mesh(scene, quality, 'amber-fortress-curtain');
-  return mineralMaps(scene);
+  return Promise.all([mineralMaps(scene),panels]).then(sets=>sets.flat());
 }

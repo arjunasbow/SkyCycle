@@ -53,3 +53,8 @@ Planted the shared canopy by the rendered elevation of each root, with forked tr
 
 Two historic timber hangars serve the meadow and its roadside end. The same painter supplies the sign, homes, barns and press houses as the village. Added pasture, apricot trees, cut hay, cattle, flower beds, ruts, marker posts, fences and drainage. Moved the windsocks and removed a few trees after a cycling-height pass showed the winged wheel hidden. The retaining courses rise along the curves of the east bank, leaving paths for the harvest. Toned down both vine colours, cut back the rows at the road and put warning chevrons around the tight bend. Rechecked at 28, 76, 105, 166, 216, 236, 247 and 279 s and in the finishing procession. TypeScript check clean.
 
+
+### Inside Falkenstein
+
+Added original heraldic fabrics, lancets and shutters from scripts/fortress-panels.html, a winding drum on the cistern, broken stone and wild grape, a timber gallery, and stairs up to the surviving chapel. The first low pass revealed that a spur of rock hid the chapel doorway. Shifted the joint in the ridge and planted paired clumps of grass, keeping the flight opening from both directions. The annexes use the existing material and the roofline survives at road distance.
+
