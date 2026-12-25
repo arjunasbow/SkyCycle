@@ -11,7 +11,7 @@ export interface Ride {
 export const RIDES_KEY='skycycle.rides.v1';
 export const CALORIE_EFFICIENCY=.22;
 export const calories=(ride:Ride)=>ride.powerSeconds>0?ride.wattSeconds/(4184*CALORIE_EFFICIENCY):null;
-export const worlds:Record<RideWorld,string>={egypt:'Ancient Egypt',valley:'Valley',space:'Space',road:'Road race',kaleidoscope:'Kaleidoscope'};
+export const worlds:Record<RideWorld,string>={egypt:'Ancient Egypt',valley:'Valley',space:'Space',road:'Road race',kaleidoscope:'The Palace of Light'};
 const numbers=['seconds','activeSeconds','powerSeconds','cadenceSeconds','wattSeconds','cadenceTotal','maxWatts','maxCadence','metres','score','rings','balloons','tunnelSeconds','bestStreak','position'] as const;
 export function validateRides(value:unknown):Ride[]{
   if(!value||typeof value!=='object'||(value as {version?:unknown}).version!==1||!Array.isArray((value as {rides?:unknown}).rides))throw new Error('This is not a SkyCycle riding-diary backup.');

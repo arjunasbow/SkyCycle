@@ -71,13 +71,17 @@ it('opens a separate lotus approach, retains its centre until passed, and wraps 
   expect(lotusGapAt(JOURNEY_LENGTH - .001)).toBeCloseTo(lotusGapAt(JOURNEY_LENGTH + .001), 5);
   const world = createWorld('low', 'kaleidoscope');
   const flower = world.scene.getObjectByName('kaleidoscope-lotus')!;
-  const petals: THREE.Object3D[] = []; flower.traverse(object => { if (object.name.startsWith('lotus-petal-')) petals.push(object); });
-  expect(petals).toHaveLength(28);
-  const surface = petals[0].children[0] as THREE.Mesh;
-  expect(surface.geometry).not.toBeInstanceOf(THREE.SphereGeometry); expect(surface.geometry.getAttribute('normal')).toBeDefined();
+  const whorls = [0,1,2].map(i=>flower.getObjectByName('lotus-whorl-'+i) as THREE.InstancedMesh);
+  expect(whorls.map(layer=>layer.count)).toEqual([16,12,10]);
+  expect(whorls[0].geometry).not.toBeInstanceOf(THREE.SphereGeometry);
+  expect(whorls[0].geometry.getAttribute('normal')).toBeDefined();
   world.bike.position.set(routeX(LOTUS_DISTANCE), routeY(LOTUS_DISTANCE) - 3.2, 110 - LOTUS_DISTANCE);
   world.updateTunnel!(140, initialFlow(), true);
-  for (const petal of petals) expect(petal.position.y).toBeGreaterThan(20);
+  const m = new THREE.Matrix4();
+  for(const layer of whorls) for(let j=0;j<layer.count;j++) {
+    layer.getMatrixAt(j,m);
+    expect(Math.hypot(m.elements[12],m.elements[13])).toBeGreaterThan(20);
+  }
   world.dispose();
 });
 

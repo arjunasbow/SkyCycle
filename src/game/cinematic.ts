@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { WebGPURenderer, MeshBasicNodeMaterial, PostProcessing } from 'three/webgpu';
-import { color, float, mix, pass, sin, smoothstep, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { positionWorld, positionView, texture, color, float, mix, pass, sin, smoothstep, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { Graphics } from './graphics';
 import type { AmberRenderer } from './amber/render';
@@ -16,7 +16,7 @@ export const CINEMATIC_LIGHTING = Object.freeze({
   ringGain: 1.25, accentGain: 1.15, bloomStrength: .12,
   bloomRadius: .25, bloomThreshold: .9, maxHalo: .012,
 });
-const colouredBatches = ['kaleidoscope-rings', 'kaleidoscope-frames', 'kaleidoscope-lanterns', 'kaleidoscope-flow-ribbons'];
+const colouredBatches = ['kaleidoscope-rings', 'kaleidoscope-frames', 'kaleidoscope-lanterns'];
 
 /** WebGPU rendering for all four worlds, loaded when a ride starts. */
 export async function createCinematic(quality: Quality, environment: Environment = 'kaleidoscope'): Promise<Graphics> {
@@ -63,27 +63,44 @@ export async function createCinematic(quality: Quality, environment: Environment
         finally { if (bird) bird.visible = visible!; }
         post.render(); return;
       }
+      await textures;
       // Missing instance colours at compilation produce white materials in WebGPU.
       // Fail safely instead of preparing a graph that cannot read the later colours.
-      for (const name of colouredBatches.filter(name => name !== 'kaleidoscope-flow-ribbons')) {
+      for (const name of colouredBatches) {
         const batch = scene.getObjectByName(name) as THREE.InstancedMesh | undefined;
         if (batch && !batch.instanceColor) throw new Error('Initialise tunnel colours before compiling Cinematic graphics');
       }
-      // Translate the one GLSL-only material to TSL, including instanced UV support.
+      // Share a single iridescent enamel graph across all the architectural bays.
+      let enamel: MeshBasicNodeMaterial | undefined;
       // Material replacement is confined to this newly-created scene.
       scene.traverse(object => {
         if (!(object instanceof THREE.Mesh)) return;
+        if (object.material.name === 'palace-enamel') {
+          if (!enamel) {
+            const original = object.material as THREE.MeshBasicMaterial;
+            enamel = new MeshBasicNodeMaterial({side:THREE.DoubleSide, vertexColors:true, alphaTest:.36, toneMapped:false});
+            const v=positionView.normalize();
+            const angle=v.x.abs().mul(8).add(v.y.mul(4)).add(clock.mul(.28));
+            const prism=sin(vec3(0,2.1,4.2).add(angle)).mul(.29).add(.92);
+            const glint=sin(angle.mul(2.7).add(uv().x.mul(47)).add(uv().y.mul(19))).mul(.5).add(.5).pow(6);
+            enamel.colorNode=texture(original.map!).mul(vec4(prism.add(glint.mul(.57)),1));
+            replaced.add(original);
+          }
+          object.material=enamel;
+        }
         if (object.name === 'kaleidoscope-liquid-glass') {
           const material = new MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false });
-          const p = uv().mul(vec2(18, 4));
-          const ripple = sin(p.x.add(sin(p.y.mul(2).add(clock.mul(.25))).mul(1.8)));
-          const seam = smoothstep(.035, .12, sin(p.x.mul(1.6).add(sin(p.y.add(clock.mul(.15))))).abs());
-          material.colorNode = mix(vec3(.025, .16, .24), vec3(.24, .045, .32), ripple.mul(.5).add(.5)).mul(seam.mul(.65).add(.35)).mul(1.0);
-          material.opacityNode = float(.24);
+          const x = uv().x, z = positionWorld.z;
+          const wave = sin(z.mul(2.6).add(sin(x.mul(.8).add(clock.mul(.6)))).add(sin(z.mul(.35).add(x.mul(.2)).add(clock.mul(.4)))));
+          const lace = x.abs().sub(5.4).add(sin(z.mul(.68).add(Math.PI/2)).mul(.22)).abs();
+          const water = mix(vec3(.006,.021,.058),vec3(.025,.19,.24),wave.mul(.086).add(.27));
+          material.colorNode = mix(water, vec3(.87,.64,.28), smoothstep(0,.19,lace).oneMinus().mul(.5));
+          material.opacityNode = float(.44);
+          material.forceSinglePass = true;
           replaced.add(object.material as THREE.Material); object.material = material;
         }
         // HDR values produce a restrained halo on the light sources, not on the HUD or rider.
-        if (colouredBatches.includes(object.name)) {
+        if (colouredBatches.includes(object.name) && object.material instanceof THREE.MeshBasicMaterial) {
           const original = object.material as THREE.MeshBasicMaterial;
           const material = new MeshBasicNodeMaterial({ color: original.color, side: original.side, transparent: original.transparent, opacity: original.opacity, depthWrite: original.depthWrite });
           material.colorNode = color(original.color).mul(CINEMATIC_LIGHTING.ringGain);
@@ -91,21 +108,19 @@ export async function createCinematic(quality: Quality, environment: Environment
           replaced.add(original); object.material = material;
         }
       });
-      // A small HDR lift on the shared feather and lotus-edge materials lets them catch the glow.
+      // A small HDR lift on the shared feather materials lets them catch the glow.
       const luminous = new Map<THREE.Material, MeshBasicNodeMaterial>();
-      for (const name of ['kaleidoscope-paradise-bird', 'kaleidoscope-lotus']) {
-        scene.getObjectByName(name)?.traverse(object => {
-          if (!(object instanceof THREE.Mesh) || Array.isArray(object.material)) return;
-          const original = object.material;
-          if (!(original instanceof THREE.MeshBasicMaterial) || name.includes('lotus') && !original.wireframe && original.color.getHex() === 0x421e66) return;
-          let material = luminous.get(original);
-          if (!material) {
-            material = new MeshBasicNodeMaterial({ color: original.color, side: original.side, wireframe: original.wireframe });
-            material.colorNode = color(original.color).mul(CINEMATIC_LIGHTING.accentGain); luminous.set(original, material); replaced.add(original);
-          }
-          object.material = material;
-        });
-      }
+      scene.getObjectByName('kaleidoscope-paradise-bird')?.traverse(object => {
+        if (!(object instanceof THREE.Mesh) || Array.isArray(object.material)) return;
+        const original = object.material;
+        if (!(original instanceof THREE.MeshBasicMaterial) || original.map) return;
+        let material = luminous.get(original);
+        if (!material) {
+          material = new MeshBasicNodeMaterial({ color: original.color, side: original.side, wireframe: original.wireframe });
+          material.colorNode = color(original.color).mul(CINEMATIC_LIGHTING.accentGain); luminous.set(original, material); replaced.add(original);
+        }
+        object.material = material;
+      });
       // Soft translucent vertical veils give the broad encounter chambers atmospheric depth.
       // Fixed pool, outside the scoring corridor, no camera motion or gameplay changes.
       const veils = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), 8);
@@ -124,11 +139,13 @@ export async function createCinematic(quality: Quality, environment: Environment
       // Keep the scene alpha rather than adding the bloom texture's alpha to it.
       const halo = glow.rgb.min(vec3(CINEMATIC_LIGHTING.maxHalo));
       post = new PostProcessing(renderer); post.outputNode = vec4(beauty.rgb.add(halo), beauty.a);
-      // Warm the reward bird before hiding it so its first entrance need not compile materials.
-      const rewardBird = scene.getObjectByName('kaleidoscope-paradise-bird'), birdWasVisible = rewardBird?.visible;
-      if (rewardBird) rewardBird.visible = true;
+      // Warm the entrance of the companion and later rooms before starting the timer.
+      const hidden: THREE.Object3D[] = [];
+      scene.traverse(object => {
+        if (!object.visible) { hidden.push(object); object.visible = true; }
+      });
       try { await renderer.compileAsync(scene, camera); }
-      finally { if (rewardBird) rewardBird.visible = birdWasVisible!; }
+      finally { for (const object of hidden) object.visible = false; }
       // Compile the post stack too while the ride is still on its loading screen.
       post.render();
     },

@@ -2,15 +2,23 @@ import { CHECKPOINT_SECONDS, GATE_TIME, type PaceChallenge } from './pace-challe
 import { DEFAULT_RIDE_SECONDS, BIKE_HIT_HEIGHT, clamp, courseEffortHint, stepFlight, type FlightState } from './flight';
 
 // Distances are continuous; recycling visuals never changes the rider's coordinates.
-export const CHAPTER_LENGTH = 720;
-export const JOURNEY_LENGTH = CHAPTER_LENGTH * 4;
-export const CHAPTERS = ['Neon Passage', 'Funhouse', 'Liquid Glass', 'Luminous Garden'] as const;
+export const JOURNEY_LENGTH = 2880;
+export const CHAPTERS = ['The Crystal Garden', 'The Hall of a Thousand Mirrors', 'The Peacock Gallery',
+  'The Cathedral of Colours', 'The Infinite Palace', 'The Great Mandala'] as const;
+const cruise = 9.4;
+export const CHAPTER_STARTS = [0,45,90,135,180,240].map(t=>t*cruise);
+export const MANDALA_DISTANCE = 2425;
 export const FLOW = { interval: 5, points: 100, doubleAt: 15, tripleAt: 30, resetAfter: 3, drain: 2, tolerance: .8, lotusBonus: 500 };
 export const distanceAt = (z: number) => 110 - z;
-export function chapterAt(distance: number) { return Math.floor(Math.max(0, distance) / CHAPTER_LENGTH) % 4; }
+export function chapterAt(distance: number) {
+  const phase = Math.max(0,distance) % JOURNEY_LENGTH;
+  let index = 0;
+  while (index+1 < CHAPTER_STARTS.length && phase >= CHAPTER_STARTS[index+1]) index++;
+  return index;
+}
 export function chamberAt(distance: number) {
   const phase = ((distance % JOURNEY_LENGTH) + JOURNEY_LENGTH) % JOURNEY_LENGTH;
-  // Smoothly broaden the corridor around the two monumental encounters.
+  // Preserve both original Scenic scoring windows independently of the new scenery.
   const separation = Math.min(Math.abs(phase - 1380), Math.abs(phase - LOTUS_DISTANCE));
   return separation < 210 ? (1 + Math.cos(separation / 210 * Math.PI)) / 2 : 0;
 }
@@ -36,11 +44,12 @@ export function stepTunnel(s: FlightState, effort: number, dt: number) {
   stepFlight(s, { steer, pitch: 0 }, effort, dt, 4);
 }
 export interface FlowState {
+  resonance: number;
   bloom?: number; // Undefined in unlimited Scenic mode.
   score: number; inside: boolean; streak: number; charge: number; outside: number;
   accumulated: number; multiplier: number; ripple: number; wave: number; lastLotus: number;
 }
-export const initialFlow = (): FlowState => ({ score: 0, inside: true, streak: 0, charge: 0, outside: 0, accumulated: 0, multiplier: 1, ripple: -100, wave: -100, lastLotus: -1 });
+export const initialFlow = (): FlowState => ({ resonance: 0, score: 0, inside: true, streak: 0, charge: 0, outside: 0, accumulated: 0, multiplier: 1, ripple: -100, wave: -100, lastLotus: -1 });
 export function lotusOpening(distanceTo: number, flow: number) {
   const approach = clamp((540 - distanceTo) / 500, 0, 1);
   // Guaranteed aperture well before arrival, independently of performance.
@@ -83,7 +92,6 @@ export const LOTUS_PASS = 282;
 export const DAWN_BONUS = 500;
 // The last marker is 222 m from the flower. Accelerate continuously to the
 // crossing, then glide at the exit speed along the axis of the aperture.
-const cruise = 9.4;
 export const markerDistance = (index: number) => index * CHECKPOINT_SECONDS * cruise;
 
 export function stepLotusRide(quest: PaceChallenge, s: FlightState, flow: FlowState, pace: number) {
@@ -111,6 +119,10 @@ export function stepLotusRide(quest: PaceChallenge, s: FlightState, flow: FlowSt
   s.thrust = clamp(pace, 0, 1.5);
   const bloom = clamp((s.elapsed - 275) / 6, 0, 1);
   flow.bloom = quest.qualified ? bloom * bloom * (3 - 2 * bloom) : 0;
+  // Only decorative motion follows sustained calibrated effort. Going faster
+  // than the goal never increases this response.
+  const target = clamp(1 - (1 - pace) / .22, 0, 1);
+  flow.resonance += (target - flow.resonance) / (60 * (target > flow.resonance ? 9 : 5));
   stepFlow(flow, s, 1 / 60, true, pace > 0);
   if (quest.qualified && s.elapsed === DEFAULT_RIDE_SECONDS) quest.score += DAWN_BONUS;
   flow.score = quest.score;

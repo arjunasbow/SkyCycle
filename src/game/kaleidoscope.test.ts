@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import * as THREE from 'three';
 import { initialFlight } from './flight';
-import { CHAPTER_LENGTH, FLOW, JOURNEY_LENGTH, chapterAt, corridorRadius, distanceAt, inCorridor, initialFlow, lotusOpening, routeX, routeY, stepFlow, stepTunnel, tunnelHint } from './kaleidoscope';
+import { CHAPTER_STARTS, FLOW, JOURNEY_LENGTH, chapterAt, corridorRadius, distanceAt, inCorridor, initialFlow, lotusOpening, routeX, routeY, stepFlow, stepTunnel, tunnelHint } from './kaleidoscope';
 import { createWorld } from './world';
 import { approachingRingLight } from './kaleidoscope-scene';
 
@@ -50,14 +50,11 @@ it('supports a full journey at modest continuous effort with the existing flight
   expect(min).toBeGreaterThan(.82); expect(max).toBeLessThan(1.18);
   expect(distanceAt(s.z)).toBeGreaterThan(JOURNEY_LENGTH * 2); expect(flow.score).toBeGreaterThan(10000);
 });
-it('blends a continuous unlimited course with chapters about 35 seconds at cruise', () => {
-  for (let i = 1; i < 80; i++) {
-    const d = i * CHAPTER_LENGTH;
-    expect(chapterAt(d)).toBe(i % 4);
-    expect(Math.abs(routeY(d - .001) - routeY(d + .001))).toBeLessThan(.001);
-    expect(Math.abs(routeX(d - .001) - routeX(d + .001))).toBeLessThan(.001);
+it('visits the six chambers at the challenge thresholds and repeats them in Scenic', () => {
+  for (const lap of [0,1,80]) for(const [i,d] of CHAPTER_STARTS.entries()) {
+    expect(chapterAt(lap*JOURNEY_LENGTH+d+.001)).toBe(i);
+    if(i>0) expect(chapterAt(lap*JOURNEY_LENGTH+d-.001)).toBe(i-1);
   }
-  expect(CHAPTER_LENGTH / 20).toBeGreaterThan(30); expect(CHAPTER_LENGTH / 20).toBeLessThan(45);
 });
 it('guarantees a safe lotus aperture before arrival and gives a once-per-encounter flow bonus', () => {
   expect(lotusOpening(600, 0)).toBe(0); expect(lotusOpening(40, 0)).toBeGreaterThanOrEqual(.8);
@@ -88,7 +85,7 @@ it('keeps scene pools bounded across unlimited chapters and disposes all resourc
   }
 });
 
-it('sends broad ring highlights toward the rider every four seconds only in neon and funhouse', () => {
+it('sends broad ring highlights toward the rider every four seconds in the garden and mirrored hall', () => {
   expect(approachingRingLight(300, 1, 400, false)).toBeCloseTo(1);
   expect(approachingRingLight(160, 2, 400, false)).toBeCloseTo(1);
   expect(approachingRingLight(20, 3, 400, false)).toBeCloseTo(1);

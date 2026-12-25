@@ -43,14 +43,14 @@ export async function createGraphics(mode: GraphicsMode, quality: Quality, envir
         return;
       }
       if (sky) scene.add(sky);
-      if (egypt) {
-        // Upload the painted courts before the clock starts, including in Explore.
+      if (egypt || environment === 'kaleidoscope') {
+        // Upload the painted courts or palace art before the clock starts.
         const [, atlases] = await Promise.all([renderer.compileAsync(scene, camera), textures]);
         atlases?.forEach(texture => renderer.initTexture(texture));
       } else renderer.compile(scene, camera);
     },
     render(scene, camera, _elapsed, _reduced, dt) {
-      if ((egypt || amber) && adaptive.sample(dt)) renderer.setPixelRatio(adaptive.ratio);
+      if ((egypt || amber || environment === 'kaleidoscope') && adaptive.sample(dt)) renderer.setPixelRatio(adaptive.ratio);
       if (amber) { amber.render(renderer,camera as THREE.PerspectiveCamera,_elapsed,_reduced); return; }
       sky?.position.copy(camera.position);
       renderer.render(scene, camera);
