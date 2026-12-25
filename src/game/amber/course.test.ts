@@ -3,6 +3,7 @@ import { collectTargets, initialFlight } from '../flight';
 import { initialRace, racePosition, stepRace } from '../race';
 import { initialValleyCompanion, stepValleyCompanion } from '../valley-companion';
 import { amberCourse, courseDistance, FLIGHT_LENGTH, flightLine, flightPose, flyAmber, flypast, loopFlight, OFFICIAL_LINE, PASS, pelotonDistance, roadProjection, SCENE_SCALE } from './course';
+import { flyingLabel, flyingView, ridingLabel } from './view';
 import { CIRCUIT, ground, MAIN_BRIDGE, roadAt } from './geography';
 
 describe('the two views of Amber Valley', () => {
@@ -67,6 +68,50 @@ describe('the two views of Amber Valley', () => {
     expect(courseDistance(f)).toBeGreaterThan(PASS.lake);
     expect(-flightPose(f).z).toBeGreaterThan(4900);
   });
+  it('ends the arcade targets at the castle and leaves the scenic loop intact', () => {
+    const targets = amberCourse(true);
+    expect(targets.length).toBe(27);
+    expect(targets.every(t => !t.bonus && 110-t.z < PASS.exit)).toBe(true);
+    expect(targets.at(-1)).toMatchObject({kind:'ring',blue:true});
+    expect(-flightLine(110-targets.at(-1)!.z).z).toBeCloseTo(3060, 0);
+    expect(amberCourse().some(t => t.bonus && 110-t.z > PASS.lake)).toBe(true);
+    expect(ridingLabel(1110)).toBe('Fuchsenwald');
+  });
+
+  it('leaves the first target unclaimed until the rider pedals', () => {
+    const f=initialFlight(), targets=amberCourse(true);
+    for(let i=0;i<1800;i++) flyAmber(f,{steer:0,pitch:0},0,1/60,true,targets,true);
+    expect(courseDistance(f)).toBe(0);
+  });
+
+  it.each([.75,.9,1,1.25])('reaches the lakeside village at five minutes at %s effort', effort => {
+    const f=initialFlight(), targets=amberCourse(true);
+    let lastHit=0;
+    for(let i=0;i<18000;i++) {
+      const prev={...f};
+      flyAmber(f,{steer:0,pitch:0},effort,1/60,true,targets,true);
+      if(collectTargets(prev,f,targets)) lastHit=f.elapsed;
+    }
+    const clean = targets.every(t=>t.hit);
+    expect(clean).toBe(effort===.9 || effort===1);
+    expect(lastHit).toBeLessThan(221);
+    expect(courseDistance(f)).toBeCloseTo(PASS.village,2);
+    expect(flyingLabel(f)).toContain('St. Leonhard');
+    const end=flyingView(f,false), next=flyingView(f,false,.001,clean);
+    expect(next.rider.x).toBeCloseTo(end.rider.x,1);
+    expect(next.rider.y).toBeCloseTo(end.rider.y,1);
+    expect(next.rider.z).toBeCloseTo(end.rider.z,1);
+    expect(flyingView(f,false,12,clean).lift).toBe(clean?1:0);
+  });
+
+  it('shows St. Leonhard even when a late arrival needs a dissolve', () => {
+    const f=initialFlight();
+    f.elapsed=300;
+    expect(flyingView(f,true,2,true).veil).toBe(1);
+    expect(flyingView(f,true,2,false).rider.z).toBeCloseTo(-4650,0);
+    expect(flyingView(f,true,12,true).lift).toBe(1);
+  });
+
   it('keeps reference targets in the openings, in both directions', () => {
     const course = amberCourse();
     for(const [s,x,y] of [[PASS.mill,-18,6.4],[PASS.rail,210,19],[PASS.gate,160,169],[PASS.returnMill,-18,6.4]]) {

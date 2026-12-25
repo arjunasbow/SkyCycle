@@ -5,6 +5,7 @@ Use --live with --case summit or --case race for a continuous wall-clock ride.
 The default fast run steps the full 60 Hz simulation in isolated Edge sessions.
 """
 import argparse
+import base64
 import json
 import math
 import re
@@ -67,6 +68,14 @@ def trial(page,label):
         page.get_by_role('button',name=text,exact=True).click()
     def capture(suffix):
         page.screenshot(path=f'{name}-{suffix}.png',full_page=True)
+        # Windows Playwright WebKit can lose the composited layer in screenshots
+        # after a WebGL resize. Check and retain the actual frame separately.
+        if options.webkit and (suffix=='coda' or suffix[0].isdigit()):
+            data=page.locator('.scene-host canvas').evaluate("""c=>new Promise(resolve=>
+                requestAnimationFrame(()=>resolve(c.toDataURL('image/jpeg',.9))))""")
+            frame=base64.b64decode(data.split(',')[1])
+            assert len(frame)>5000, f'Empty canvas at {suffix}'
+            Path(f'{name}-{suffix}-canvas.jpg').write_bytes(frame)
     def launch(title='Play'):
         click(title)
         expect(canvas).to_have_count(1,timeout=50000)
@@ -83,7 +92,8 @@ def trial(page,label):
     world='road' if road else 'valley'
     quiet=label in ('lake','group')
     quality='low' if label=='lake' else 'medium' if unlimited or width<1000 else 'high'
-    watts=60 if label=='lake' else 45
+    # The slower clean run must win. Extra power cannot buy a missed target.
+    watts=36 if label=='lake' else 50 if label=='summit' else 45
     canvas=page.locator('.scene-host canvas')
     menu=page.locator('.ride-menu')
     hud=page.locator('.flight-hud')
@@ -167,6 +177,13 @@ def trial(page,label):
                 assert page.evaluate("""async()=>{replay.push(1);for(let i=0;i<5;i++)await new Promise(requestAnimationFrame);return replay.pop()}""")==1
                 assert records(page)[0]==partial
                 click('Resume')
+            if t==298 and label in ('lake','summit'):
+                expect(hud).to_contain_text('TARGETS')
+                if label=='summit':
+                    expect(hud).to_contain_text('27/27')
+                    expect(hud).to_contain_text('Earned')
+                else:
+                    expect(hud).not_to_contain_text('Earned')
             if not unlimited:capture(f'{t:g}')
         if unlimited:
             progress(page,17 if road else 474)
@@ -195,7 +212,7 @@ def trial(page,label):
         assert 1<=entry['position']<=6 and 1900<entry['metres']<2000
     else:
         assert entry['score']>=100*entry['rings']+250*entry['balloons']
-        if label=='summit':assert entry['rings']>25 and entry['balloons']>=1
+        if label=='summit':assert entry['rings']+entry['balloons']==27 and entry['balloons']>=1
     if not options.live:
         hold=10.5 if road else 28 if label=='summit' else 14
         late=6 if road else hold-2
@@ -212,6 +229,7 @@ def trial(page,label):
     if not options.live:
         launch('Ride again')
         expect(hud.locator('strong').last).to_have_text('05:00')
+        if not road:expect(hud).to_contain_text('0/27')
         progress(page,7)
         click('Pause')
         click('Finish & save')

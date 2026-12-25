@@ -36,8 +36,8 @@ function envelope(fabric:T.Material,style:number) {
   return group;
 }
 
-export function addTargets(scene:T.Scene,quality:Quality,road:boolean) {
-  const course:Target[]=road?[]:amberCourse(),groups:T.Group[]=[];
+export function addTargets(scene:T.Scene,quality:Quality,road:boolean,arcade:boolean) {
+  const course:Target[]=road?[]:amberCourse(arcade),groups:T.Group[]=[];
   const fabric=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   const gold=new T.MeshBasicMaterial({color:0xffd457,toneMapped:false});
   const azure=new T.MeshBasicMaterial({color:0x42c8ff,toneMapped:false});

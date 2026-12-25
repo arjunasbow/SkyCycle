@@ -17,6 +17,8 @@ parser.add_argument('--times')
 parser.add_argument('--size',default='960x540')
 parser.add_argument('--quality',default='high',choices=['low','medium','high'])
 parser.add_argument('--gpu',action='store_true')
+parser.add_argument('--webp',action='store_true',help='Use compact WebP frames for the comparison gallery')
+parser.add_argument('--scenic',action='store_true',help='Continue the unlimited route past five minutes')
 parser.add_argument('--reduced',action='store_true')
 parser.add_argument('--baseline',action='store_true')
 parser.add_argument('--effort',type=float,default=1)
@@ -44,7 +46,7 @@ with sync_playwright() as pw:
     page.on('pageerror',lambda e: report(str(e)))
     page.on('console',lambda m: report(m.text) if m.type=='error' else None)
     page.goto(f'http://127.0.0.1:{args.port}/')
-    info=page.evaluate("""async ({mode,effort,gpu,baseline,quality,reduced,cost})=>{
+    info=page.evaluate("""async ({mode,effort,gpu,baseline,quality,reduced,cost,scenic,webp,film})=>{
       const road=mode==='road', env=road?'road':'valley';
       const G=await import('/src/game/graphics.ts');
       const A=await import('/src/game/amber/index.ts');
@@ -55,7 +57,7 @@ with sync_playwright() as pw:
       const graphics=await G.createGraphics(gpu?'cinematic':'standard',quality,env);
       if(gpu&&!graphics.label.startsWith('WebGPU'))throw new Error('No WebGPU adapter');
       const r=graphics.renderer;
-      const t0=performance.now(),w=baseline?W.createWorld(quality,env,'enhanced',true):A.createAmber(quality,road);
+      const t0=performance.now(),w=baseline?W.createWorld(quality,env,'enhanced',true):A.createAmber(quality,road,!scenic);
       const built=performance.now()-t0;
       const cam=new T.PerspectiveCamera(60,innerWidth/innerHeight,.3,1700);
       r.setSize(innerWidth,innerHeight);
@@ -80,16 +82,16 @@ with sync_playwright() as pw:
       }
       function set(t){
         if(t<last)reset();
-        const coda=t>300&&t<330&&!baseline?t-300:0,goal=Math.round((t-coda)*60);
+        const coda=t>300&&t<330&&!baseline&&!scenic?t-300:0,goal=Math.round((t-coda)*60);
         let hit=-1;
         while(tick<goal){
           if(road){
-            R.stepRace(race,effort,'moderate',1/60,t<=330);
+            R.stepRace(race,effort,'moderate',1/60,!scenic&&t<=330);
             if(baseline)R.racePose(race,f);else A.roadPose(f,race);
           }else{
             const prev={...f};
             if(baseline)F.stepFlight(f,{steer:F.assistedSteering(f,w.targets),pitch:0},effort,1/60,Math.max(4,W.terrainHeight(f.x,f.z)+4));
-            else A.flyAmber(f,{steer:0,pitch:0},effort,1/60,true,w.targets);
+            else A.flyAmber(f,{steer:0,pitch:0},effort,1/60,true,w.targets,!scenic);
             F.collectTargets(prev,f,w.targets,h=>{if(goal-tick<8)hit=h.index});
             B.stepValleyCompanion(bird,prev,f,w.targets,1/60,true,effort>0);
             if(baseline?F.wrapCourse(f,w.targets):A.loopFlight(f))w.resetTargets();
@@ -111,7 +113,7 @@ with sync_playwright() as pw:
           }
           return 0;
         }
-        return w.view({camera:cam,flight:f,race,companion:bird,reduced,dynamic:true,dt,cadence:80,postlude:coda,qualified:effort>=1});
+        return w.view({camera:cam,flight:f,race,companion:bird,reduced,dynamic:true,dt,cadence:80,postlude:coda,qualified:!road&&w.targets.every(t=>t.hit)});
       }
       window.draw=t=>{
         const veil=set(t);
@@ -132,7 +134,7 @@ with sync_playwright() as pw:
       window.shot=async t=>{
         const row=draw(t);
         if(gpu)await new Promise(requestAnimationFrame);
-        return {...row,src:r.domElement.toDataURL('image/jpeg',.952)};
+        return {...row,src:webp&&!film?r.domElement.toDataURL('image/webp',.84):r.domElement.toDataURL('image/jpeg',.952)};
       };
       window.sample=async ([t,n])=>{
         let f=[],last;
@@ -157,7 +159,7 @@ with sync_playwright() as pw:
         if result['veil']>0:
             im=Image.open(BytesIO(b)).convert('RGB')
             buf=BytesIO()
-            Image.blend(im,Image.new('RGB',im.size,(253,245,226)),result['veil']).save(buf,'JPEG',quality=96)
+            Image.blend(im,Image.new('RGB',im.size,(253,245,226)),result['veil']).save(buf,'WEBP' if args.webp and not args.film else 'JPEG',quality=90)
             b=buf.getvalue()
         return result,b
     if args.film:
@@ -176,7 +178,7 @@ with sync_playwright() as pw:
         sheet=Image.new('RGB',(3*sw,4*sh))
         for i,t in enumerate(times):
             result,b=capture(t)
-            (out/f'{t:g}.jpg').write_bytes(b)
+            (out/f'{t:g}.{ "webp" if args.webp else "jpg" }').write_bytes(b)
             thumb=Image.open(BytesIO(b)).resize((sw,sh),Image.Resampling.LANCZOS)
             ImageDraw.Draw(thumb).text((7,6),f'{t:g}',fill='white',stroke_width=1,stroke_fill='black')
             sheet.paste(thumb,((i%3)*sw,((i%12)//3)*sh))

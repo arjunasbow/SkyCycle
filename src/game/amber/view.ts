@@ -8,7 +8,7 @@ interface Point { x: number; y: number; z: number }
 export interface Frame {
   eye: Point; focus: Point; roll: number; fov: number; veil: number; lift: number;
 }
-export interface AirFrame extends Frame { rider: ReturnType<typeof flightPose> }
+export interface AirFrame extends Frame { climbTime?: number; rider: ReturnType<typeof flightPose> }
 export const amberFar = 11800;
 
 export function frameCamera(camera: PerspectiveCamera, frame: Frame) {
@@ -62,7 +62,8 @@ function approach(f: FlightState, reduced: boolean): AirFrame {
   const peek = flightLine(s + 63);
   const toRight = Math.cos(view.heading);
   const waterfall = bell(u, 3741, 42, 154);
-  const right = bell(u, 965, 60, 184) * 23 * toRight + waterfall * (reduced?18:32)
+  const village = bell(s, PASS.village - 42, 84, 172);
+  const right = -village * 20 + bell(u, 965, 60, 184) * 23 * toRight + waterfall * (reduced?18:32)
     - bell(u, 4565, 55, 162)*14*toRight;
   const lift = 8.8 + crossing * 4.7 - under * 3.8 + 3.2 * reveal;
   const above = Math.max(0, view.grade) * 12;
@@ -80,7 +81,7 @@ function approach(f: FlightState, reduced: boolean): AirFrame {
   }
   const focus = {
     x: mix(rider.x + Math.sin(rider.heading)*45, peek.x, .38) + Math.cos(view.heading)*right,
-    y: rider.y + 2.7 + clamp((peek.y - view.y)*.55, -9, 8) + f.pitch*15 - crossing*13 - reveal*17 + waterfall*10,
+    y: rider.y + 2.7 + clamp((peek.y - view.y)*.55, -9, 8) + f.pitch*15 - crossing*13 - reveal*17 + waterfall*10 - 5*village,
     z: mix(rider.z - Math.cos(rider.heading)*45, peek.z, .38) + Math.sin(view.heading)*right,
   };
   return { rider, eye, focus, fov: 57 + 3*under + 4*reveal + 7*waterfall, roll: reduced ? 0 : -.052*rider.bank, lift:0, veil:0 };
@@ -88,23 +89,24 @@ function approach(f: FlightState, reduced: boolean): AirFrame {
 
 export function flyingView(f: FlightState, reduced: boolean, postlude = 0, earned = false): AirFrame {
   if (!postlude) return approach(f,reduced);
+  // A late rider can run out of time before reaching the lake. A short
+  // dissolve brings them to the same village without fast-forwarding the ride.
+  const late = courseDistance(f) < PASS.village - 1;
+  const cut = late ? 2 : 0;
+  const fade = late ? ease(0,cut,postlude) * (1 - ease(cut,cut+1.6,postlude)) : 0;
+  if (postlude < cut) return { ...approach(f,reduced), veil:fade, climbTime:0 };
+  const landing = late ? { ...f, x:0, y:45, z:110-PASS.village, bank:0, heading:0, pitch:0 } : f;
   if (!earned) {
-    // A view from the waterline even for riders still in the lower valley.
-    const transition = 2.4;
-    const frame = postlude < transition ? approach(f,reduced)
-      : approach({ ...f, x:0, y:45, z:110 - PASS.lake - 555 - (postlude-transition)*16, bank:0, heading:0, pitch:0 }, reduced);
-    frame.veil = ease(.5,transition,postlude) * (1-ease(transition,4.4,postlude));
-    const sail = ease(transition,14,postlude);
-    frame.eye.y += sail * .74;
-    frame.eye.x -= sail * 5;
-    frame.focus.y -= sail * 1.6;
-    frame.fov -= sail * 4.5;
+    const sail = postlude - cut;
+    const frame = approach({ ...landing, z:landing.z - sail*12 }, reduced);
+    frame.veil = fade;
+    frame.fov -= ease(0,14,sail) * 4.5;
     return frame;
   }
-  const time = Math.min(SKY_CODA, postlude);
+  const time = Math.min(SKY_CODA, (postlude-cut)*SKY_CODA/(SKY_CODA-cut));
   const veil = ease(4.7,6.28,time) * (1 - ease(6.7,10.35,time));
   if (time < 6.5) {
-    const frame = approach(f,reduced);
+    const frame = approach(landing,reduced);
     const climb = ease(0,12,time);
     const delta = 128 * ease(0,9,time);
     const heading = frame.rider.heading;
@@ -117,7 +119,8 @@ export function flyingView(f: FlightState, reduced: boolean, postlude = 0, earne
     frame.rider.pitch += pitchUp;
     frame.focus.y += 47*pitchUp;
     frame.eye.y -= 13*pitchUp;
-    frame.veil = veil;
+    frame.climbTime = time;
+    frame.veil = Math.max(veil,fade);
     return frame;
   }
   // The reversal of view occurs in the cloud. The camera looks downstream
@@ -130,13 +133,13 @@ export function flyingView(f: FlightState, reduced: boolean, postlude = 0, earne
   const lead = 23 + 14*t;
   const rider = { x:eye.x + Math.sin(heading)*lead + 4.2*t, z:eye.z - Math.cos(heading)*lead,
     y:eye.y - 3 - lead*Math.tan(angle+.16), heading, grade:0, bank:reduced ? 0 : -.065, pitch:.05 };
-  return { rider, eye, focus, roll:0, fov:59 - 15*t, veil, lift:1 };
+  return { rider, eye, focus, roll:0, fov:59 - 15*t, veil, lift:1, climbTime:time };
 }
 
 const airLabels: [number,string][] = [
   [-330, 'Wiesenau  ·  Flying field'], [405,'Mühlbrücke'], [787,'Marienfels  ·  The blue abbey'],
   [1275,'Steinbrücke'], [1550,'Falkenbach viaduct'], [2415,'Burg Falkenstein'],
-  [3385,'The green gorge'], [3680,'Silberfall'], [4460,'Spiegelsee'],
+  [3385,'The green gorge'], [3680,'Silberfall'], [4460,'Spiegelsee'], [4590,'St. Leonhard am Spiegelsee'],
 ];
 export function flyingLabel(f: FlightState) {
   const u = -flightLine(courseDistance(f)).z;
@@ -144,7 +147,7 @@ export function flyingLabel(f: FlightState) {
 }
 const roadLabels: [number,string][] = [
   [0,'Marienfels  ·  Market square'], [197,'The apricot lane'], [MILL_BRIDGE-128,'Mühlbrücke'],
-  [741,'Wiesenau  ·  Flying field'], [1110,'Buchenwald'], [MAIN_BRIDGE-164,'Steinbrücke'],
+  [741,'Wiesenau  ·  Flying field'], [1110,'Fuchsenwald'], [MAIN_BRIDGE-164,'Steinbrücke'],
   [MAIN_BRIDGE+153,'Falkenbach viaduct'], [2290,'The wine terraces'], [CIRCUIT-204,'Marienfels  ·  Abbey quay'],
 ];
 export function ridingLabel(m: number) {

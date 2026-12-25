@@ -29,6 +29,29 @@ function propellerBike(scene:T.Scene,quality:Quality) {
   for(const sign of [-1,1]){
     body.rod(v(sign*.144,1.5,-1.66),v(sign*.13,1.5,-1.94),.075,0x577a7e,.075,8);
     body.rod(v(sign*.1,1.48,-1.71),v(sign*.12,.72,-.95),.024,0xefbf60);
+    // Braced linen wings. The inner spar sits behind the crank and clears
+    // both panniers. Sweep and dihedral increase out towards the tips.
+    const rib = (s:number,t:number) => {
+      const chord = .99 - .29*s - .36*s**8;
+      return v(sign*(.19+2.25*s), 1.07 + .24*s + .16*s*s + .105*Math.sin(Math.PI*t)*chord,
+        .39 + .51*s*s + chord*(t-.46));
+    };
+    const stations = [0,.16,.32,.48,.64,.76,.81,.9,.96,1];
+    for(let i=1;i<stations.length;i++){
+      const a=stations[i-1], b=stations[i];
+      for(let j=0;j<6;j++){
+        const p=j/6,q=(j+1)/6;
+        const colour = i>=7 ? 0x1d626b : i===6 || j===0 ? 0xe9a33f : 0xffe6aa;
+        body.rect(rib(a,p),rib(b,p),rib(b,q),rib(a,q),colour);
+        if (i<6) body.rod(rib(b,p),rib(b,q),.009,0xc08643,.009,4);
+      }
+      body.rod(rib(a,0),rib(b,0),.025,0xaf6832);
+      body.rod(rib(a,1),rib(b,1),.018,0xa06339);
+    }
+    for (const t of [.08,.95]) {
+      body.rod(v(0,.71,.52),rib(.64,t),.024,0xc99247);
+      body.rod(v(0,1.19,.47),rib(0,t),.034,0x714528);
+    }
     const blade=[[0,.065],[.26,.084],[.75,.14],[1.14,.11],[1.28,.052],[1.32,.001]];
     for(let i=0;i<blade.length-1;i++){
       const [x,a]=blade[i],[y,b]=blade[i+1];
@@ -100,6 +123,10 @@ function castFlyer(scene:T.Scene) {
   }
   stroke(68,45,68,87,3);stroke(65,67,48,53,7);stroke(45,50,45,46,6);
   stroke(65,68,76,48,4);stroke(45,55,67,42,3);stroke(62,37,62,20,2);stroke(33,21,91,21,2.4);
+  for(const s of [-1,1]) {
+    stroke(64,68,64+s*34,74,7);
+    stroke(64+s*34,74,64+s*48,81,5);
+  }
   const map=new T.DataTexture(data,128,128);
   map.needsUpdate=map.generateMipmaps=true;
   map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;

@@ -166,7 +166,7 @@ export function bridgeSpan(x: number, u: number) {
 export const AIRFIELD = { x: -320, u: -330, y: 8 };
 export const RAIL = { x: 210, u: 1810, deck: 54 };
 export const CASTLE = { x: 160, u: 2995, floor: 160 };
-export const CASCADE = { x: 56, u: 3820 };
+export const CASCADE = { x: 56, u: 3820, height: 93 };
 export function vineyardFoot(u: number) {
   return 245 + 16 * Math.sin((u - 900) * .013) + 57 * ease(1210, 1450, u) + 67 * ease(1400, 1610, u);
 }
@@ -233,8 +233,14 @@ export function ground(x: number, z: number) {
     h = mix(h, 126 + 5.2 * fine + 5 * noise(x * .01, u * .01), spine);
   }
   if (u > 3350 && u < 4670) {
-    const fall = region(x, u, CASCADE.x + 106, CASCADE.u, 92, 48, 107);
-    h = mix(h, 155 + 13 * fine, fall * ease(-4, 51, bank));
+    const fall = region(x, u, CASCADE.x + 106, CASCADE.u, 92, 28, 155);
+    h = mix(h, CASCADE.height + 6 * fine, fall * ease(-4, 51, bank));
+  }
+  // A gentler wooded apron behind St. Leonhard. The bank swings west
+  // rapidly here, so a rise measured only across x creates a sheer wall.
+  if (x < mid && u > 4230 && u < 5320) {
+    const shelter = bell(u, 4720, 174, 490) * ease(48, 147, bank) * (1 - ease(186, 680, bank));
+    h = mix(h, 11 + (bank-50)*(.32 + .07*fine), shelter);
   }
   if (u > 533 && u < 1660 && Math.abs(x) < 450) {
     const road = nearest(x, z);

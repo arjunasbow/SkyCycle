@@ -1,6 +1,6 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
-import { assistedSteering, BIKE_HIT_HEIGHT, clamp, stepFlight, type FlightControls, type FlightState, type Target } from '../flight';
-import { bell, CIRCUIT, ground, MAIN_BRIDGE, mix, roadAt } from './geography';
+import { assistedSteering, BIKE_HIT_HEIGHT, clamp, DEFAULT_RIDE_SECONDS, stepFlight, type FlightControls, type FlightState, type Target } from '../flight';
+import { bell, CIRCUIT, ease, ground, MAIN_BRIDGE, mix, roadAt } from './geography';
 import type { RaceState } from '../race';
 
 // The flight integrator works in a moving air mass. Along-track metres occupy
@@ -29,9 +29,9 @@ const amberWay = [
   [160, 3055, 170], [161, 3108, 173], [140, 3240, 162],
   [179, 3403, 126], [122, 3560, 84], [-25, 3750, 59],
   [-97, 3890, 37], [-108, 4030, 29], [-44, 4155, 36],
-  [52, 4320, 51], [64, 4420, 61], [32, 4550, 69],
+  [52, 4320, 51], [64, 4420, 61], [20, 4550, 60],
   // Lake reveal and a long scenic turn for the return crossing
-  [-116, 4760, 45], [-228, 5020, 26], [-186, 5290, 16],
+  [-67, 4613, 42], [-175, 4650, 29], [-289, 4715, 23], [-333, 4850, 20], [-228, 5020, 26], [-186, 5290, 16],
   [38, 5560, 21], [306, 5820, 46], [353, 6100, 79],
   [240, 6320, 99], [10, 6390, 114], [-211, 6210, 100],
   [-278, 5940, 57], [-114, 5580, 38], [151, 5310, 27],
@@ -70,7 +70,7 @@ function locate(u: number, returning = false) {
 }
 export const PASS = {
   mill: locate(680), abbey: locate(970), bridge: locate(1460), rail: locate(1810),
-  gate: locate(2920), exit: locate(3070), falls: locate(3820), lake: locate(4500),
+  gate: locate(2920), exit: locate(3070), falls: locate(3820), lake: locate(4500), village: locate(4650),
   returnBridge: locate(1460, true), returnMill: locate(680, true),
   turn: curve.getLengths(curve.arcLengthDivisions)[outboundEnd * 100],
 };
@@ -97,7 +97,7 @@ export function flightPose(f: FlightState) {
 }
 
 const fixedGates = [680, 1460, 1810, 2920, 3060];
-export function amberCourse(): Target[] {
+export function amberCourse(arcade = false): Target[] {
   const anchors = fixedGates.flatMap(u => [locate(u), locate(u, true)]).sort((a,b) => a - b);
   const targets: Target[] = [];
   let i = 0;
@@ -117,6 +117,9 @@ export function amberCourse(): Target[] {
     if (anchor < FLIGHT_LENGTH) gate(anchor, true);
     last = anchor;
   }
+  // The blue gate over the castle's far wall closes the scored course.
+  // Leave the entire gorge and lake free of targets on a timed ride.
+  if (arcade) return targets.filter(t => 110 - t.z <= PASS.exit);
   // Optional balloons lie off the automatic line, in open air. They never
   // steer the bike, count as missed gates or reset the robin's streak.
   for (const [u,x,dy] of [[54,55,17],[1040,-58,11],[2320,54,10],[3360,-53,18],[4860,65,21],[5420,-60,19]]) {
@@ -132,9 +135,32 @@ export function amberCourse(): Target[] {
  * updraft around the route centre limits long-term drift in relative height.
  * Ground and masonry constrain travel only close to the surveyed openings.
  */
-export function flyAmber(f: FlightState, input: FlightControls, effort: number, dt: number, auto: boolean, targets: Target[]) {
+export function flyAmber(f: FlightState, input: FlightControls, effort: number, dt: number, auto: boolean, targets: Target[], arcade = false) {
+  const before = courseDistance(f);
+  if (!f.elapsed && effort <= 0) f.speed = 0;
   const steer = auto ? assistedSteering(f, targets) : input.steer;
   stepFlight(f, { steer, pitch: input.pitch }, effort, dt);
+  // Glide down from the castle to the village. Ease into the remaining
+  // distance/time ratio, so different approaches arrive together at five
+  // minutes. Never accelerate a late rider into an abrupt dash.
+  if (arcade && before >= PASS.exit) {
+    const remaining = PASS.village - before;
+    const seconds = Math.max(dt, DEFAULT_RIDE_SECONDS - f.elapsed + dt);
+    const glide = ease(PASS.exit, PASS.exit + 160, before);
+    const speed = mix(f.speed, clamp(remaining / seconds, 0, 34), glide);
+    f.z = 110 - Math.min(PASS.village, before + speed * dt);
+    // Retain pitch and lateral controls in the gorge. Ease the rider
+    // level for the church fly-by as the lake opens out.
+    const arrival = ease(PASS.lake - 220, PASS.village - 100, before);
+    const center = Math.exp(-dt * arrival * .55);
+    f.x *= center;
+    f.heading *= center;
+    f.bank *= center;
+    f.pitch *= center;
+    const level = Math.exp(-dt * arrival * 4.4);
+    f.y = mix(NEUTRAL, f.y, level);
+    f.verticalSpeed *= level;
+  }
   const s = courseDistance(f), p = flightLine(s), u = -p.z;
   const mill = bell(u, 680, 39, 130);
   const rail = bell(u, 1810, 57, 134);
@@ -148,7 +174,7 @@ export function flyAmber(f: FlightState, input: FlightControls, effort: number, 
   f.x = clamp(f.x, -half, half);
   const pos = localPoint(s, f.x, f.y);
   const altitude = f.y - NEUTRAL;
-  f.y -= altitude * (1 - Math.exp(-dt * (input.pitch === 0 ? .127 : .051)));
+  f.y -= altitude * (1 - Math.exp(-dt * (input.pitch === 0 ? (arcade ? .19 : .127) : .051)));
   const floor = Math.max(ground(pos.x, pos.z) + 1.7, 1.6, 18.5 * bridge, 162 * castle,
     9 * rail, 17 * bell(u, 1595, 68, 128), 6 * town);
   const ceiling = Math.min(mix(270, 9, mill), mix(270, 30, rail), mix(270, 176, castle));

@@ -111,7 +111,7 @@ export function shipping(scene:T.Scene,colour:T.Material,road:boolean) {
     transparent:true,opacity:.46,depthWrite:false}),'Feathered wake',false,false);
   foam.userData.noReflection=true;
   const moored=new RoadArt();
-  for(const [x,u,size] of [[-60,1081,.55],[-48,1104,.88],[82,1323,.73],[54,772,.97],[-176,1973,.67]]){
+  for(const [x,u,size] of [[-60,1081,.55],[-48,1104,.88],[82,1323,.73],[54,772,.97],[-176,1973,.67],[-128,4576,.68],[-211,4619,.76],[-280,4654,.55],[-338,4684,.82]]){
     const first=moored.count;
     hull(moored,11,3.8,1.1,0xbc7544);
     moored.box(0,1.21,.19,3.22,.19,6,0x6a4834);

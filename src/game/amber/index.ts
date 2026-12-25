@@ -29,7 +29,7 @@ import { shore } from './shore';
 import { falls } from './falls';
 import { cloudBreak } from './clouds';
 
-export { flyAmber, loopFlight, roadPose, RACE_CODA, LAKE_CODA, SKY_CODA, flightPose, SCENE_SCALE } from './course';
+export { flyAmber, loopFlight, roadPose, PASS, courseDistance, RACE_CODA, LAKE_CODA, SKY_CODA, flightPose, SCENE_SCALE } from './course';
 export { flyingLabel, ridingLabel } from './view';
 
 interface ViewState {
@@ -60,7 +60,7 @@ function release(scene:T.Scene) {
 
 /** One scene factory for both perspectives. All encounter choreography lives
  * here, after the fixed-step simulation, and cannot feed back into the score. */
-export function createAmber(quality: Quality, road: boolean): World & { view(input:ViewState): number } {
+export function createAmber(quality: Quality, road: boolean, arcade = false): World & { view(input:ViewState): number } {
   const scene=new T.Scene();
   scene.name=road?'Amber Valley • The Road Race':'Amber Valley • Above the Wachau';
   const paint=valleyPaint(quality);
@@ -85,7 +85,7 @@ export function createAmber(quality: Quality, road: boolean): World & { view(inp
   const train=addRailway(scene,quality,road);
   const pack=addPeloton(scene,quality,road);
   const flyer=addAviation(scene,quality,road);
-  const gates=addTargets(scene,quality,road);
+  const gates=addTargets(scene,quality,road,arcade);
   const ready=Promise.all([paint.ready,track.ready,abbey,castle,train.ready]).then(sets=>[...new Set(sets.flat())]);
   const pipeline=amberRenderer(scene,quality,road,water,paint.heath);
   scene.userData.amber=pipeline;
@@ -110,7 +110,7 @@ export function createAmber(quality: Quality, road: boolean): World & { view(inp
       fields(time,reduced);
       steam(time,reduced);
       cascade?.(time,reduced);
-      if(air)clouds?.(air,postlude,qualified);
+      if(air)clouds?.(air,air.climbTime ?? postlude,qualified);
       const railTime=road ? 105+(lapDistance(race.distance*SCENE_SCALE)-2140)/10
         : 105+(s-PASS.rail)/20.7+4;
       train(railTime,reduced);

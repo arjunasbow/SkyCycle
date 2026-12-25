@@ -174,6 +174,12 @@ function hillside(patch:Batch,start:number,low:boolean) {
     const tile=rng()<.5?8:9;
     const c=new T.Color(patchiness>.24?0xa4a991:0x97aaa6);
     c.multiplyScalar((.65+rng()*.45)*(.97-.19*ease(112,648,d)));
+    // On a steep bank a horizontal canopy square becomes a long vertical
+    // stripe. A single upright stand keeps a readable crown on those faces.
+    if (Math.max(Math.abs(surface(x+w,z)-surface(x-w,z)), Math.abs(surface(x,z+w)-surface(x,z-w))) > 2.15*w) {
+      tree(patch,x,y-3,z,w*1.52,w*1.25,4+i%3,ang,0x899f81,false);
+      continue;
+    }
     const corner=(a:number,l:number)=>{
       const X=x+dx*a-dz*l,Z=z+dz*a+dx*l;
       const Y=surface(X,Z);

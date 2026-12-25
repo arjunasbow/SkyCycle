@@ -70,7 +70,19 @@ function banks(scene:T.Scene,quality:Quality,paint:Paint) {
 function lakeVillage(scene:T.Scene,material:T.Material) {
   const homes=new Masonry(),docks=new Masonry();
   const west=(u:number)=>{const b=river(u);return b.x-b.half;};
-  for(const [k,[u,d]] of [[4557,24],[4577,28],[4591,53],[4604,26],[4614,42],[4639,33],[4653,49],[4659,25],
+  // A continuous stone quay joins the landings. Sample the curve in short
+  // sections so the coping stays together even where the bank turns sharply.
+  for(let u=4542;u<4762;u+=5) {
+    const x=west(u),end=west(u+5);
+    docks.quad([x+1,-1,u],[end+1,-1,u+5],[end+1,1.52,u+5],[x+1,1.52,u],0xb8a991,tiles.stone,.58,1);
+    docks.quad([x+1,1.52,u],[end+1,1.52,u+5],[end-8,1.52,u+5],[x-8,1.52,u],0xe8d8ba,tiles.paving);
+    docks.quad([x+1,1.54,u],[end+1,1.54,u+5],[end,1.54,u+5],[x,1.54,u],ivory);
+    if(u%10===2) {
+      docks.block(x, u,1.53,.39,.39,.84,0x776853);
+      docks.block(x, u,2.36,.52,.52,.13,ivory);
+    }
+  }
+  for(const [k,[u,d]] of [[4557,24],[4577,28],[4591,53],[4604,26],[4610,60],[4639,33],[4653,49],[4659,25],
     [4672,23],[4694,28],[4719,38],[4734,26],[4780,31],[4814,31],[4900,35],[4957,30],[5017,46]].entries()){
     const x=west(u)-d;
     const a=Math.atan2(22,west(u+11)-west(u-11));
@@ -88,14 +100,27 @@ function lakeVillage(scene:T.Scene,material:T.Material) {
     homes.block(0,0,y-6,24,12,20,0xffe6af,tiles.plaster);
     homes.roof(0,0,y+14,25,13,7.8,1,0xc3462a);
     for(let i=0;i<4;i++)homes.wall(-9+i*5,-6.05,y+4,4,9,white,tiles.nave);
+    homes.block(0,0,y-6,24.38,12.38,6.65,0xd1bb93,tiles.stone);
+    homes.block(0,0,y+13,24.5,12.5,.87,ivory);
+    for(let i=0;i<5;i++)homes.block(-11.5+i*5,-6.14,y+.5,.72,.44,12.6,ivory);
     homes.block(8,-5,y-6,7.8,8,34,ivory,tiles.plaster);
+    homes.block(8,-5,y-6,8.36,8.56,6.76,0xc0ad95,tiles.stone);
+    homes.wall(8,-9.04,y-.04,4.35,6.37,white,tiles.portal);
+    homes.wall(8,-9.04,y+7,3.98,5.63,white,tiles.saint);
+    for (const s of [-1,1]) {
+      homes.block(8+3.46*s,-9.08,y+.64,.8,.44,19.5,ivory);
+      homes.block(8+3.46*s,-9.08,y+20.73,.8,.44,6.8,ivory);
+    }
+    homes.block(8,-5,y+13.8,8.12,8.36,.53,ivory);
     homes.block(8,-5,y+20.1,8.4,8.48,.63,0xeccba3);
     homes.block(8,-5,y+27.52,8.8,9.12,.78,slate);
     for(let i=0;i<4;i++)homes.at(8,-5,i*Math.PI/2,()=>{
       homes.wall(0,-4.06,y+21.48,4.68,5.49,white,tiles.belfry);
       homes.disc(0,-4.06,y+16.9,2.14,white,tiles.dial);
     });
-    homes.turn(8,-5,y+28.1,[[0,6],[1.25,4.8],[5,3.62],[18,.41],[19,0]],slate,8);
+    homes.turn(8,-5,y+28.1,[[0,6],[1.25,4.8],[3.1,3.35],[5,3.62],[18,.41],[19,0]],slate,8);
+    homes.turn(8,-5,y+31.1,[[0,3.66],[.4,3.66]],ivory);
+    homes.turn(8,-5,y+46,[[0,.32],[.55,.81],[1.15,.42]],0xeabd5a);
     homes.block(8,-5,y+46,.25,.25,3.9,0xc98843);
     homes.block(8,-5,y+48.35,2.88,.18,.23,0xc98843);
   });

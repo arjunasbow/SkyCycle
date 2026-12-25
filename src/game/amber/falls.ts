@@ -1,7 +1,7 @@
 import * as T from 'three';
 import type { Quality } from '../world';
-import { Stone, crag, sides } from './fortress-stone';
-import { CASCADE, ease, noise, river, seeded } from './geography';
+import { Stone, crag, sides, type Point } from './fortress-stone';
+import { bell, CASCADE, ease, noise, river, seeded } from './geography';
 import { surface } from './landscape';
 import { Batch, type Paint } from './paint';
 import { fallingWater, vapour } from './spray';
@@ -13,23 +13,42 @@ const face=(u:number)=>{const b=river(u);return b.x+b.half;};
  * distances into the rock from the east bank. The lip follows the ground. */
 export function falls(scene:T.Scene,quality:Quality,paint:Paint){
   const u=CASCADE.u,rand=seeded(8854);
+  const scale = CASCADE.height / 155;
   const ledges=new Stone('gneiss'),spruces=new Batch();
   const stone=[0xa28f77,0x948a79,0x88867c,0x7d7972,0x807463,0x998473];
-  for(let j=0;j<106;j++){
-    const side=sides[j%2],v=u+side*(21+rand()**1.4*119);
-    const d=rand()**1.3*80;
-    const x=face(v)+d,y=surface(x,-v);
-    const height=y+rand()*(26+37*ease(18,65,d)),top=Math.max(9,height);
-    const rx=7+rand()*12,ru=Math.min(6+rand()*19,Math.abs(v-u)*.27);
-    crag(ledges,rand,x,v,-9,top+9,rx,ru,stone[j%6],-.16);
-    if(top>14)for(let k=0;k<4;k++){
-      const h=12+rand()*16;
-      tree(spruces,x+(rand()-.5)*rx,top-2.6,-v+(rand()-.5)*ru,h,h*.73,4+k%3,rand()*3,0x899f93,false);
+  // Lay broken bands along the surveyed slope. Their ends go back into the
+  // hill, avoiding free-standing pillars and flat shelves under the trees.
+  for(const side of sides) {
+    for(let j=0;j<11;j++) {
+      const row = (k:number, t:number):Point => {
+        const along = 13 + k*6 + 2.4*noise(j*.42,k*.71);
+        const v = u + side*along;
+        const d = 3 + (j+t)*4.8 + 5.2*noise(v*.045,(j+t)*.36);
+        const x = face(v)+d;
+        const seam = noise(v*.088,j*.7);
+        const apron = bell(v,u,21,119)*bell(d,27,19,30)*ease(-.57,.25,seam);
+        const lip = (3.6 + 2.7*noise(v*.061,j*2.7)) * apron;
+        const y = surface(x,-v) + apron*1.6 - 4*(1-apron);
+        return [x-lip*Math.sin(Math.PI*t),y,v];
+      };
+      for(let k=0;k<23;k++){
+        const colour=stone[(j+Math.floor(k/3))%stone.length];
+        const shade=.86+.11*rand();
+        const a=row(k,0),b=row(k+1,0),c=row(k,.72),d=row(k+1,.72);
+        ledges.face([a,b,d,c],colour,[.62,.65,shade,shade]);
+        ledges.face([c,d,row(k+1,1),row(k,1)],colour,1.08);
+      }
+    }
+    for(let j=0;j<84;j++) {
+      const v=u+side*(23+rand()*129),d=j%4===0 ? 13+rand()*32 : rand()<.72?46+rand()*37:5+rand()*9;
+      const x=face(v)+d,h=7+rand()*13,y=surface(x,-v);
+      tree(spruces,x,y-1.6,-v,h,h*.73,j%4 ? 4+j%3 : j%3,rand()*3,0x91aa78,false);
+      if(j%3===0)crag(ledges,rand,x,v,y-8,8+rand()*6,5+rand()*4,7+rand()*7,stone[j%6],-.16);
     }
   }
   for(const [z,d,h,r,a] of [[-4,63,151,16,24],[4,32,89,13,28],[-9,24,79,11,11],[11,28,76,15,12],
       [-23,2,12,10,9],[18,-3,9,10,8],[-18,-9,5,8,7],[9,9,13,7,9]]){
-    crag(ledges,rand,face(u+z)+d,u+z,-4,h+4,r,a,0x706d5e,-.14);
+    crag(ledges,rand,face(u+z)+d,u+z,-4,h*scale+4,r,a,0x706d5e,-.14);
   }
   ledges.mesh(scene,quality,'Silberfall • the stair of limestone',1800);
   spruces.mesh(scene,leaves(paint),'Spruces above Silberfall',false,false).userData.amberRange=1640;
@@ -50,7 +69,7 @@ export function falls(scene:T.Scene,quality:Quality,paint:Paint){
         const v=u+offset+w*r;
         const x=face(v)+d+noise(j*.32,i*.4)*1.57-1.6*layer;
         const c=new T.Color(0xe4f6ff).lerp(new T.Color(0x97c7ce),ease(0,1,Math.abs(w))*.67);
-        const k=sheet.vertex(x,y+.74*noise(i,j*.36),-v,c,.99+.17*noise(j,i*.25),s,y/58+layer*.34);
+        const k=sheet.vertex(x,y*scale+.74*noise(i,j*.36),-v,c,.99+.17*noise(j,i*.25),s,y/58+layer*.34);
         if(i&&j)sheet.quad(k-columns-2,k-columns-1,k,k-1);
       }
     }
@@ -67,7 +86,7 @@ export function falls(scene:T.Scene,quality:Quality,paint:Paint){
   for(let j=0;j<74;j++){
     const mid=j%4===0,h=rand()**2;
     const x=face(u)+(mid?15:-8)-11*h-rand()*8,v=u+(rand()-.5)*(mid?27:37);
-    const y=(mid?88:3)+h*(mid?9:17),w=12+rand()*18+9*h;
+    const y=(mid?88*scale:3)+h*(mid?9:17),w=12+rand()*18+9*h;
     const dx=Math.cos(j*2.39)*w*.5,dz=Math.sin(j*2.39)*w*.5;
     const p=(s:number,t:number)=>new T.Vector3(x+s*dx,y+t*w*.44,-v+s*dz);
     haze.rect(p(-1,-1),p(1,-1),p(1,1),p(-1,1),0xe6f4f4,.85,1.14);
