@@ -17,7 +17,8 @@ it('crosses the valley left to right, spans the river and climbs to the finish',
 it.each<Quality>(['low','medium','high'])('adds one bounded aerial race and preserves the flight course at %s',quality=>{
   const world=createWorld(quality,'valley','enhanced',true),other=createWorld(quality,'space');
   const root=world.scene.getObjectByName('valley-race-below')!;
-  expect(world.targets).toEqual(other.targets);
+  expect(world.targets).toHaveLength(26);
+  expect(other.targets).toHaveLength(0);
   expect(other.scene.getObjectByName('valley-race-below')).toBeUndefined();
   for(const name of ['valley-race-road','valley-race-bridge','valley-race-finish','valley-race-chequered-line'])expect(root.getObjectByName(name)).toBeDefined();
   expect(root.children.filter(o=>o.name.startsWith('valley-mini-racer-'))).toHaveLength(6);

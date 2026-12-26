@@ -7,6 +7,7 @@ import { iceField, observatory } from './orbit/near';
 import { kingdom } from './orbit/saturn';
 import { heavens, nursery } from './orbit/nursery';
 import { ocean } from './orbit/ocean';
+import { navigation, crossings } from './orbit/navigation';
 import { SCENIC_LOOP } from './orbit/journey';
 
 export function addSpaceScenery(scene: T.Scene, quality: Quality) {
@@ -22,6 +23,7 @@ export function addSpaceScenery(scene: T.Scene, quality: Quality) {
     ice = iceField(set);
   const nebula = nursery(set),
     galaxies = ocean(set);
+  const beacons = navigation(set), transit = crossings(set);
   const sun = scene.children.find((o) => o instanceof T.DirectionalLight) as T.DirectionalLight;
   const fill = scene.children.find((o) => o instanceof T.HemisphereLight) as T.HemisphereLight;
   fill.color.set(0xbfd9ff);
@@ -39,6 +41,7 @@ export function addSpaceScenery(scene: T.Scene, quality: Quality) {
       post: number,
       qualified: boolean,
       quiet: boolean,
+      arcade = false,
     ) {
       const time = (elapsed % SCENIC_LOOP) + post;
       const home = qualified && post > 0;
@@ -56,6 +59,8 @@ export function addSpaceScenery(scene: T.Scene, quality: Quality) {
       ice(time);
       nebula(time, aspect);
       galaxies(time, aspect, home);
+      transit(time, aspect, quiet);
+      beacons(time, aspect, arcade && post === 0);
       const warm = ease(time, 4, 14) * (1 - ease(time, 30, 46)) + ease(time, 78, 101) * (1 - ease(time, 169, 187));
       sun.color.copy(pearl).lerp(amber, warm);
       sun.position.set(-350, 260, 125);

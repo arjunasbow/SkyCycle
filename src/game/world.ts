@@ -5,7 +5,7 @@ import { createDetailedCyclingRig } from './tunnel-rider';
 import { upgradeRoadBike } from './cinematic-bike';
 import type { FlowState, Scenery } from './kaleidoscope';
 import { BALLOON_OFFSET_Y, BALLOON_RADII, createCourse, type Target } from './flight';
-import { beacons, suit } from './orbit/craft';
+import { suit } from './orbit/craft';
 import { addSpaceScenery } from './space';
 import { addSputnik } from './sputnik';
 import { addRoadScenery } from './road';
@@ -111,7 +111,6 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
   const valleyRace = environment === 'valley' ? addValleyRace(scene, quality, terrainHeight) : undefined;
   const wildlife = environment === 'valley' ? addValleyWildlife(scene, quality) : undefined;
   const space = environment === 'space' ? addSpaceScenery(scene, quality) : undefined;
-  const beacon = space ? beacons() : undefined;
   const sputnik = space ? addSputnik(scene,quality) : undefined;
   const satellite = sputnik && scene.getObjectByName('sputnik-companion');
   let spaceReduced = false;
@@ -141,13 +140,12 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
       const rope=mesh(ropeGeometry,creamMat,0,0,0,.045,delta.length(),.045,group);rope.position.copy(a).add(b).multiplyScalar(.5);rope.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
     }
   };
-  const targets = environment === 'road' ? [] : createCourse(), targetObjects: THREE.Object3D[] = [];
+  const targets = road || space ? [] : createCourse(), targetObjects: THREE.Object3D[] = [];
   const polishedGold = enhanced || detailedFlight ? new THREE.MeshStandardMaterial({ color: 0xffc65c, metalness: .45, roughness: .3, emissive: 0xb77a18, emissiveIntensity: .22 }) : goldMat;
   const ringGeo = new THREE.TorusGeometry(6.5, .45, detailedFlight ? 14 : enhanced ? 10 : 6, detailedFlight ? 64 : quality === 'low' ? 24 : 40);
   for (let i = 0; i < targets.length; i++) {
     const target = targets[i], { x, y, z } = target;
     const group = new THREE.Group(); group.position.set(x, y, z); scene.add(group); targetObjects.push(group);
-    if (beacon) { beacon(group,target); continue; }
     if (target.kind === 'ring') {
       mesh(ringGeo, polishedGold, 0, 0, 0, 1, 1, 1, group);
       for (let j = 0; j < 4; j++) { const angle = j * Math.PI / 2; mesh(sphere, creamMat, Math.sin(angle) * 6.5, Math.cos(angle) * 6.5, 0, .65, .65, .65, group); }
@@ -159,11 +157,10 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
     }
   }
   // Side balloons are collectible bonus targets too; they do not redirect auto-steering.
-  for (let i = 0; i < (environment === 'road' ? 0 : 6); i++) {
+  for (let i = 0; i < (road || space ? 0 : 6); i++) {
     const x = (i % 2 ? -1 : 1) * (180 + random() * 100), y = 85 + random() * 60, z = -200 - i * 390;
     const group = new THREE.Group(); group.position.set(x, y, z); scene.add(group); targetObjects.push(group);
     targets.push({ x, y, z, radius: 13, hit: false, kind: 'balloon', bonus: true, balloonOffsetY: 0, balloonRadii: [13, 17, 13] });
-    if (beacon) { beacon(group,targets[targets.length-1]); continue; }
     mesh(balloonGeometry, balloonMaterial(i % 2 ? 0xd89c74 : 0xe4cc8d), 0, 0, 0, 13, 17, 13, group); mesh(box, trunkMat, 0, -22, 0, 5, 4, 5, group); balloonDetail(group,13,17,0,-22,5);
   }
   // One reusable particle pool keeps hit feedback inexpensive on the phone.
@@ -175,7 +172,7 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
   const celebrate = (index: number) => {
     const target = targets[index]; burst.position.set(target.x, target.y + (target.kind === 'balloon' ? target.balloonOffsetY ?? BALLOON_OFFSET_Y : 0), target.z);
     burstPositions.fill(0); burstAge = 0; burst.visible = true; burstMaterial.opacity = 1;
-    burstMaterial.color.setHex(target.kind === 'ring' ? 0xffce65 : space ? 0x79dfff : 0xf5ad83);
+    burstMaterial.color.setHex(target.kind === 'ring' ? 0xffce65 : 0xf5ad83);
     for (let i = 0; i < burstVelocity.length; i++) burstVelocity[i] = (random() - .5) * 15;
     burstGeometry.getAttribute('position').needsUpdate = true;
   };
@@ -258,13 +255,12 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
   const resetTargets = () => { tunnelRider?.reset(); burst.visible = false; targets.forEach((t, i) => { t.hit = false; targetObjects[i].visible = true; }); };
   return {
     ready:space?.ready,
-    spaceView:space ? (camera,rider,time,post,qualified,quiet)=>{
+    spaceView:space ? (camera,rider,time,post,qualified,quiet,arcade)=>{
       if(post>0){
-        targetObjects.forEach(o=>{o.visible=false;});
         burst.visible=false;
         if(satellite)satellite.visible=false;
       }
-      space.view(camera,rider,time,post,qualified,quiet);
+      space.view(camera,rider,time,post,qualified,quiet,arcade);
     } : undefined,
     scene, bike, propeller, wheels, targets, targetObjects, resetTargets, celebrate, resetSpace: sputnik?.reset, updateSpace: sputnik ? (time,state,reduced)=>{spaceReduced=reduced;sputnik.update(time,bike,state,reduced);} : undefined, resetValley: wildlife?.reset, updateValley: wildlife ? (time, state, reduced) => { wildlife.update(time, bike, state, reduced); valleyRace?.update(time, reduced); } : undefined, updateRace: road?.update,
     update(time, thrust, dt, cadence) {
@@ -281,7 +277,7 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
         glow.color.setRGB(.018+.066*power,.16+.28*power,1);
       }
       exhausts.forEach((exhaust, i) => { exhaust.scale.z = .18 + Math.min(2, Math.max(0, thrust)) * (.85 + .024 * Math.sin((spaceReduced ? 0 : time) * 7 + i * 2)); });
-      if (!road) wheels.forEach(w => { const wheel = detailedFlight ? w.parent! : w; wheel.rotation.z += dt * thrust * 6 * (detailedFlight ? -1 : 1); }); targets.forEach((t, i) => { targetObjects[i].visible = !t.hit && (!space || (bike.position.z-t.z<360 && bike.position.z-t.z>-24)); if (!space && t.kind === 'balloon') targetObjects[i].rotation.y = Math.sin(time * .5) * .1; }); animateScenery(time); enhanced?.update(time, bike.position); },
+      if (!road) wheels.forEach(w => { const wheel = detailedFlight ? w.parent! : w; wheel.rotation.z += dt * thrust * 6 * (detailedFlight ? -1 : 1); }); targets.forEach((t, i) => { targetObjects[i].visible = !t.hit; if (t.kind === 'balloon') targetObjects[i].rotation.y = Math.sin(time * .5) * .1; }); animateScenery(time); enhanced?.update(time, bike.position); },
     dispose() { space?.dispose(); disposeScene(scene); }
   };
 }

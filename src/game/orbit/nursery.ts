@@ -69,9 +69,9 @@ export function nursery(stage: Stage) {
     return [rand() * 2.9 - 1.45, rand() * 1.34 - 0.67, 0.09 + rand() ** 3 * 0.25];
   });
   return (time: number, aspect: number) => {
-    const fade = ease(time, 161, 182) * (1 - ease(time, 220, 237));
+    const fade = ease(time, 170, 176) * (1 - ease(time, 225, 230));
     const transit = ease(time, 166, 235);
-    const binary = ease(time, 195, 212) * (1 - ease(time, 219, 232));
+    const binary = ease(time, 195, 212) * (1 - ease(time, 219, 229));
     const narrow = Math.min(1, aspect);
     clouds.forEach((cloud, i) => {
       cloud.mesh.rotation.z = [0.42, -0.75, -0.16][i];

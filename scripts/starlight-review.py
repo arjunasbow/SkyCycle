@@ -16,7 +16,7 @@ parser.add_argument('--sheet', default='voyage')
 args = parser.parse_args()
 out = Path('.local/orbit')
 out.mkdir(parents=True, exist_ok=True)
-times = args.seconds or [0, 12, 24, 49, 61, 69, 89, 109, 136, 148, 161, 185, 212, 248, 263, 295, 302, 307, 320, -310]
+times = args.seconds or [0, 12, 29, 49, 61, 69, 80, 84, 89, 109, 136, 148, 161, 185, 212, 248, 263, 295, 302, 307, 320, -310]
 tile = (480, round(480 * args.height / args.width))
 sheet = Image.new('RGB', (2 * tile[0], ((len(times)+1)//2)*tile[1]))
 errors = []
@@ -30,9 +30,10 @@ with sync_playwright() as pw:
     page.evaluate("""async ([width,height,quality])=>{
       const mod=name=>import('/src/game/'+name+'.ts');
       const {createWorld}=await mod('world'), {createGraphics}=await mod('graphics');
-      const {initialFlight,stepFlight,collectTargets,wrapCourse,assistedSteering,courseEffortHint}=await mod('flight');
-      const {homecoming,spaceHold}=await mod('orbit/journey');
-      const {initialValleyCompanion,stepValleyCompanion}=await mod('valley-companion');
+      const {initialFlight,stepFlight,DEFAULT_CALIBRATION}=await mod('flight');
+      const {homecoming,spaceHold,BEACON_COUNT,stepSputnik}=await mod('orbit/journey');
+      const {PaceChallenge}=await mod('pace-challenge');
+      const {initialValleyCompanion}=await mod('valley-companion');
       const g=await createGraphics('cinematic',quality,'space'), w=createWorld(quality,'space','enhanced',true);
       const T=await import('/node_modules/.vite/deps/three.js');
       const cam=new T.PerspectiveCamera(60,width/height,.3,1700);
@@ -43,30 +44,27 @@ with sync_playwright() as pw:
         w.resetTargets();
         w.resetSpace();
         const f=initialFlight(), satellite=initialValleyCompanion();
-        let cleared=0, effort=0;
+        const beacons=new PaceChallenge(DEFAULT_CALIBRATION,BEACON_COUNT);
+        const effort=seconds<0 ? .9 : 1;
         const look=new T.Vector3(0,53,82), v=new T.Vector3();
         cam.position.set(0,56,134);
         const ticks=Math.round(Math.min(300,Math.abs(seconds))*60);
         for(let i=0;i<ticks;i++){
-          const prev={...f};
-          if(i%30===0) {
-            const next=w.targets.find(t=>!t.bonus&&!t.hit&&t.z<f.z);
-            effort=seconds<0 ? .90 : Math.round(50*courseEffortHint(f,next))/50;
-          }
-          stepFlight(f,{steer:assistedSteering(f,w.targets),pitch:0},effort,1/60);
-          collectTargets(prev,f,w.targets,()=>cleared++);
-          stepValleyCompanion(satellite,prev,f,w.targets,1/60);
-          const blend=wrapCourse(f,w.targets)?1:1-Math.exp(-4/60);
+          stepFlight(f,{steer:0,pitch:0},effort,1/60);
+          beacons.step(effort);
+          stepSputnik(satellite,effort>0);
+          const blend=1-Math.exp(-4/60);
           cam.position.lerp(v.set(f.x-Math.sin(f.heading)*24,f.y+11,f.z+Math.cos(f.heading)*24),blend);
           look.lerp(v.set(f.x+Math.sin(f.heading)*28,f.y+8,f.z-Math.cos(f.heading)*28),blend);
         }
         cam.lookAt(look);
         w.bike.position.set(f.x,f.y,f.z);
         w.bike.rotation.set(f.pitch,-f.heading,-f.bank,'YXZ');
+        const cleared=beacons.cleared;
         const post=Math.min(spaceHold(cleared),Math.max(0,Math.abs(seconds)-300));
         w.updateSpace(f.elapsed,satellite,true);
         w.update(f.elapsed,post ? .08 : f.thrust,1/60,80);
-        w.spaceView(cam,w.bike,f.elapsed,post,homecoming(cleared),false);
+        w.spaceView(cam,w.bike,beacons.elapsed,post,homecoming(cleared),false,true);
         g.render(w.scene,cam,f.elapsed,false,1/60);
         const info=g.renderer.info.render;
         return [g.renderer.domElement.toDataURL(),info.calls,info.triangles,cleared];

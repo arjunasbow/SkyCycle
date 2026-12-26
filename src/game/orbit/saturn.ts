@@ -77,7 +77,7 @@ export function kingdom({ layer }: Stage) {
   const globe = layer('saturn', 1070, -68, saturn);
   const moons = Array.from({ length: 4 }, (_, i) => layer(i ? 'shepherd' : 'enceladus', 940 - i, -65, satellite));
   return (time: number, aspect: number) => {
-    const fade = ease(time, 114, 124) * (1 - ease(time, 162, 175));
+    const fade = ease(time, 120, 122.8) * (1 - ease(time, 166, 170));
     const approach = ease(time, 119, 144),
       skim = ease(time, 134, 148) * (1 - ease(time, 151, 162));
     const leave = ease(time, 161, 176),

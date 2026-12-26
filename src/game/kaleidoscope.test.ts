@@ -80,7 +80,7 @@ it('keeps scene pools bounded across unlimited chapters and disposes all resourc
     for (const m of materials) m.addEventListener('dispose', () => disposed++);
     world.dispose(); expect(disposed).toBe(geometries.size + materials.size); expect(batchDisposals).toBe(batches); expect(world.scene.children).toHaveLength(0);
     const valley = createWorld('low', 'valley', 'classic'), space = createWorld('low', 'space'), road = createWorld('low', 'road');
-    expect(valley.targets).toHaveLength(26); expect(space.targets).toEqual(valley.targets); expect(road.targets).toHaveLength(0);
+    expect(valley.targets).toHaveLength(26); expect(space.targets).toHaveLength(0); expect(road.targets).toHaveLength(0);
     valley.dispose(); space.dispose(); road.dispose();
   }
 });

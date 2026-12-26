@@ -19,13 +19,17 @@ export class PaceChallenge {
   cleared = 0;
   score = 0;
   get elapsed() { return this.ticks / 60; }
-  get qualified() { return this.elapsed >= GATE_TIME && this.average >= 1 - epsilon; }
-  constructor(readonly goal: Calibration) {}
-  get average() { return this.ticks ? this.total / Math.min(this.ticks, stretch * CHECKPOINT_COUNT) : 0; }
+  get qualified() { return this.elapsed >= CHECKPOINT_SECONDS * this.count && this.average >= 1 - epsilon; }
+  constructor(readonly goal: Calibration, private readonly count = CHECKPOINT_COUNT) {}
+  get stretchPercent() {
+    const samples = this.ticks % stretch;
+    return samples ? goalPercent(this.interval / samples) : undefined;
+  }
+  get average() { return this.ticks ? this.total / Math.min(this.ticks, stretch * this.count) : 0; }
   get percent() { return goalPercent(this.average); }
   step(pace: number) {
     this.ticks++;
-    if (this.ticks <= stretch * CHECKPOINT_COUNT) {
+    if (this.ticks <= stretch * this.count) {
       this.total += pace;
       this.interval += pace;
       if (this.ticks % stretch === 0) {

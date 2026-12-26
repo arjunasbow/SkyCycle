@@ -26,13 +26,13 @@ it('builds a road pack without flight targets and shows the timed finish only ne
   race.elapsed = 300; world.updateRace!(race, true); expect(finish.position.z).toBe(110);
   world.dispose(); expect(world.scene.children).toHaveLength(0);
 });
-it('keeps the same collectible course in space, with bounded scenery and a timed comet and orbital beacons', () => {
-  const valley = createWorld('low'), space = createWorld('low', 'space');
-  expect(space.targets).toEqual(valley.targets);
+it('keeps space free of collision targets, with bounded scenery, a timed comet and orbital beacons', () => {
+  const space = createWorld('low', 'space');
+  expect(space.targets).toHaveLength(0);
   expect(space.scene.background).toEqual(new THREE.Color(0x02030a));
   expect(space.scene.getObjectByName('starfield')).toBeInstanceOf(THREE.Points);
   expect(space.scene.getObjectByName('background-asteroids')).toBeInstanceOf(THREE.InstancedMesh);
-  expect(space.targetObjects[4].getObjectByName('blue-beacon')).toBeDefined();
+  expect(space.scene.getObjectByName('navigation-light')).toBeDefined();
   const camera=new THREE.PerspectiveCamera(60,16/9,.3,1700);
   const children=space.scene.children.length;
   const show=(time:number)=>space.spaceView!(camera,space.bike,time,0,false,false);
@@ -46,7 +46,5 @@ it('keeps the same collectible course in space, with bounded scenery and a timed
   show(212); expect(space.scene.getObjectByName('binary')!.visible).toBe(true);
   show(250); expect(space.scene.getObjectByName('spiral-galaxy')!.visible).toBe(true);
   expect(space.scene.children).toHaveLength(children);
-  space.celebrate(0); space.targets[0].hit = true; space.update(41, 1, .1); expect(space.targetObjects[0].visible).toBe(false);
-  space.resetTargets(); expect(space.targetObjects[0].visible).toBe(true);
-  valley.dispose(); space.dispose(); expect(space.scene.children).toHaveLength(0);
+  space.dispose(); expect(space.scene.children).toHaveLength(0);
 });

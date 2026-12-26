@@ -6,16 +6,18 @@ Starlight Reach opens above Europe before dawn. The flight passes the Moon, two 
 
 ## Riding
 
-Choose **Starlight Reach → Arcade course**. The scene changes with the clock, so everyone reaches the final galaxy. Pedalling and steering determine which beacons you collect. Follow **Aim for** to climb and descend. Auto-steering helps horizontally. Thirty seconds on course with active pedalling brings Sputnik alongside.
+Choose **Starlight Reach → Beacon challenge**. Paired satellites with blue lamps mark the end of each 30-second leg. Ride between them at your usual pace. The satellites stay aligned with the bicycle as you steer. Thirty seconds of continuous pedalling brings Sputnik alongside.
 
-* Gold rings earn 100 points. Blue beacons earn 250 and use the original balloon hit volumes. Optional side beacons count too.
-* Any 20 hits across laps earn the homecoming. The counter shows **Earned** as soon as you qualify. There is no separate speed or power threshold.
-* The score and diary close at five minutes. Riders who qualify travel through the ring and return to Earth over the next 25 seconds. The alternative view holds the galaxy and distant ring for a ten-second ending.
-* **Scenic ride** keeps the controls and collectibles. After the galaxy it dissolves into a new departure, repeating every 316 seconds.
+* **Leg / goal** shows average effort in the current leg relative to comfortable power, or the cadence goal for a cadence-only bike. It starts fresh at each beacon. Steering, altitude and thrust gain have no effect on the score.
+* A leg averaging at least 100% earns one beacon and 100 points. **Home** shows how many of the seven required beacons you have earned. Any seven of the ten legs qualify, including the last one.
+* The score and diary close at five minutes. Riders who qualify travel through the ring and return to Earth over the next 25 seconds. The alternative view holds the galaxy and distant ring for ten seconds.
+* **Scenic ride** keeps the controls and leaves the view clear of scoring markers. After the galaxy it dissolves into a new departure, repeating every 316 seconds.
+
+The Moon grows until its curve disappears behind the near ridges. Four brief hyperspace crossings connect the more distant environments. Reduced effects replaces the streaks with a gentle fade through deep blue.
 
 ## Visual review
 
-The contact sheet uses the WebGL scene in desktop Edge at 1280 × 720, High detail. It omits the HTML overlay. The review script advances flight physics in 1/60-second steps, with horizontal assistance and rounded 50 W guidance updated twice a second. That run cleared 48 beacons. Negative timestamps use steady 45 W against the same 50 W reference. The second ride collected one beacon. These simulated rides check feasibility and both outcomes. Human reaction time and measured bike power will vary.
+The contact sheet uses the WebGL scene in desktop Edge at 1280 × 720, High detail. It omits the HTML overlay. The review script advances flight physics in 1/60-second steps. Steady 50 W at the default goal earns all ten beacons. Negative timestamps use steady 45 W against the same 50 W goal and earn none. The boundary test earns the seventh beacon on the final tick, recovering from a slower first half of the last leg.
 
 | Time | View |
 | --- | --- |
@@ -35,7 +37,7 @@ python scripts/starlight-review.py --sheet endings 299 300 302 304 307 312 316 3
 
 ## Rendering and device checks
 
-Space uses WebGL with local GLSL shaders, adaptive resolution and three detail levels. The sky tracks the chase camera independently of course resets. Surface relief, arches, boulders and ice use geometry. The planets and gravitational lens use analytic projections, the nursery uses layered translucent gas and dust, and the galaxy combines a tilted disc with a three-dimensional point field. The lunar terrain is an artistic landscape. Planet sizes, distances, lighting and timing are composed for the ride.
+Space uses WebGL with local GLSL shaders, adaptive resolution and three detail levels. The sky tracks the chase camera through changes of origin. Surface relief, arches, boulders and ice use geometry. The planets and gravitational lens use analytic projections, the nursery uses layered translucent gas and dust, and the galaxy combines a tilted disc with a three-dimensional point field. The lunar terrain is an artistic landscape. Planet sizes, distances, lighting and timing are composed for the ride.
 
 Touch devices default to Medium. The desktop checks do not establish an iPhone frame rate. On the iPhone with Bluefy and the YESOUL display, check frame pacing and temperature over a full ride, especially the lunar surface, ring crossing and nursery. Check Bluetooth effort response, screen wake, tilt, fullscreen safe areas and repeated world switches. Frame stats are available in Settings.
 

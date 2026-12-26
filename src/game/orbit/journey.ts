@@ -1,4 +1,15 @@
-export const HOME_TARGETS = 20;
+import { DEFAULT_RIDE_SECONDS } from '../flight';
+import { CHECKPOINT_SECONDS } from '../pace-challenge';
+import type { ValleyCompanionState } from '../valley-companion';
+
+export const BEACON_COUNT = DEFAULT_RIDE_SECONDS / CHECKPOINT_SECONDS;
+export const HOME_TARGETS = 7;
+
+export function stepSputnik(state: ValleyCompanionState, pedalling: boolean) {
+  state.streak = pedalling ? state.streak + 1 / 60 : 0;
+  state.earned = state.streak + 1e-8 >= CHECKPOINT_SECONDS;
+}
+
 export const SCENIC_LOOP = 316;
 export const homecoming = (cleared: number) => cleared >= HOME_TARGETS;
 export const spaceHold = (cleared: number) => (homecoming(cleared) ? 25 : 10);

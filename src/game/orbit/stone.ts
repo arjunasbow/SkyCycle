@@ -80,7 +80,9 @@ export function basin({ root, grain, quality }: Stage) {
       void main(){
         float dust=texture2D(grain,v*.023).b;
         float rock=texture2D(grain,v*.004).r;
-        gl_FragColor=vec4(vec3(.94,.94,.98)*sun*(.27+.67*dust+.49*rock),fade);
+        float approach=clamp(gl_FragCoord.w*100.,0.,.6);
+        float alpha=smoothstep(.34-approach*.55,1.-approach*.55,fade);
+        gl_FragColor=vec4(vec3(.94,.94,.98)*sun*(.27+.67*dust+.49*rock),alpha);
       }`,
     }),
   );
@@ -104,7 +106,7 @@ export function basin({ root, grain, quality }: Stage) {
   }
   surface.add(blocks);
   return (time: number) => {
-    fade.value = ease(time, 50, 56) * (1 - ease(time, 75, 80));
+    fade.value = ease(time, 49, 53) * (1 - ease(time, 75, 80));
     surface.visible = fade.value > 0.001;
     blocks.visible = fade.value > 0.96;
     const rim = ease(time, 56, 61) * (1 - ease(time, 61, 65));
@@ -245,7 +247,7 @@ export function cathedral({ root, grain, quality, layer }: Stage) {
     true,
   );
   return (time: number, aspect: number, quiet: boolean) => {
-    fade.value = ease(time, 79, 86) * (1 - ease(time, 112, 122));
+    fade.value = ease(time, 80, 85) * (1 - ease(time, 115, 120));
     group.visible = fade.value > 0.001;
     group.position.z = (time - 81) * 26;
     chips.material.opacity = fade.value;

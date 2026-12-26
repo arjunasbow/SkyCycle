@@ -71,7 +71,7 @@ function spiral(stage: Stage) {
     const a = ease(time, 225, 250),
       dive = ease(time, 247, 271),
       pass = ease(time, 263, 280);
-    const fade = ease(time, 224, 237) * (1 - ease(time, 262, 278));
+    const fade = ease(time, 230, 234) * (1 - ease(time, 262, 278));
     const narrow = Math.min(1, aspect);
     const radius = (0.14 + a * 1.24 + dive * dive * 3.1) * (0.5 + narrow * 0.5);
     galaxy.place(0.06 - 0.73 * dive, 0.27 - 0.18 * dive - 0.88 * pass, radius, fade);
@@ -179,7 +179,7 @@ export function ocean(stage: Stage) {
     const leave = home ? 0 : ease(time, 300, 307);
     const passage = home ? ease(post, 0, 4.4) : 0;
     const narrow = Math.min(1, aspect);
-    fade.value = ease(time, 221, 240) * (1 - 0.68 * approach) * (1 - ease(post, 0, 4));
+    fade.value = ease(time, 230, 236) * (1 - 0.68 * approach) * (1 - ease(post, 0, 4));
     field.visible = fade.value > 0.001;
     const radius = (0.076 + 0.49 * approach - 0.41 * leave + passage ** 3 * 2.55) * (0.34 + 0.66 * narrow);
     ring.place(

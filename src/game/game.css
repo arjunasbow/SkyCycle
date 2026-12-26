@@ -509,6 +509,11 @@
 .orbit-theme .flight-hud, .orbit-theme .target-guide, .orbit-theme .hit-feedback {
   background: #070e20b8; color: #fff6de; border-radius: 6px;
 }
+.orbit-theme .hit-feedback.marker {
+  top: auto; bottom: 12%; left: auto; right: 5%; transform: none;
+  padding: 6px 12px; color: #d3f1ff; text-align: right;
+}
+.orbit-theme .hit-feedback.marker strong { font-size: 19px; }
 .orbit-place, .orbit-home {
   position: absolute; pointer-events: none; color: #fff8ee;
   text-shadow: 0 2px 6px #000, 0 0 18px #000;

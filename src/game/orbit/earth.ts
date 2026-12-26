@@ -124,11 +124,15 @@ export function earthAndMoon({ layer, atlas }: Stage) {
     }
     const a = ease(time, 25, 48),
       zoom = ease(time, 43, 56);
+    // Flatten the limb into the approaching ridge. The globe slips behind
+    // opaque highlands before we retire it, keeping a single horizon.
+    const radius = 0.048 + 0.34 * a + 2.55 * zoom + 5.2 * ease(time, 49, 56);
+    const top = 0.608 + 0.03 * a - 0.23 * zoom - 0.81 * ease(time, 48, 56);
     moon.place(
       (0.75 - 0.69 * a) * narrow,
-      0.56 - 0.31 * a - 2.78 * zoom - 0.35 * ease(time, 50, 55),
-      0.048 + 0.34 * a + 2.55 * zoom,
-      ease(time, -5, 0) * (1 - ease(time, 51, 55)),
+      top - radius,
+      radius,
+      ease(time, -5, 0) * (1 - ease(time, 55, 56)),
     );
   };
 }
