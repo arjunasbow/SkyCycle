@@ -24,7 +24,7 @@ const disc = `
     col*=.84*smoothstep(.03,.24,r)+.16;
     col+=gold*.48*exp(-r*3.)+vec3(1.,.88,.75)*.83*bell(length(p*vec2(.8,1.3))*10.);
     col*=.84+.16*gaps;
-    gl_FragColor=vec4(col,fade*(1.-smoothstep(.68,.99,r)));
+    gl_FragColor=vec4(col,fade*(1.-smoothstep(.68,.99,r))*smoothstep(27.,138.,-ray.z));
   }`;
 
 function spiral(stage: Stage) {
@@ -67,26 +67,17 @@ function spiral(stage: Stage) {
   );
   stars.renderOrder = -79;
   galaxy.mesh.add(stars);
-  return (time: number, aspect: number) => {
-    const a = ease(time, 225, 250),
-      dive = ease(time, 247, 271),
-      pass = ease(time, 263, 280);
-    const fade = ease(time, 230, 234) * (1 - ease(time, 262, 278));
-    const narrow = Math.min(1, aspect);
-    const radius = (0.14 + a * 1.24 + dive * dive * 3.1) * (0.5 + narrow * 0.5);
-    galaxy.place(0.06 - 0.73 * dive, 0.27 - 0.18 * dive - 0.88 * pass, radius, fade);
-    galaxy.mesh.rotation.set(-0.65 - 0.86 * dive, 0, 0.32 - 0.29 * dive, 'ZXY');
-    uniforms.fade.value = fade;
-    satellites.forEach((sat, i) => {
-      sat.place(
-        (i ? 1 : -1) * (0.31 + 1.02 * a) * narrow,
-        i ? -0.16 : 0.52,
-        i ? 0.19 : 0.25,
-        fade * (1 - dive) * 0.83,
-        i ? 0.077 : 0.15,
-      );
-      sat.mesh.rotation.z = i ? -0.78 : 0.6;
-    });
+  galaxy.anchor(-61, 56, 3100, 308);
+  galaxy.mesh.rotation.set(-0.81, 0, 0.32, 'ZXY');
+  satellites[0].anchor(-400, 227, 3290, 88, 54);
+  satellites[1].anchor(302, -72, 3270, 73, 30);
+  satellites[0].mesh.rotation.z = 0.6;
+  satellites[1].mesh.rotation.z = -0.78;
+  return (time: number) => {
+    const alpha = ease(time, 149, 151) * (1 - ease(time, 227, 230));
+    galaxy.fade(alpha);
+    uniforms.fade.value = alpha;
+    for (const sat of satellites) sat.fade(alpha * 0.83);
   };
 }
 
@@ -137,15 +128,29 @@ const lens = `
 
 export function ocean(stage: Stage) {
   const great = spiral(stage);
+  // A few foreground galaxies separate from the deep field on approach.
+  const outskirts = [
+    [-235, 86, 3700, 102, 56, 0.41],
+    [138, -56, 3770, 81, 13, -0.65],
+    [270, 116, 4070, 98, 36, 0.26],
+    [-406, -125, 4460, 107, 48, -0.29],
+  ].map(([x, y, d, r, h, angle]) => {
+    const cloud = stage.layer('island-universe', 1000, -83, disc, true);
+    cloud.anchor(x, y, d, r, h);
+    cloud.mesh.rotation.z = angle;
+    return cloud;
+  });
   const ring = stage.layer('einstein-ring', 840, -63, lens);
+  ring.anchor(0, 11.085, 4230, 52.3 * 3.24);
+  const distant = stage.layer('distant-lens', 835, -63, lens);
   const vista = stage.layer('last-spiral', 1120, -82, disc, true);
   // A single batched deep field of tiny tilted galaxies.
   const rand = seed(292),
     geo = new T.BufferGeometry(),
     p: number[] = [],
     v: number[] = [];
-  for (let i = 0; i < 350; i++) {
-    p.push((rand() - 0.5) * 3380, (rand() - 0.5) * 1710, -1360);
+  for (let i = 0; i < 2200; i++) {
+    p.push((rand() - 0.5) * 3180, (rand() - 0.5) * 1600, -2100 - rand() * 3500);
     v.push(rand(), rand(), rand() ** 4);
   }
   geo.setAttribute('position', new T.Float32BufferAttribute(p, 3));
@@ -158,36 +163,43 @@ export function ocean(stage: Stage) {
       transparent: true,
       depthWrite: false,
       blending: T.AdditiveBlending,
-      vertexShader: `attribute vec3 seed;varying vec3 v;
-      void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=5.+seed.z*33.;v=seed;}`,
-      fragmentShader: `varying vec3 v;uniform float fade;
+      vertexShader: `attribute vec3 seed;varying vec3 v;varying float strength;
+      void main(){
+        vec4 eye=modelViewMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*eye;
+        gl_PointSize=(5.+seed.z*33.)*clamp(950./max(1.,-eye.z),.6,2.);
+        strength=smoothstep(80.,290.,-eye.z)*(1.-smoothstep(1280.,1690.,-eye.z));
+        v=seed;
+      }`,
+      fragmentShader: `varying vec3 v;varying float strength;uniform float fade;
       void main(){
         float a=v.x*6.28;vec2 p=mat2(cos(a),sin(a),-sin(a),cos(a))*(gl_PointCoord-.5);
         p.y*=1.+v.y*3.;float r=length(p);
         vec3 col=mix(vec3(.47,.67,1.),vec3(1.,.61,.38),v.x);
-        gl_FragColor=vec4(col,fade*exp(-r*10.)*(.76+.24*sin(atan(p.y,p.x)*2.-r*24.)));
+        gl_FragColor=vec4(col,fade*strength*exp(-r*10.)*(.76+.24*sin(atan(p.y,p.x)*2.-r*24.)));
       }`,
     }),
   );
   field.renderOrder = -94;
-  stage.root.add(field);
+  stage.fixed.add(field);
   return (time: number, aspect: number, home: boolean) => {
-    great(time, aspect);
+    great(time);
+    for (const cloud of outskirts) cloud.fade(0.72 * ease(time, 229, 231) * (1 - ease(time, 277, 299)));
     const post = time - 300;
-    const approach = ease(time, 270, 296);
+    const approach = ease(time, 235, 300);
     // Both branches must meet on exactly the same frame at the scoring cutoff.
     const leave = home ? 0 : ease(time, 300, 307);
     const passage = home ? ease(post, 0, 4.4) : 0;
     const narrow = Math.min(1, aspect);
-    fade.value = ease(time, 230, 236) * (1 - 0.68 * approach) * (1 - ease(post, 0, 4));
+    fade.value = ease(time, 149, 165) * (1 - 0.68 * approach) * (1 - ease(post, 0, 4));
     field.visible = fade.value > 0.001;
-    const radius = (0.076 + 0.49 * approach - 0.41 * leave + passage ** 3 * 2.55) * (0.34 + 0.66 * narrow);
-    ring.place(
-      (0.23 * (1 - approach) - 0.66 * leave) * narrow,
-      0.28 - 0.16 * approach + 0.27 * leave,
-      radius * 3.24,
-      ease(time, 269, 282) * (home ? 1 - ease(post, 3.1, 4.5) : 1 - ease(post, 9, 15)),
-    );
+    // The centre is straight ahead for the entire approach. Hold the
+    // final bearing while the passage opens, or dissolve to the wide vista.
+    const size = 0.34 + 0.66 * narrow;
+    const wide = ease(post, 1, 6);
+    ring.mesh.scale.setScalar((52.3 + passage ** 3 * 205) * 3.24 * size);
+    ring.fade(ease(time, 229, 231) * (home ? 1 - ease(post, 3.1, 4.5) : 1 - ease(post, 0, 2.4)));
+    distant.place(-0.66 * narrow, 0.39, 0.156 * 3.24 * size, home ? 0 : wide * (1 - ease(post, 9, 15)));
     ring.param.x = home ? ease(post, 0, 2.4) : 0;
     vista.place(0.43 * narrow, -0.06, mix(0.37, 1.56, leave), leave * (1 - ease(post, 10, 16)), 0.49);
     vista.mesh.rotation.z = 0.31;

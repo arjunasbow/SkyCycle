@@ -52,6 +52,7 @@ export const shared = `
   uniform vec4 param;
   uniform sampler2D grain;
   varying vec2 p;
+  varying vec3 ray;
   float sat(float a){return clamp(a,0.,1.);}
   float bell(float a){return exp(-a*a);}
   vec2 warp(vec2 v){return texture2D(grain,v).rg-.5;}
@@ -59,11 +60,12 @@ export const shared = `
   mat2 turn(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 `;
 
-// Units in the image plane are half the vertical field of view. Bounded
-// camera-local depths leave the flight simulation and its lap origin alone.
+// Only the distant sky and the closing tableau follow the camera in depth.
+// Everything on the route lives under fixed, in the same units as the bike.
 export function stage(scene: T.Scene, quality: Quality) {
   const root = new T.Group();
-  scene.add(root);
+  const fixed = new T.Group();
+  scene.add(root, fixed);
   const grain = turbulence();
   const maps: T.Texture[] = [grain],
     pending: Promise<void>[] = [];
@@ -102,8 +104,8 @@ export function stage(scene: T.Scene, quality: Quality) {
       side: T.DoubleSide,
       forceSinglePass: true,
       blending: additive ? T.AdditiveBlending : T.NormalBlending,
-      vertexShader: `varying vec2 p;
-        void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      vertexShader: `varying vec2 p; varying vec3 ray;
+        void main(){ray=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: shared + shader,
     });
     const mesh = new T.Mesh(plane, material);
@@ -114,6 +116,15 @@ export function stage(scene: T.Scene, quality: Quality) {
     return {
       mesh,
       param,
+      anchor(x: number, y: number, z: number, r: number, h = r) {
+        fixed.add(mesh);
+        mesh.position.set(x, y, -z);
+        mesh.scale.set(r, h, 1);
+      },
+      fade(alpha: number) {
+        mesh.visible = alpha > 0.001;
+        uniforms.fade.value = alpha;
+      },
       place(x: number, y: number, r: number, alpha = 1, h = r) {
         mesh.visible = alpha > 0.001 && r > 0;
         mesh.position.set(x * unit, y * unit, -depth);
@@ -122,6 +133,34 @@ export function stage(scene: T.Scene, quality: Quality) {
       },
     };
   }
-  return { root, layer, grain, clock, maps, pending, atlas, quality };
+  // Real mesh normals and viewing rays for close approaches. Transparent
+  // objects use explicit order to composite the sky and the jump transitions.
+  function surface(name: string, geometry: T.BufferGeometry, order: number, shader: string, extra = {}) {
+    const fade = { value: 1 };
+    const material = new T.ShaderMaterial({
+      uniforms: { grain: { value: grain }, t: clock, fade, ...extra },
+      transparent: true,
+      depthWrite: true,
+      vertexShader: `varying vec3 point,ray;
+        void main(){
+          point=position;
+          ray=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader: shared + 'varying vec3 point;\n' + shader,
+    });
+    const mesh = new T.Mesh(geometry, material);
+    mesh.name = name;
+    mesh.renderOrder = order;
+    fixed.add(mesh);
+    return {
+      mesh,
+      fade(alpha: number) {
+        mesh.visible = alpha > 0.001;
+        fade.value = alpha;
+      },
+    };
+  }
+  return { root, fixed, surface, layer, grain, clock, maps, pending, atlas, quality };
 }
 export type Stage = ReturnType<typeof stage>;

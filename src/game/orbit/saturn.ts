@@ -1,8 +1,11 @@
+import * as T from 'three';
 import { ease, type Stage } from './stage';
 
-// The ring plane, globe and two shadow intersections share a single unit
-// sphere. Evaluating the near and far halves together avoids sorting errors.
-const saturn = `
+// All distances in the two shaders are in equatorial radii. The sun and
+// pole stay fixed as the camera moves above the near side of the rings.
+const illumination = `
+  const vec3 pole = normalize(vec3(.31,.91,.25));
+  const vec3 light = normalize(vec3(.81,.32,.56));
   float rings(float r){
     float aa=min(.025,max(.001,fwidth(r)));
     float a=smoothstep(1.17,1.35,r)*.31+.52*smoothstep(1.49,1.55,r);
@@ -16,14 +19,13 @@ const saturn = `
     a+=.071*sin(r*311.)*(1.-smoothstep(.002,.016,aa))*smoothstep(1.47,1.56,r)*(1.-smoothstep(1.86,1.92,r));
     return sat(a*(.38+.78*bands+.42*fine));
   }
+`;
+const saturn =
+  illumination +
+  `
   void main(){
-    vec2 q=turn(-param.y)*p*2.39;
-    float tilt=param.x, c=sqrt(1.-tilt*tilt);
-    vec3 pole=vec3(0.,c,tilt);
-    vec3 light=normalize(vec3(-.84,.39,.45));
-    float rad=length(q*vec2(1.,1.074));
-    float aa=fwidth(rad);
-    vec3 n=vec3(q.x,q.y*1.074,sqrt(max(0.,1.-rad*rad)));
+    vec3 n=normalize(point);
+    float limb=sat(dot(n,-normalize(ray)));
     float lat=dot(n,pole);
     vec2 uv=vec2(atan(n.z,n.x)*.27+t*.003,lat*2.);
     float vortices=warp(uv*vec2(.65,1.7)).x;
@@ -40,10 +42,16 @@ const saturn = `
     float eclipse=rings(length(n+shade*light))*smoothstep(.0,.06,shade);
     float lit=dot(n,light);
     gas*=vec3(.061,.049,.048)+vec3(1.14,1.15,1.21)*pow(sat(lit+.04),.47)*(1.-.98*eclipse);
-    gas+=vec3(.34,.26,.17)*bell((rad-.99)*39.)*sat(lit+.24);
-    float body=1.-smoothstep(1.-aa,1.+aa,rad);
-    float z=-q.y*c/tilt;
-    vec3 ice=vec3(q,z);
+    gas+=vec3(.34,.26,.17)*bell(limb*6.)*sat(lit+.24);
+    gl_FragColor=vec4(gas,fade);
+  }`;
+const sheet =
+  illumination +
+  `
+  uniform vec3 centre;
+  uniform float radius;
+  void main(){
+    vec3 ice=(cameraPosition+ray-centre)/radius;
     float r=length(ice);
     float density=rings(r);
     float along=dot(ice,light);
@@ -51,61 +59,61 @@ const saturn = `
     vec3 colour=mix(vec3(.87,.75,.66),vec3(1.04,.91,.77),smoothstep(1.34,1.62,r));
     colour=mix(colour,vec3(.84,.80,.76),smoothstep(1.91,2.,r));
     colour*=1.-.92*umbra;
-    float ring=density*(z>0.?1.:1.-body);
-    float alpha=body+(1.-body)*ring;
-    gl_FragColor=vec4((gas*body*(1.-ring)+colour*ring)/max(alpha,.001),fade*alpha);
+    gl_FragColor=vec4(colour,fade*density);
   }`;
 
 const satellite = `
   void main(){
-    vec2 q=p*1.95;
-    float r=length(q);
-    float phase=dot(vec3(q,sqrt(max(0.,1.-r*r))),normalize(vec3(-.8,.4,.21)));
-    float ice=.8+.36*dust(q*.42);
-    vec3 col=vec3(.83,.91,1.)*ice*(.065+.94*sqrt(sat(phase)));
-    float jet=0.;
-    for(int k=0;k<4;k++){
-      float i=float(k);
-      float y=-q.y-.86;
-      jet+=bell((q.x+.52-i*.08-y*(i-2.)*.23)/(.023+.19*max(0.,y)))*exp(-max(0.,y)*3.)*step(0.,y);
-    }
-    float disc=1.-smoothstep(1.-fwidth(r),1.,r);
-    gl_FragColor=vec4(mix(vec3(.52,.77,1.),col,disc),fade*max(disc,jet*.91*param.x));
+    vec3 n=normalize(point);
+    float phase=dot(n,normalize(vec3(.81,.32,.56)));
+    float ice=.75+.41*dust(n.xy*.42)+.18*(dust(n.yz*3.)-.5);
+    vec3 col=vec3(.83,.91,1.)*ice*(.085+.94*sqrt(sat(phase)));
+    gl_FragColor=vec4(col,fade);
   }`;
 
-export function kingdom({ layer }: Stage) {
-  const globe = layer('saturn', 1070, -68, saturn);
-  const moons = Array.from({ length: 4 }, (_, i) => layer(i ? 'shepherd' : 'enceladus', 940 - i, -65, satellite));
-  return (time: number, aspect: number) => {
-    const fade = ease(time, 120, 122.8) * (1 - ease(time, 166, 170));
-    const approach = ease(time, 119, 144),
-      skim = ease(time, 134, 148) * (1 - ease(time, 151, 162));
-    const leave = ease(time, 161, 176),
-      crest = ease(time, 150, 161);
-    const narrow = Math.min(1, aspect);
-    const radius =
-      (0.105 + 0.72 * approach + 0.27 * skim + 0.09 * crest) * (0.26 + 0.74 * narrow + skim * 0.48 * (1 - narrow));
-    globe.place(
-      (0.45 - 0.85 * approach - 0.32 * skim + 0.68 * crest) * narrow,
-      0.33 - 0.14 * approach - 0.19 * skim + 0.1 * crest + 1.92 * leave,
-      radius * 2.39,
-      fade,
-    );
-    globe.param.set(
-      0.035 + 0.34 * ease(time, 122, 136) - 0.361 * skim + 0.084 * crest,
-      -0.29 + 0.26 * skim + 0.38 * crest,
-      0,
-      0,
-    );
-    moons.forEach((moon, i) => {
-      moon.param.x = i ? 0 : 1;
-      const enceladus = ease(time, 148, 164);
-      moon.place(
-        ([-1.42, -0.8, 1.12, 0.65][i] + (i ? 0.13 * approach : 0.49 * enceladus)) * narrow,
-        [-0.47, 0.56, 0.48, -0.35][i] + 0.16 * approach,
-        [0.037 + 0.154 * enceladus, 0.039, 0.023, 0.051][i],
-        fade,
-      );
-    });
+export function kingdom({ surface, quality }: Stage) {
+  const segments = quality === 'low' ? 96 : 160;
+  const globe = surface('saturn', new T.SphereGeometry(1, segments, segments / 2), -68, saturn);
+  const radius = 127;
+  globe.mesh.position.set(-145, -53, -1950);
+  globe.mesh.scale.setScalar(radius);
+  const pole = new T.Vector3(0.31, 0.91, 0.25).normalize();
+  // Compress along the polar axis, retaining the orientation of the bands.
+  const sphere = globe.mesh.geometry;
+  const pos = sphere.attributes.position,
+    v = new T.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    v.addScaledVector(pole, -0.068 * v.dot(pole));
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  const rings = surface('saturn-rings', new T.RingGeometry(1.16, 2.38, segments * 2), -66, sheet, {
+    centre: { value: globe.mesh.position },
+    radius: { value: radius },
+  });
+  rings.mesh.position.copy(globe.mesh.position);
+  rings.mesh.scale.setScalar(radius);
+  rings.mesh.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), pole);
+  rings.mesh.material.depthWrite = false;
+  rings.mesh.material.side = T.DoubleSide;
+  rings.mesh.material.forceSinglePass = true;
+
+  const moons = [
+    [135, 78, 1490, 16],
+    [-200, -130, 1610, 12],
+    [83, -40, 1820, 9],
+    [310, 96, 2260, 24],
+    [-390, 183, 2110, 19],
+  ].map(([x, y, d, r], i) => {
+    const moon = surface(i === 2 ? 'enceladus' : 'shepherd', new T.SphereGeometry(1, 48, 32), -69, satellite);
+    moon.mesh.position.set(x, y, -d);
+    moon.mesh.scale.setScalar(r);
+    return moon;
+  });
+  return (time: number) => {
+    const alpha = ease(time, 79, 81) * (1 - ease(time, 149, 151));
+    globe.fade(alpha);
+    rings.fade(alpha);
+    for (const moon of moons) moon.fade(alpha);
   };
 }

@@ -4,7 +4,7 @@ Choose **Road** from the **World** menu for a **Road race** (one lap, about 1.94
 
 **Above the Wachau** is the Valley flight. Clear all 27 rings and balloons by the castle exit to earn the climb through the clouds. **The Way Home** appears briefly over the valley as the clouds clear. A blue ring is worth 200 points, a gold ring 100 and a balloon 250. Your average power does not determine the ending. The last part of the five-minute ride is a glide past Silberfall to St. Leonhard am Spiegelsee. The score and diary close at five minutes. Riders who missed a target follow the lakeshore. The unlimited Scenic ride continues round the lake and back, with optional side balloons. See the [interactive gallery](docs/amber/gallery.html) and [studio journal](docs/amber/journal.md).
 
-Choose **Starlight Reach** to leave Earth above Europe, cross the lunar surface and asteroid belt, pass through Saturn's rings and fly among newborn stars and galaxies. The five-minute **Beacon challenge** has ten 30-second legs. Average your calibrated power or cadence goal over any seven to unlock the flight home. Each leg at goal or higher earns 100 points. The countdown and scoring stop before the ending. **Scenic ride** loops the journey indefinitely. The bicycle keeps its twin rear thrusters, calibrated lift and steering. See the [flight gallery and review notes](docs/starlight-reach/README.md).
+Choose **Starlight Reach** to leave Earth at sunrise, skim the Moon, fly above Saturn's rings and approach a black hole beyond the galaxies. The five-minute **Pace challenge** has ten 30-second legs. Average your calibrated power or cadence goal over any seven to unlock the flight home. Each leg at goal or higher earns 100 points. The countdown and scoring stop before the ending. **Scenic ride** loops the journey indefinitely. See the [flight gallery and review notes](docs/starlight-reach/README.md).
 
 An original pedal-powered flying-bicycle experiment for a Yesoul GM1 Plus, iPhone running Bluefy, and a 21.5-inch mirrored display. React + TypeScript + Vite. **Yesoul hardware, Bluefy, tilt and cable/display compatibility are unverified.** This repository contains software validation, not a hardware compatibility claim. No Namco assets or proprietary Yesoul protocol are included.
 
@@ -117,7 +117,7 @@ Parser references: [Bluetooth SIG GATT Specification Supplement](https://btprods
 
 Reference power now means approximately **level flight** with neutral pitch at normal flying speed: 50 W by default, with gain 1. Reducing to around 45 W gives a gentle descent and increasing to around 55 W gives a climb. Lift reacts to effort directly instead of waiting for forward speed to decay. Effort smoothing is roughly 0.1-0.17 seconds, followed by damped vertical acceleration; the regression test verifies a climb reverses into descent within one second when input changes from 50 W to 40 W. That timing begins when fresh bike data reports the change: radio/notification latency and the existing three-second stale-data timeout still apply. Zero cadence or disconnect removes effort and produces a prompt but speed-limited descent; forward momentum remains continuous. This is an arcade workout mapping, not a literal aerodynamic simulation.
 
-In Starlight Reach, a pair of small solar-powered beacons marks the end of each leg. **Leg / goal** shows the average for just that leg. Steering, altitude and thrust gain have no effect on the score. The simulated bike starts at 45 W and 80 RPM. Set its power to 50 W for a steady ride at the default goal.
+In Starlight Reach, the bicycle cruises forward with twin thrusters. Changes in effort affect forward progress without changing altitude. The pace checks are invisible. **Leg / goal** shows the average for just that leg. Steering, altitude and thrust gain have no effect on the score. The simulated bike starts at 45 W and 80 RPM. Set its power to 50 W for a steady ride at the default goal.
 
 ### Scoring feedback and optional sound
 
@@ -321,7 +321,7 @@ Validation: 130 tests, production build, deployment dry run and diff check pass.
 
 ### Cinematic Space, Sputnik and livelier birds
 
-**Historical release notes.** [Starlight Reach](docs/starlight-reach/README.md) supersedes the earlier Space renderer and geometry counts below. The new ride uses WebGL and retains Sputnik.
+**Historical release notes.** [Starlight Reach](docs/starlight-reach/README.md) supersedes the earlier Space renderer and geometry counts below. The current ride uses WebGL and a fixed flight path.
 
 Space now supports Cinematic WebGPU: smoothly shaded original procedural planetary surfaces (ocean/land/ice and gas bands), native surface detail and restrained rim atmospheres, banded planetary rings with a dark division, relief-cratered moons, smoother asteroids, denser warm-core spiral galaxies and a richer starfield. A detailed articulated cyclist and spoked bicycle retain the rear rocket thrusters. Space keeps its dark background and uses bounded soft bloom without daylight sky, light veils or shadow-map passes. Standard retains the original Space scenery and lighting. No external textures or audio are added.
 

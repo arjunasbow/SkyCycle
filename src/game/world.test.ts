@@ -26,25 +26,25 @@ it('builds a road pack without flight targets and shows the timed finish only ne
   race.elapsed = 300; world.updateRace!(race, true); expect(finish.position.z).toBe(110);
   world.dispose(); expect(world.scene.children).toHaveLength(0);
 });
-it('keeps space free of collision targets, with bounded scenery, a timed comet and orbital beacons', () => {
+it('has an unobstructed space route with a lunar globe and a continuous ring plane', () => {
   const space = createWorld('low', 'space');
   expect(space.targets).toHaveLength(0);
-  expect(space.scene.background).toEqual(new THREE.Color(0x02030a));
-  expect(space.scene.getObjectByName('starfield')).toBeInstanceOf(THREE.Points);
-  expect(space.scene.getObjectByName('background-asteroids')).toBeInstanceOf(THREE.InstancedMesh);
-  expect(space.scene.getObjectByName('navigation-light')).toBeDefined();
+  const get=(name:string)=>space.scene.getObjectByName(name);
+  for(const name of ['background-asteroids','navigation-light','orbital-beacon','sputnik-companion','ring-ice','tranquillity-basin']) expect(get(name)).toBeUndefined();
+  expect(get('starfield')).toBeInstanceOf(THREE.Points);
+  expect((get('lunar-approach') as THREE.Mesh).geometry).toBeInstanceOf(THREE.SphereGeometry);
+  expect((get('saturn-rings') as THREE.Mesh).geometry).toBeInstanceOf(THREE.RingGeometry);
+  expect(get('saturn-rings')!.position).toEqual(get('saturn')!.position);
   const camera=new THREE.PerspectiveCamera(60,16/9,.3,1700);
-  const children=space.scene.children.length;
   const show=(time:number)=>space.spaceView!(camera,space.bike,time,0,false,false);
-  const comet=space.scene.getObjectByName('passing-comet')!;
-  show(5); expect(comet.visible).toBe(false);
-  show(106); expect(comet.visible).toBe(true);
-  const x=comet.position.x;
-  show(110); expect(comet.position.x).toBeLessThan(x);
-  show(148); expect(comet.visible).toBe(false);
-  expect(space.scene.getObjectByName('ring-ice')!.visible).toBe(true);
-  show(212); expect(space.scene.getObjectByName('binary')!.visible).toBe(true);
-  show(250); expect(space.scene.getObjectByName('spiral-galaxy')!.visible).toBe(true);
-  expect(space.scene.children).toHaveLength(children);
+  show(63); expect(get('lunar-approach')!.visible).toBe(true);
+  show(85); expect(get('lunar-approach')!.visible).toBe(false);
+  for(let t=85;t<=145;t++){
+    show(t);
+    expect(get('saturn-rings')!.visible).toBe(true);
+  }
+  show(165); expect(get('binary')!.visible).toBe(true);
+  show(200); expect(get('spiral-galaxy')!.visible).toBe(true);
+  show(245); expect(get('einstein-ring')!.visible).toBe(true);
   space.dispose(); expect(space.scene.children).toHaveLength(0);
 });

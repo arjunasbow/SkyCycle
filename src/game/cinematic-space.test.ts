@@ -1,12 +1,14 @@
 import { expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { createWorld, type Quality } from './world';
-import { initialValleyCompanion } from './valley-companion';
-import { DEFAULT_CALIBRATION } from './flight';
+import { DEFAULT_CALIBRATION, initialFlight } from './flight';
 import { PaceChallenge } from './pace-challenge';
 import {
   BEACON_COUNT,
-  stepSputnik,
+  stepOrbit,
+  travelTime,
+  distanceAt,
+  orbitPose,
   HOME_TARGETS,
   homecoming,
   locationAt,
@@ -43,9 +45,9 @@ it.each<Quality>(['low', 'medium', 'high'])(
     const spies = [...geometry, ...materials, ...instances, ...textures].map((resource) =>
       vi.spyOn(resource, 'dispose'),
     );
-    const state = initialValleyCompanion();
+    const flight = initialFlight();
     for (let i = 0; i < 330; i++) {
-      world.updateSpace!(i, state, false);
+      orbitPose(camera, world.bike, flight, i, 0);
       world.update(i, 1, 1 / 60, 80);
       world.spaceView!(camera, world.bike, i, 0, false, false);
     }
@@ -79,35 +81,24 @@ it('scores ten independent legs, including the last tick, with no aiming or surp
   expect(challenge.score).toBe(700);
 });
 
-it('anchors the paired lights to the chase camera and keeps scenic rides clear', () => {
+it('uses only three crossings, with a quiet alternative at each one', () => {
   const world = createWorld('low', 'space');
   const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.3, 1700);
-  const stations = world.scene.getObjectsByProperty('name', 'orbital-beacon');
-  expect(stations).toHaveLength(2);
-  const show = (time: number, quiet = false, arcade = true) => {
-    world.spaceView!(camera, world.bike, time, 0, false, quiet, arcade);
-    camera.updateMatrixWorld();
-    return stations.map((o) => o.getWorldPosition(new THREE.Vector3()).project(camera).x);
-  };
-  const bearings = show(27);
-  expect(bearings[0]).toBeCloseTo(-bearings[1]);
-  camera.position.set(45, 200, -2200);
-  camera.rotation.set(0.25, 1, 0.2);
-  expect(show(27)[0]).toBeCloseTo(bearings[0]);
-  expect(show(29)[1]).toBeGreaterThan(bearings[1]);
-  show(29, false, false);
-  expect(stations.every((o) => !o.visible)).toBe(true);
   const jump = world.scene.getObjectByName('hyperspace')!;
-  for (const t of [80, 120, 170, 230]) {
-    show(t);
+  const show = (t: number, quiet = false) => world.spaceView!(camera, world.bike, t, 0, false, quiet);
+  for (const time of [80, 150, 230]) {
+    show(time);
     expect(jump.visible).toBe(true);
-    show(t, true);
+    show(time, true);
     expect(jump.visible).toBe(false);
-    show(t + 3);
+    expect(world.scene.getObjectByName('interstellar-dusk')!.visible).toBe(true);
+    show(time + 5);
     expect(jump.visible).toBe(false);
   }
-  show(45);
-  expect(jump.visible).toBe(false);
+  for (const time of [45, 120, 170, 300]) {
+    show(time);
+    expect(jump.visible).toBe(false);
+  }
   world.dispose();
 });
 
@@ -116,17 +107,16 @@ it('runs both endings after scoring closes and restores orbit for replay and unl
   const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.3, 1700);
   const visible = (name: string) => world.scene.getObjectByName(name)!.visible;
   const show = (elapsed: number, post = 0, earned = false) => {
-    world.bike.position.set(0, 45, 110);
+    orbitPose(camera, world.bike, initialFlight(), elapsed, post);
     world.update(elapsed, 1, 1 / 60, 80);
     world.spaceView!(camera, world.bike, elapsed, post, earned, false);
   };
   for (const [t, name] of [
     [0, 'Earth'],
     [45, 'Luna'],
-    [80, 'The Asteroid Belt'],
-    [120, 'Saturn'],
-    [170, 'The Stellar Nursery'],
-    [230, 'The Cosmic Ocean'],
+    [85, 'Saturn'],
+    [155, 'The Cosmic Ocean'],
+    [235, 'The Einstein Ring'],
   ] as const) {
     expect(locationAt(t)).toEqual({ title: name, subtitle: expect.any(String), age: 0 });
   }
@@ -138,9 +128,8 @@ it('runs both endings after scoring closes and restores orbit for replay and unl
   show(300, 0.001, false);
   expect(lens.position.distanceTo(finish)).toBeLessThan(0.001);
   show(300, spaceHold(0));
-  expect(visible('last-spiral') && visible('einstein-ring')).toBe(true);
+  expect(visible('last-spiral') && visible('distant-lens')).toBe(true);
   expect(visible('blue-marble')).toBe(false);
-  expect(!visible('orbital-beacon')).toBe(true);
   show(300, 4.6, true);
   expect(world.bike.visible || visible('pale-blue-dot') || visible('einstein-ring')).toBe(false);
   show(300, 7, true);
@@ -151,58 +140,56 @@ it('runs both endings after scoring closes and restores orbit for replay and unl
   for (const t of [0, SCENIC_LOOP, SCENIC_LOOP * 3]) {
     show(t);
     expect(world.bike.visible && visible('orbital-observatory')).toBe(true);
-    expect(visible('orbital-beacon')).toBe(false);
   }
   world.dispose();
 });
 
-it('earns Sputnik after 30 seconds of pedalling, loses it when coasting and resets the wait', () => {
-  const world = createWorld('low', 'space'),
-    state = initialValleyCompanion(),
-    satellite = world.scene.getObjectByName('sputnik-companion')!;
-  for (let i = 0; i < 1799; i++) stepSputnik(state, true);
-  world.updateSpace!(29.9, state, false);
-  expect(satellite.visible).toBe(false);
-  stepSputnik(state, true);
-  world.updateSpace!(30, state, false);
-  expect(satellite.visible).toBe(true);
-  for (let i = 1; i < 150; i++) world.updateSpace!(30 + i / 60, state, false);
-  const paused = satellite.position.clone(),
-    rotation = satellite.quaternion.clone();
-  world.updateSpace!(32.483333333333334, state, false);
-  expect(satellite.position.distanceTo(paused)).toBeLessThan(1e-8);
-  expect(satellite.quaternion.angleTo(rotation)).toBeLessThan(1e-6);
-  stepSputnik(state, false);
-  for (let i = 0; i < 70; i++) world.updateSpace!(33 + i / 60, state, false);
-  expect(satellite.visible).toBe(false);
-  for (let i = 0; i < 1799; i++) stepSputnik(state, true);
-  world.updateSpace!(63, state, false);
-  expect(satellite.visible).toBe(false);
-  stepSputnik(state, true);
-  world.updateSpace!(64, state, true);
-  expect(satellite.visible).toBe(true);
-  const quiet = satellite.position.clone();
-  world.updateSpace!(84, state, true);
-  expect(satellite.position).toEqual(quiet);
-  world.resetSpace!();
-  expect(satellite.visible).toBe(false);
-  world.dispose();
-});
-
-it('keeps the path to the bike clear above the basin and under both arches', () => {
-  const world = createWorld('medium', 'space');
-  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.3, 1700);
-  const terrain = world.scene.getObjectByName('tranquillity-basin')!;
-  const belt = world.scene.getObjectByName('background-asteroids')!.parent!;
-  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(), 0, 34);
-  for (let t = 51; t < 122; t += 0.5) {
-    world.spaceView!(camera, world.bike, t, 0, false, false);
-    const group = t < 80 ? terrain : belt;
-    group.updateWorldMatrix(true, true);
-    for (const x of [-0.11, 0, 0.11]) {
-      ray.ray.direction.set(x, -0.25, -1).normalize();
-      expect(ray.intersectObject(group, true).length, 'obstruction at ' + t).toBe(0);
+it('keeps forward motion and a level bike through coasting, surges and jump boundaries', () => {
+  for (const cadence of [0, 0.9, 1, 1.5, -1]) {
+    const f = initialFlight();
+    let previous = 0;
+    for (let i = 1; i <= 18000; i++) {
+      const effort = cadence < 0 ? (i % 600 < 300 ? 0 : 1.5) : cadence;
+      stepOrbit(f, { steer: 0, pitch: 0 }, effort, true);
+      f.elapsed = i / 60;
+      const t = travelTime(f);
+      const distance = distanceAt(t);
+      if (distance <= previous || distance - previous > 0.8) throw new Error('Discontinuous flight at ' + t);
+      previous = distance;
+      if ([80, 150, 230, 300].includes(f.elapsed)) expect(t).toBe(f.elapsed);
     }
+    expect(f.y).toBe(45);
+    expect(f.x).toBe(0);
+    expect(f.heading).toBe(0);
   }
+});
+
+it('flies through a fixed scene and allows effort and steering to change the view', () => {
+  const world = createWorld('low', 'space');
+  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.3, 1700);
+  const fixed = ['lunar-approach', 'saturn', 'saturn-rings', 'spiral-galaxy', 'einstein-ring'].map(
+    (name) => world.scene.getObjectByName(name)!,
+  );
+  const f = initialFlight();
+  const pose = (t: number) => {
+    orbitPose(camera, world.bike, f, t, 0);
+    world.spaceView!(camera, world.bike, t, 0, false, false);
+    world.scene.updateMatrixWorld();
+    camera.updateMatrixWorld();
+    return fixed.map((o) => o.matrixWorld.clone());
+  };
+  const initial = pose(0);
+  for (const t of [29, 45, 65, 112, 137, 182, 214, 274, 299]) expect(pose(t)).toEqual(initial);
+  pose(45);
+  const alignment = fixed[0].position.clone().project(camera).x;
+  const slow = initialFlight();
+  for (let i = 0; i < 2700; i++) {
+    stepOrbit(f, { steer: 1, pitch: 0 }, 1.4, false);
+    stepOrbit(slow, { steer: 0, pitch: 0 }, 0.5, false);
+  }
+  expect(travelTime(f)).toBeGreaterThan(travelTime(slow));
+  expect(pose(45)).toEqual(initial);
+  expect(fixed[0].position.clone().project(camera).x).toBeLessThan(alignment);
+  expect(camera.rotation.z).toBe(0);
   world.dispose();
 });

@@ -1,16 +1,32 @@
+import * as T from 'three';
 import { ease, mix, type Stage } from './stage';
 
 const globe = `
   uniform sampler2D dayMap, nightMap;
+  uniform bool departure;
   void main(){
     vec2 q = p*1.12;
     float r=length(q), h=1.-r;
     float aa=max(.0006,fwidth(r));
     vec3 n=vec3(q,sqrt(max(0.,1.-r*r)));
+    if (departure) {
+      // Intersect the actual line of sight with Earth. Even outside the
+      // solid limb the closest ray distance gives us a thin atmosphere.
+      vec3 centre=vec3(0.,-257.,-271.)-cameraPosition;
+      vec3 dir=normalize(ray);
+      float along=dot(centre,dir);
+      vec3 closest=max(0.,along)*dir-centre;
+      float tangent=length(closest)-230.;
+      h=-tangent*.028;
+      aa=max(.0006,fwidth(h));
+      float front=along-sqrt(max(0.,-tangent*(460.+tangent)));
+      n=normalize(front*dir-centre);
+      q=vec2(n.x,n.y);
+    }
     vec3 v=n;
     v.yz=turn(-param.x)*v.yz;
     vec2 uv=vec2(atan(v.x,v.z)*.159155+.5+param.y,asin(clamp(v.y,-1.,1.))*.31831+.5);
-    vec3 sun=normalize(vec3(-.32,.81,param.z));
+    vec3 sun=normalize(departure?vec3(-.31,param.z,-1.):vec3(-.32,.81,param.z));
     float l=dot(n,sun);
     float dawn=smoothstep(-.13,.18,l);
     float lit=pow(max(0.,l),.45);
@@ -32,10 +48,10 @@ const globe = `
     float cap=smoothstep(.94,.995,uv.y);
     cloud=mix(cloud,.46,cap);
     veil*=1.-cap;
-    float shine=pow(sat(dot(n,normalize(sun+vec3(0.,0.,1.)))),38.)*sea;
+    float shine=pow(sat(dot(n,normalize(sun-normalize(ray)))),38.)*sea;
     vec3 daylight=mix(land+vec3(.63,.48,.34)*shine,vec3(1.,.992,.98),sat(veil+cloud*.98));
     daylight*=vec3(.32,.23,.17)+vec3(.83,.88,.96)*lit;
-    daylight+=vec3(.065,.19,.4)*pow(1.-n.z,1.45);
+    daylight+=vec3(.065,.19,.4)*pow(1.-sat(dot(n,-normalize(ray))),1.45);
     vec3 lights=texture2D(nightMap,uv).rgb;
     float towns=max(0.,lights.r-.12-lights.b*.24);
     vec3 night=vec3(.005,.017,.05)+land*.105+vec3(.04,.066,.12)*(cloud+veil)
@@ -49,15 +65,39 @@ const globe = `
 
 const luna = `
   uniform sampler2D albedo;
+  // Fine, stationary impact bowls below the resolution of the albedo map.
+  // Fade each octave before its raised rims become subpixel.
+  float relief(vec2 coords, vec2 sun) {
+    vec2 cell=floor(coords);
+    vec3 hash=fract(cell.xyx*vec3(.1031,.103,.0973));
+    hash+=dot(hash,hash.yzx+33.33);
+    vec3 h=fract((hash.xxy+hash.yzz)*hash.zyx);
+    float radius=.042+.229*h.z*h.z;
+    vec2 d=(fract(coords)-.5-.32*(h.xy-.5))/radius;
+    float r=length(d);
+    float slope=bell((r-.78)*5.)-.64*bell((r-1.11)*6.);
+    float pixel=length(fwidth(coords))/radius;
+    return (slope*dot(d,sun)-.16*bell(r*1.7))*(1.-smoothstep(.09,.54,pixel));
+  }
   void main(){
-    float r=length(p);
-    float a=1.-smoothstep(1.-fwidth(r),1.,r);
-    vec3 n=vec3(p,sqrt(max(0.,1.-r*r)));
-    vec2 uv=vec2(atan(n.x,n.z)*.159155+.50,asin(n.y)*.31831+.5);
+    vec3 n=normalize(point);
+    vec2 uv=vec2(atan(n.x,n.z)*.159155+.50,asin(clamp(n.y,-1.,1.))*.31831+.5);
     vec3 basalt=texture2D(albedo,uv).rgb;
-    float light=dot(n,normalize(vec3(-.79,.32,.49)));
-    vec3 col=(basalt*1.21+vec3(.04))*(.09+.96*sqrt(sat(light)));
-    gl_FragColor=vec4(col*vec3(1.,1.02,1.07),fade*a);
+    // The survey map contains real craters. Retain the same surface
+    // all the way to the limb and bring out the low-sun relief.
+    vec2 stepUV=vec2(.00049,.00098);
+    vec2 slope=vec2(texture2D(albedo,uv+vec2(stepUV.x,0.)).r,
+                    texture2D(albedo,uv+vec2(0.,stepUV.y)).r)-basalt.r;
+    vec3 east=normalize(vec3(n.z,0.,-n.x));
+    vec3 light=normalize(vec3(-.85,.33,.31));
+    vec3 terrain=normalize(n-1.6*(east*slope.x+cross(n,east)*slope.y));
+    float lit=dot(terrain,light);
+    float grainLight=(dust(uv*86.)-.5)*.12+(dust(uv*35.)-.5)*.16;
+    vec2 localSun=vec2(dot(east,light),dot(cross(n,east),light));
+    vec2 ground=uv*vec2(216.,128.)+.46*warp(uv*16.)+.09*warp(uv*86.);
+    float craters=.36*relief(ground,localSun)+.24*relief(ground*2.39,localSun);
+    vec3 col=(basalt*1.09+vec3(.035+grainLight))*(.065+.98*sqrt(sat(lit)))*(1.+craters);
+    gl_FragColor=vec4(col*vec3(1.,1.02,1.07),fade);
   }`;
 
 export const starLight = `
@@ -69,20 +109,28 @@ export const starLight = `
     gl_FragColor=vec4(col,fade*(1.-smoothstep(.65,1.,r)));
   }`;
 
-export function earthAndMoon({ layer, atlas }: Stage) {
+export function earthAndMoon({ layer, atlas, surface, quality }: Stage) {
+  const departure = { value: true };
   const earth = layer('blue-marble', 1170, -76, globe, false, {
+    departure,
     dayMap: { value: atlas('day') },
     nightMap: { value: atlas('night') },
   });
-  const moon = layer('lunar-approach', 1190, -78, luna, false, { albedo: { value: atlas('moon') } });
+  const resolution = quality === 'low' ? 80 : 144;
+  const moon = surface('lunar-approach', new T.SphereGeometry(1, resolution, resolution / 2), -78, luna, {
+    albedo: { value: atlas('moon') },
+  });
+  moon.mesh.position.set(58, 42, -820);
+  moon.mesh.scale.setScalar(66);
   const sun = layer('first-light', 1130, -74, starLight, true);
   sun.param.set(1, 0.54, 0.19, 0);
   const dot = layer('pale-blue-dot', 1100, -72, starLight, true);
   dot.param.set(0.06, 0.48, 1, 0);
   return (time: number, aspect: number, home: boolean) => {
     const narrow = Math.min(1, aspect);
-    const rise = ease(time, 56, 70),
-      depart = ease(time, 20, 45);
+    departure.value = !home;
+    sun.mesh.renderOrder = home ? -74 : -79;
+    moon.fade(ease(time, -5, 0) * (1 - ease(time, 76, 80)));
     const returnTime = time - 300;
     if (home) {
       const size = 0.004 + Math.min(0.63, aspect * 0.87) * ease(returnTime, 7, 18) ** 2;
@@ -97,42 +145,13 @@ export function earthAndMoon({ layer, atlas }: Stage) {
         0.89,
         ease(returnTime, 14, 17) * (1 - 0.15 * ease(returnTime, 18, 22)),
       );
-    } else if (time < 47) {
-      const climb = ease(time, 2, 34),
-        flare = ease(time, 6, 14) * (1 - ease(time, 18, 29));
-      const size = 2.65 - 1.6 * depart;
-      const top = 0.24 - 0.16 * climb - 1.43 * depart;
-      earth.place(0, top - size, size * 1.12, ease(time, -5, 0) * (1 - ease(time, 39, 45)));
-      earth.param.set(-0.19 + 0.45 * climb, 0.042 + 0.024 * climb, -3.6 + 4.25 * climb, flare);
-      sun.place(
-        -0.58 * narrow,
-        top - 0.24 + 0.58 * ease(time, 3, 24) + depart * 3,
-        1.15,
-        ease(time, 7, 13) * (1 - ease(time, 24, 36)),
-      );
-      dot.mesh.visible = false;
     } else {
-      const lift = ease(time, 70, 83);
-      earth.place(
-        -0.45 * narrow,
-        0.67 * rise - 0.25 + lift * 1.12,
-        (0.246 - 0.14 * lift) * 1.12,
-        ease(time, 56, 61) * (1 - ease(time, 74, 82)),
-      );
-      earth.param.set(0.46, 0.045, 0.58, 0);
-      sun.mesh.visible = dot.mesh.visible = false;
+      const climb = ease(time, 4, 33);
+      const flare = ease(time, 6, 15) * (1 - ease(time, 21, 33));
+      earth.place(0, 0, aspect + 0.52, ease(time, -5, 0) * (1 - ease(time, 42, 45)), 1.42);
+      earth.param.set(-0.22, 0.042, -0.13 + 1.38 * climb, flare);
+      sun.place(-0.39 * narrow, -0.217, 1.14, ease(time, 5, 14) * (1 - ease(time, 24, 39)));
+      dot.mesh.visible = false;
     }
-    const a = ease(time, 25, 48),
-      zoom = ease(time, 43, 56);
-    // Flatten the limb into the approaching ridge. The globe slips behind
-    // opaque highlands before we retire it, keeping a single horizon.
-    const radius = 0.048 + 0.34 * a + 2.55 * zoom + 5.2 * ease(time, 49, 56);
-    const top = 0.608 + 0.03 * a - 0.23 * zoom - 0.81 * ease(time, 48, 56);
-    moon.place(
-      (0.75 - 0.69 * a) * narrow,
-      top - radius,
-      radius,
-      ease(time, -5, 0) * (1 - ease(time, 55, 56)),
-    );
   };
 }

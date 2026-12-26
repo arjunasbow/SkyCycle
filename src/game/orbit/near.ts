@@ -2,10 +2,10 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ease, seed, type Stage } from './stage';
 
-export function observatory({ root }: Stage) {
+export function observatory({ fixed }: Stage) {
   const dock = new T.Group();
   dock.name = 'orbital-observatory';
-  root.add(dock);
+  fixed.add(dock);
   const metal = new T.MeshStandardMaterial({ color: 0xcad4d7, metalness: 0.4, roughness: 0.36 });
   const titanium = new T.MeshStandardMaterial({ color: 0x536279, metalness: 0.61, roughness: 0.38 });
   const gold = new T.MeshStandardMaterial({ color: 0xe6a051, metalness: 0.52 });
@@ -90,78 +90,52 @@ export function observatory({ root }: Stage) {
     for (const m of batches.keys()) m.opacity = ease(time, -3, 0);
     // Put the gantry farther ahead on portrait screens.
     const extra = 35 * (1 - Math.min(1, aspect));
-    dock.position.z = time * 3 + time * time * 0.24 - extra * (1 - ease(time, 0, 9));
+    dock.position.z = -extra;
   };
 }
 
-export function iceField({ root, quality }: Stage) {
-  const rand = seed(78);
-  const count = quality === 'low' ? 1000 : quality === 'medium' ? 2100 : 3600;
-  const ice = new T.InstancedMesh(
-    new T.DodecahedronGeometry(1, 0),
-    new T.MeshStandardMaterial({
-      roughness: 0.18,
-      flatShading: true,
-      metalness: 0.23,
-      transparent: true,
-    }),
-    count,
-  );
-  ice.name = 'ring-ice';
-  ice.renderOrder = -39;
-  const dummy = new T.Object3D(),
-    tint = new T.Color();
+// A sparse volume of fixed lights. The central corridor stays open.
+// Near lights move out towards the edges, distant constellations barely move.
+export function motes({ fixed, quality }: Stage) {
+  const pos: number[] = [],
+    colour: number[] = [];
+  const rand = seed(416);
+  const count = quality === 'low' ? 1500 : 2900;
   for (let i = 0; i < count; i++) {
-    const side = rand() < 0.5 ? 1 : -1;
-    const lane = i % 3;
-    const x = side * (8 + lane * 49 + rand() ** 1.5 * 41);
-    const z = rand() * 640;
-    const y = (rand() - 0.5) * (i % 9 ? 6 : 54) + Math.sin(z * 0.038) * 1.3;
-    const size = 0.13 + rand() ** 6 * (lane ? 3.7 : 1.75);
-    dummy.rotation.set(rand() * 6, rand() * 6, rand() * 6);
-    dummy.scale.set(size, size * (0.31 + rand() * 0.53), size * 1.27);
-    dummy.position.set(x, y, -z);
-    dummy.updateMatrix();
-    ice.setMatrixAt(i, dummy.matrix);
-    ice.setColorAt(i, tint.setHex(i % 3 ? 0xd3ecff : 0xffefd7).multiplyScalar(0.45 + rand()));
-  }
-  root.add(ice);
-  const points = new Float32Array(count * 12);
-  for (let i = 0; i < points.length; i += 3) {
-    points[i] = (i % 2 ? 1 : -1) * (6 + rand() * 490);
-    points[i + 1] = (rand() - 0.5) * 8;
-    points[i + 2] = -rand() * 930;
+    const a = rand() * Math.PI * 2;
+    const r = 31 + rand() ** 1.35 * 405;
+    pos.push(r * Math.cos(a), r * Math.sin(a), -rand() * 5100);
+    colour.push(rand(), rand() ** 3);
   }
   const geo = new T.BufferGeometry();
-  geo.setAttribute('position', new T.BufferAttribute(points, 3));
-  const dust = new T.Points(
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('lum', new T.Float32BufferAttribute(colour, 2));
+  const strength = { value: 1 };
+  const lights = new T.Points(
     geo,
     new T.ShaderMaterial({
-      uniforms: { fade: { value: 0 } },
       transparent: true,
+      blending: T.AdditiveBlending,
       depthWrite: false,
-      vertexShader: `varying float light;
-      void main(){
-        vec4 v=modelViewMatrix*vec4(position,1.);
-        gl_Position=projectionMatrix*v;
-        light=smoothstep(12.,60.,-v.z);
-        gl_PointSize=clamp(280./max(10.,-v.z),1.,4.);
-      }`,
-      fragmentShader: `varying float light;uniform float fade;
-      void main(){
-        vec2 v=gl_PointCoord-.5;
-        gl_FragColor=vec4(1.,.96,.89,light*fade*exp(-dot(v,v)*11.));
-      }`,
+      uniforms: { strength },
+      vertexShader: `attribute vec2 lum;varying vec3 tint;uniform float strength;
+    void main(){
+      vec4 v=modelViewMatrix*vec4(position,1.);
+      gl_Position=projectionMatrix*v;
+      float z=-v.z;
+      gl_PointSize=1.1+lum.y*clamp(510./max(1.,z),.8,3.5);
+      tint=mix(vec3(.44,.67,1.),vec3(1.,.85,.64),lum.x)
+        *(.16+.71*lum.y)*strength*smoothstep(18.,76.,z)*(1.-smoothstep(380.,910.,z));
+    }`,
+      fragmentShader: `varying vec3 tint;
+    void main(){vec2 v=gl_PointCoord-.5;gl_FragColor=vec4(tint,exp(-dot(v,v)*19.));}`,
     }),
   );
-  dust.renderOrder = -40;
-  ice.add(dust);
-  return (time: number) => {
-    const fade = ease(time, 137, 145) * (1 - ease(time, 153, 161));
-    ice.visible = fade > 0.001;
-    ice.material.opacity = fade;
-    dust.material.uniforms.fade.value = fade * 0.78;
-    ice.rotation.z = -0.16 + 0.2 * ease(time, 139, 160);
-    ice.position.set(0, -65 * (1 - ease(time, 137, 148)) - 0.9 - 98 * ease(time, 151, 161), (time - 139) * 31);
+  lights.name = 'depth-stars';
+  lights.renderOrder = -46;
+  fixed.add(lights);
+  return (time: number, quiet: boolean) => {
+    lights.visible = !quiet && time >= 0 && time < 300;
+    strength.value = ease(time, 10, 26) * (1 - ease(time, 277, 300));
   };
 }

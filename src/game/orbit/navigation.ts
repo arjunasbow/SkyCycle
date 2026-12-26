@@ -1,83 +1,5 @@
 import * as T from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CHECKPOINT_SECONDS } from '../pace-challenge';
 import { ease, seed, type Stage } from './stage';
-import { starLight } from './earth';
-
-// Two matching halves of a timing station. The lamps approach on fixed
-// bearings in the chase rig, independent of heading and altitude corrections.
-export function navigation({ root, layer }: Stage) {
-  const parts: T.BufferGeometry[] = [];
-  const enamel = 0xfff6df,
-    brass = 0xf6a440,
-    graphite = 0x263344,
-    panel = 0x254476,
-    signal = 0x65efff;
-  function part(geometry: T.BufferGeometry, colour: number, x: number, y: number, z = 0) {
-    geometry.translate(x, y, z);
-    const c = new T.Color(colour);
-    const colours = new Float32Array(geometry.attributes.position.count * 3);
-    for (let i = 0; i < colours.length; i += 3) c.toArray(colours, i);
-    geometry.setAttribute('color', new T.BufferAttribute(colours, 3));
-    parts.push(geometry);
-  }
-  function hull(top: number, bottom: number, height: number, y: number, colour: number) {
-    part(new T.CylinderGeometry(top, bottom, height, 16), colour, 0, y);
-  }
-  hull(0.2, 0.2, 0.44, 0, graphite);
-  hull(0.23, 0.23, 0.47, 0, signal);
-  for (const sign of [-1, 1]) {
-    hull(0.39, 0.39, 0.09, sign * 0.25, brass);
-    hull(0.34, 0.34, 0.1, sign * 0.34, graphite);
-    hull(sign > 0 ? 0.19 : 0.35, sign > 0 ? 0.35 : 0.19, 0.33, sign * 0.54, enamel);
-    hull(0.17, 0.17, 0.1, sign * 0.75, brass);
-    hull(0.024, 0.024, 0.6, sign * 1.03, enamel);
-    part(new T.SphereGeometry(0.055, 8, 6), signal, 0, sign * 1.35);
-    // Folding photovoltaic wings, edged with gold foil.
-    part(new T.BoxGeometry(0.64, 0.066, 0.07), brass, sign * 0.59, -0.34);
-    part(new T.BoxGeometry(0.37, 1.24, 0.09), graphite, sign * 0.86, -0.24);
-    for (let i = 0; i < 5; i++) part(new T.BoxGeometry(0.31, 0.202, 0.096), panel, sign * 0.86, -0.7 + i * 0.23);
-    for (const edge of [-1, 1])
-      part(new T.BoxGeometry(0.38, 0.045, 0.104), brass, sign * 0.86, -0.24 + edge * 0.61);
-  }
-  const geo = mergeGeometries(parts)!;
-  parts.forEach((p) => p.dispose());
-  const material = new T.MeshStandardMaterial({
-    vertexColors: true,
-    metalness: 0.37,
-    roughness: 0.43,
-    transparent: true,
-    depthWrite: false,
-    forceSinglePass: true,
-  });
-  const stations = [-1, 1].map((side) => {
-    const body = new T.Mesh(geo, material);
-    body.name = 'orbital-beacon';
-    body.renderOrder = -6;
-    root.add(body);
-    const lamp = layer('navigation-light', 30, -5, starLight, true);
-    lamp.param.set(0.06, 0.61, 1, 0);
-    return { body, lamp, side };
-  });
-  return (time: number, aspect: number, active: boolean) => {
-    const remaining = CHECKPOINT_SECONDS - (time % CHECKPOINT_SECONDS);
-    const alpha = active ? (1 - ease(remaining, 7, 10)) * ease(remaining, 0, 0.32) : 0;
-    const depth = 32 + remaining * 17;
-    const scale = 32 / depth;
-    material.opacity = alpha;
-    for (const { body, lamp, side } of stations) {
-      body.visible = lamp.mesh.visible = alpha > 0.001;
-      if (!body.visible) continue;
-      const x = side * scale * aspect * 0.95,
-        y = -0.32 - 0.09 * scale;
-      const size = Math.min(1, aspect * 1.35);
-      body.position.set((x * depth) / Math.sqrt(3), (y * depth) / Math.sqrt(3), -depth);
-      body.scale.setScalar(3 * size);
-      body.rotation.set(0.09, -side * 0.22, side * 0.09);
-      lamp.place(x, y, 0.49 * scale * size, alpha);
-    }
-  };
-}
 
 // A single batch of tapered, perspective stellar trails.
 // The quiet setting keeps just the short dip into a dark, blue sky.
@@ -92,7 +14,7 @@ export function crossings({ root, layer, quality }: Stage) {
       float r=length(q);
       float halo=exp(-r*3.4);
       vec3 ink=vec3(.004,.009,.029)+vec3(.10,.24,.46)*halo;
-      gl_FragColor=vec4(ink,fade*.99);
+      gl_FragColor=vec4(ink,fade);
     }`,
   );
   const rand = seed(748);
@@ -144,13 +66,13 @@ export function crossings({ root, layer, quality }: Stage) {
   rays.renderOrder = -9;
   root.add(rays);
   return (time: number, aspect: number, quiet: boolean) => {
-    const centre = time < 100 ? 80 : time < 145 ? 120 : time < 200 ? 170 : 230;
+    const centre = time < 115 ? 80 : time < 190 ? 150 : 230;
     const d = Math.abs(time - centre);
-    const intensity = 1 - ease(d, 0.24, 2.85);
+    const intensity = 1 - ease(d, 1, 5);
     sky.param.x = aspect;
-    sky.place(0, 0, aspect, intensity, 1);
+    sky.place(0, 0, aspect + 0.45, intensity, 1.35);
     rays.visible = !quiet && intensity > 0.001;
     strength.value = intensity;
-    progress.value = 1.6 * ease(time - centre, -2.85, 2.85);
+    progress.value = 2.5 * ease(time - centre, -5, 5);
   };
 }

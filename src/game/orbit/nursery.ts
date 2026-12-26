@@ -68,51 +68,41 @@ export function nursery(stage: Stage) {
     star.param.set(cold ? 0.24 : 1, cold ? 0.58 : 0.42, cold ? 1 : 0.11, 0);
     return [rand() * 2.9 - 1.45, rand() * 1.34 - 0.67, 0.09 + rand() ** 3 * 0.25];
   });
-  return (time: number, aspect: number) => {
-    const fade = ease(time, 170, 176) * (1 - ease(time, 225, 230));
-    const transit = ease(time, 166, 235);
-    const binary = ease(time, 195, 212) * (1 - ease(time, 219, 229));
-    const narrow = Math.min(1, aspect);
-    clouds.forEach((cloud, i) => {
-      cloud.mesh.rotation.z = [0.42, -0.75, -0.16][i];
-      cloud.param.set(2.4 * i, (i - 1) * 0.34, 0, 0);
-      cloud.place(
-        [-0.24, 0.84, -1.23][i] + (i - 1) * transit * 0.87,
-        [0.25, 0.17, -0.37][i] + (transit - 0.5) * 0.51,
-        [2.6, 1.81, 1.63][i] + transit * 0.74,
-        fade * (i ? 0.86 : 0.81) * (1 - 0.49 * binary),
-        1.46 + transit * 0.47,
-      );
-    });
-    stars.forEach((star, i) => {
-      if (i < 2) {
-        const s = i ? 1 : -1;
-        star.place(
-          s * (0.19 + 0.23 * binary) * narrow,
-          0.28 + s * (time - 210) * 0.014,
-          (0.29 + binary * 1.23) * (i ? 0.71 : 1),
-          fade * binary * 1.34,
-        );
-      } else {
-        const [x, y, size] = clusters[i];
-        star.place(x * (0.72 + transit * 0.62), y + 0.16 * transit, size, fade);
-      }
-    });
-    fingers.forEach((finger, i) => {
-      const side = i % 2 ? 1 : -1;
-      const front = i >= 2;
-      const u = ease(time, front ? 194 : 166, front ? 233 : 205);
-      finger.param.set(0.17 * i, 0.32 * i, i === 1 || i === 2 ? 1 : 0, 0);
-      finger.mesh.rotation.z = side * (front ? 2.21 : -0.46);
-      const alpha = fade * ease(u, 0, 0.14) * (1 - ease(u, 0.78, 1));
-      finger.place(
-        side * ((front ? 0.72 : 0.4) * narrow + u * u * 1.8),
-        (front ? 0.71 : -0.73) + (i % 2 ? 0.21 : -0.16),
-        0.69 + u * 1.28,
-        alpha,
-        1.24 + u * 1.83,
-      );
-    });
+  // The dust formations have different depths, so the nearer column
+  // naturally slips past first. Nothing slides across the star field.
+  clouds.forEach((cloud, i) => {
+    const [x, y, z, r, h, angle] = [
+      [-90, 88, 2870, 1020, 680, 0.42],
+      [245, 105, 2630, 560, 470, -0.75],
+      [-220, -130, 2520, 470, 380, -0.16],
+    ][i];
+    cloud.mesh.rotation.z = angle;
+    cloud.param.set(2.4 * i, (i - 1) * 0.34, 0, 0);
+    cloud.anchor(x, y, z, r, h);
+  });
+  stars.forEach((star, i) => {
+    const [x, y, size] = clusters[i];
+    if (i < 2) star.anchor(i ? 120 : -124, i ? 48 : 96, 2670, i ? 170 : 220);
+    else star.anchor(x * 294, y * 280, 2440 + i * 39, size * 190);
+  });
+  fingers.forEach((finger, i) => {
+    const [x, y, z, r, h, angle] = [
+      [-155, -95, 2460, 118, 259, -0.37],
+      [219, -112, 2540, 165, 305, 0.27],
+      [-270, 179, 2700, 177, 352, -2.36],
+      [360, 196, 2810, 267, 416, 2.21],
+    ][i];
+    finger.param.set(0.17 * i, 0.32 * i, i === 1 || i === 2 ? 1 : 0, 0);
+    finger.mesh.rotation.z = angle;
+    finger.anchor(x, y, z, r, h);
+  });
+  const sheets = [...clouds, ...stars, ...fingers];
+  return (time: number, distance: number) => {
+    const alpha = ease(time, 149, 151) * (1 - ease(time, 204, 217));
+    for (const layer of sheets) {
+      const ahead = -layer.mesh.position.z - distance;
+      layer.fade(alpha * ease(ahead, 38, 172) * (layer.mesh.name === 'emission-nebula' ? 0.73 : 1));
+    }
   };
 }
 
@@ -159,8 +149,7 @@ export function heavens({ root, quality }: Stage) {
   sky.renderOrder = -100;
   root.add(sky);
   return (time: number, fade: number) => {
-    uniforms.shine.value =
-      (0.58 + 0.33 * ease(time, 25, 48) - 0.5 * ease(time, 49, 56) + 0.39 * ease(time, 70, 89)) * fade;
-    uniforms.clusters.value = ease(time, 164, 188) * (1 - ease(time, 221, 240)) * 0.85;
+    uniforms.shine.value = (0.58 + 0.32 * ease(time, 25, 48)) * fade;
+    uniforms.clusters.value = ease(time, 149, 166) * (1 - ease(time, 204, 230)) * 0.85;
   };
 }

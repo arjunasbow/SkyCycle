@@ -7,7 +7,6 @@ import type { FlowState, Scenery } from './kaleidoscope';
 import { BALLOON_OFFSET_Y, BALLOON_RADII, createCourse, type Target } from './flight';
 import { suit } from './orbit/craft';
 import { addSpaceScenery } from './space';
-import { addSputnik } from './sputnik';
 import { addRoadScenery } from './road';
 import { addEnhancedValley } from './enhanced-valley';
 import { addValleyWildlife } from './valley-wildlife';
@@ -28,7 +27,7 @@ export interface World {
   ready?: Promise<THREE.Texture[]>;
   spaceView?: ReturnType<typeof addSpaceScenery>['view'];
   updateEgypt?: (time: number, result: import('./egypt-challenge').EgyptResult | undefined, reduced: boolean, effort?: number) => void;
-  scene: THREE.Scene; bike: THREE.Group; propeller: THREE.Group; wheels: THREE.Mesh[]; targets: Target[]; targetObjects: THREE.Object3D[]; updateSpace?: (time: number, state: ValleyCompanionState, reduced: boolean) => void; resetSpace?: () => void; updateValley?: (time: number, state: ValleyCompanionState, reduced: boolean) => void; resetValley?: () => void; updateTunnel?: (time: number, flow: FlowState, reduced: boolean) => void; updateRace?: (race: RaceState, timed: boolean, dt?: number) => void; update: (time: number, thrust: number, dt: number, cadence?: number) => void; resetTargets: () => void; celebrate: (index: number) => void; dispose: () => void; }
+  scene: THREE.Scene; bike: THREE.Group; propeller: THREE.Group; wheels: THREE.Mesh[]; targets: Target[]; targetObjects: THREE.Object3D[]; updateValley?: (time: number, state: ValleyCompanionState, reduced: boolean) => void; resetValley?: () => void; updateTunnel?: (time: number, flow: FlowState, reduced: boolean) => void; updateRace?: (race: RaceState, timed: boolean, dt?: number) => void; update: (time: number, thrust: number, dt: number, cadence?: number) => void; resetTargets: () => void; celebrate: (index: number) => void; dispose: () => void; }
 export function createWorld(quality: Quality, environment: Exclude<Environment, 'egypt'> = 'valley', valleyStyle: ValleyStyle = 'enhanced', cinematic = false, scenery: Scenery = 'tunnels'): World {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xc6dcd3); scene.fog = new THREE.Fog(0xc6dcd3, 220, quality === 'low' ? 1050 : 1550);
   scene.add(new THREE.HemisphereLight(0xfff2dc, 0x68816a, 2.4));
@@ -111,8 +110,6 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
   const valleyRace = environment === 'valley' ? addValleyRace(scene, quality, terrainHeight) : undefined;
   const wildlife = environment === 'valley' ? addValleyWildlife(scene, quality) : undefined;
   const space = environment === 'space' ? addSpaceScenery(scene, quality) : undefined;
-  const sputnik = space ? addSputnik(scene,quality) : undefined;
-  const satellite = sputnik && scene.getObjectByName('sputnik-companion');
   let spaceReduced = false;
   const road = environment === 'road' ? addRoadScenery(scene, quality, cinematic) : undefined;
   const detailedFlight = (environment === 'valley' || environment === 'space') && cinematic;
@@ -255,14 +252,11 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
   const resetTargets = () => { tunnelRider?.reset(); burst.visible = false; targets.forEach((t, i) => { t.hit = false; targetObjects[i].visible = true; }); };
   return {
     ready:space?.ready,
-    spaceView:space ? (camera,rider,time,post,qualified,quiet,arcade)=>{
-      if(post>0){
-        burst.visible=false;
-        if(satellite)satellite.visible=false;
-      }
-      space.view(camera,rider,time,post,qualified,quiet,arcade);
+    spaceView:space ? (camera,rider,time,post,qualified,quiet)=>{
+      spaceReduced=quiet;
+      space.view(camera,rider,time,post,qualified,quiet);
     } : undefined,
-    scene, bike, propeller, wheels, targets, targetObjects, resetTargets, celebrate, resetSpace: sputnik?.reset, updateSpace: sputnik ? (time,state,reduced)=>{spaceReduced=reduced;sputnik.update(time,bike,state,reduced);} : undefined, resetValley: wildlife?.reset, updateValley: wildlife ? (time, state, reduced) => { wildlife.update(time, bike, state, reduced); valleyRace?.update(time, reduced); } : undefined, updateRace: road?.update,
+    scene, bike, propeller, wheels, targets, targetObjects, resetTargets, celebrate, resetValley: wildlife?.reset, updateValley: wildlife ? (time, state, reduced) => { wildlife.update(time, bike, state, reduced); valleyRace?.update(time, reduced); } : undefined, updateRace: road?.update,
     update(time, thrust, dt, cadence) {
       tunnelRider?.update(cadence ?? (thrust > .01 ? 80 * Math.min(1.5, thrust) : 0), dt);
       if (burst.visible) {
