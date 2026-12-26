@@ -149,7 +149,7 @@ export function heavens({ root, quality }: Stage) {
   sky.renderOrder = -100;
   root.add(sky);
   return (time: number, fade: number) => {
-    uniforms.shine.value = (0.58 + 0.32 * ease(time, 25, 48)) * fade;
-    uniforms.clusters.value = ease(time, 149, 166) * (1 - ease(time, 204, 230)) * 0.85;
+    uniforms.shine.value = (0.58 + 0.32 * ease(time, 25, 48) * (1 - ease(time, 307, 315))) * fade;
+    uniforms.clusters.value = ease(time, 149, 166) * (1 - ease(time, 204, 223)) * 0.85;
   };
 }

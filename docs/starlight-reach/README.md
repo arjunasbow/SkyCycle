@@ -2,7 +2,7 @@
 
 [View the flight and both endings](voyage.jpg) · [See the homecoming on a phone-sized screen](home.png)
 
-Starlight Reach begins at an observatory above Earth. As the horizon drops, the Sun comes into view. The distant Moon grows until its cratered limb fills the right side of the sky. Three jumps carry you past Saturn, through a spiral galaxy and towards the gravitational passage.
+Starlight Reach begins at an observatory above Earth. As the horizon drops, the Sun comes into view. The distant Moon grows until its cratered limb fills the right side of the sky. The Sun slips out of view to the lower left. Each jump begins in open starfield, after the Moon, Saturn’s rings or the last galaxies have cleared the view.
 
 ## Riding
 
@@ -34,6 +34,8 @@ For repeatable frames, start Vite with `npm run dev -- --host 127.0.0.1 --port 5
 
 ```powershell
 python scripts/starlight-review.py --quality high --width 1280 --height 720
+python scripts/starlight-review.py --sheet entries 70 73 75 78 138 141 145 148 219 222 225 228
+python scripts/starlight-review.py --scenic --sheet loop 310 312 313 314 316 318
 python scripts/starlight-review.py --sheet endings 299 300 302 304 307 312 316 320 324 -310
 ```
 

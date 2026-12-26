@@ -86,7 +86,7 @@ export function observatory({ fixed }: Stage) {
     parts.length = 0;
   }
   return (time: number, aspect: number) => {
-    dock.visible = time < 12 && time >= -3;
+    dock.visible = time < 16 && time >= -3;
     for (const m of batches.keys()) m.opacity = ease(time, -3, 0);
     // Put the gantry farther ahead on portrait screens.
     const extra = 35 * (1 - Math.min(1, aspect));

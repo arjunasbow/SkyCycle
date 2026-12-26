@@ -122,15 +122,14 @@ export function earthAndMoon({ layer, atlas, surface, quality }: Stage) {
   });
   moon.mesh.position.set(58, 42, -820);
   moon.mesh.scale.setScalar(66);
-  const sun = layer('first-light', 1130, -74, starLight, true);
+  const sun = layer('first-light', 1130, -79, starLight, true);
   sun.param.set(1, 0.54, 0.19, 0);
   const dot = layer('pale-blue-dot', 1100, -72, starLight, true);
   dot.param.set(0.06, 0.48, 1, 0);
   return (time: number, aspect: number, home: boolean) => {
     const narrow = Math.min(1, aspect);
     departure.value = !home;
-    sun.mesh.renderOrder = home ? -74 : -79;
-    moon.fade(ease(time, -5, 0) * (1 - ease(time, 76, 80)));
+    moon.fade(ease(time, -3, 0) * (1 - ease(time, 74, 75)));
     const returnTime = time - 300;
     if (home) {
       const size = 0.004 + Math.min(0.63, aspect * 0.87) * ease(returnTime, 7, 18) ** 2;
@@ -148,9 +147,17 @@ export function earthAndMoon({ layer, atlas, surface, quality }: Stage) {
     } else {
       const climb = ease(time, 4, 33);
       const flare = ease(time, 6, 15) * (1 - ease(time, 21, 33));
-      earth.place(0, 0, aspect + 0.52, ease(time, -5, 0) * (1 - ease(time, 42, 45)), 1.42);
+      earth.place(0, 0, aspect + 0.52, ease(time, -3, 0) * (1 - ease(time, 42, 45)), 1.42);
       earth.param.set(-0.22, 0.042, -0.13 + 1.38 * climb, flare);
-      sun.place(-0.39 * narrow, -0.217, 1.14, ease(time, 5, 14) * (1 - ease(time, 24, 39)));
+      // Keep the solar disc lit all the way through the lower-left
+      // corner. Only retire its outer glare once it has gone off screen.
+      const exit = ease(time, 19, 46);
+      sun.place(
+        mix(-0.39 * narrow, -aspect - 0.78, exit),
+        -0.217 - 1.44 * exit ** 1.5,
+        1.14,
+        ease(time, 5, 14) * (1 - ease(time, 43, 48)),
+      );
       dot.mesh.visible = false;
     }
   };

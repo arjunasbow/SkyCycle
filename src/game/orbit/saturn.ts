@@ -74,8 +74,12 @@ const satellite = `
 export function kingdom({ surface, quality }: Stage) {
   const segments = quality === 'low' ? 96 : 160;
   const globe = surface('saturn', new T.SphereGeometry(1, segments, segments / 2), -68, saturn);
-  const radius = 127;
-  globe.mesh.position.set(-145, -53, -1950);
+  // Compress the entire system about the arrival point, preserving
+  // the apparent size, relative moon positions and shadow geometry.
+  const scale = 0.72;
+  const depth = (d: number) => 1030 + (d - 1030) * scale;
+  const radius = 127 * scale;
+  globe.mesh.position.set(-145 * scale, -53 * scale, -depth(1950));
   globe.mesh.scale.setScalar(radius);
   const pole = new T.Vector3(0.31, 0.91, 0.25).normalize();
   // Compress along the polar axis, retaining the orientation of the bands.
@@ -106,12 +110,12 @@ export function kingdom({ surface, quality }: Stage) {
     [-390, 183, 2110, 19],
   ].map(([x, y, d, r], i) => {
     const moon = surface(i === 2 ? 'enceladus' : 'shepherd', new T.SphereGeometry(1, 48, 32), -69, satellite);
-    moon.mesh.position.set(x, y, -d);
-    moon.mesh.scale.setScalar(r);
+    moon.mesh.position.set(x * scale, y * scale, -depth(d));
+    moon.mesh.scale.setScalar(r * scale);
     return moon;
   });
   return (time: number) => {
-    const alpha = ease(time, 79, 81) * (1 - ease(time, 149, 151));
+    const alpha = ease(time, 79, 81) * (1 - ease(time, 144, 145));
     globe.fade(alpha);
     rings.fade(alpha);
     for (const moon of moons) moon.fade(alpha);

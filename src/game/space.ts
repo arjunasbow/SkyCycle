@@ -44,7 +44,9 @@ export function addSpaceScenery(scene: T.Scene, quality: Quality) {
       const aspect = camera.aspect;
       const orbit = post === 0 && time > 310 ? time - SCENIC_LOOP : time;
       set.root.position.z = camera.position.z;
-      set.clock.value = quiet ? 0 : orbit;
+      // Scenic rides rebase the camera behind the outgoing vista. Keep
+      // shader animation continuous through the fade back to the dock.
+      set.clock.value = quiet ? 0 : elapsed + post;
       sky(time, home ? 1 - ease(post, 0, 4) : 1);
       dock(orbit, aspect);
       earth(orbit, aspect, home);

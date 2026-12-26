@@ -102,6 +102,51 @@ it('uses only three crossings, with a quiet alternative at each one', () => {
   world.dispose();
 });
 
+it('clears the route before each jump and carries the lit Sun through the lower left', () => {
+  const world = createWorld('low', 'space');
+  const f = initialFlight();
+  const camera = new THREE.PerspectiveCamera(60, 844 / 390, 0.3, 1700);
+  const show = (t: number) => {
+    orbitPose(camera, world.bike, f, t, 0);
+    world.spaceView!(camera, world.bike, t, 0, false, false);
+    camera.updateMatrixWorld();
+    world.scene.updateMatrixWorld();
+  };
+  const get = (name: string) => world.scene.getObjectByName(name)!;
+  // Even the farthest points of these meshes have passed the camera
+  // before they are retired. This also covers ultrawide displays.
+  for (const [t, name] of [[74, 'lunar-approach'], [144, 'saturn-rings']] as const) {
+    show(t);
+    const bounds = new THREE.Box3().setFromObject(get(name), true);
+    expect(bounds.min.z).toBeGreaterThan(camera.position.z);
+  }
+  for (const t of [75, 145, 225]) {
+    show(t);
+    for (const name of ['lunar-approach', 'saturn', 'shepherd', 'saturn-rings', 'spiral-galaxy',
+      'magellanic-cloud', 'deep-field', 'binary', 'einstein-ring', 'hyperspace']) {
+      expect(get(name).visible, name + ' at ' + t).toBe(false);
+    }
+    expect(get('starfield').visible).toBe(true);
+  }
+  const sun = get('first-light') as THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  for (const aspect of [0.56, 1.78, 2.4]) {
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+    let previous = new THREE.Vector3();
+    for (let t = 20; t <= 42; t++) {
+      show(t);
+      const screen = sun.getWorldPosition(new THREE.Vector3()).project(camera);
+      expect(screen.x).toBeLessThan(previous.x);
+      expect(screen.y).toBeLessThan(previous.y);
+      expect(sun.material.uniforms.fade.value).toBe(1);
+      previous = screen;
+    }
+    expect(previous.x).toBeLessThan(-1);
+    expect(previous.y).toBeLessThan(-1);
+  }
+  world.dispose();
+});
+
 it('runs both endings after scoring closes and restores orbit for replay and unlimited riding', () => {
   const world = createWorld('low', 'space', 'enhanced', true);
   const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.3, 1700);
@@ -127,6 +172,10 @@ it('runs both endings after scoring closes and restores orbit for replay and unl
   expect(lens.position.distanceTo(finish)).toBeLessThan(0.001);
   show(300, 0.001, false);
   expect(lens.position.distanceTo(finish)).toBeLessThan(0.001);
+  for (let frame = 0; frame <= 180; frame++) {
+    show(300, frame / 60);
+    expect(visible('einstein-ring') && visible('distant-lens')).toBe(false);
+  }
   show(300, spaceHold(0));
   expect(visible('last-spiral') && visible('distant-lens')).toBe(true);
   expect(visible('blue-marble')).toBe(false);
@@ -137,6 +186,12 @@ it('runs both endings after scoring closes and restores orbit for replay and unl
   show(300, spaceHold(HOME_TARGETS), true);
   expect(visible('blue-marble') && visible('first-light')).toBe(true);
   expect(world.bike.visible).toBe(false);
+  for (const t of [311, 312, 313, 314, 315]) {
+    show(t);
+    const outgoing = visible('last-spiral') || visible('distant-lens');
+    const incoming = visible('blue-marble') || visible('lunar-approach') || visible('orbital-observatory');
+    expect(outgoing && incoming).toBe(false);
+  }
   for (const t of [0, SCENIC_LOOP, SCENIC_LOOP * 3]) {
     show(t);
     expect(world.bike.visible && visible('orbital-observatory')).toBe(true);

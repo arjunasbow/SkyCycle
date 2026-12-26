@@ -74,7 +74,7 @@ function spiral(stage: Stage) {
   satellites[0].mesh.rotation.z = 0.6;
   satellites[1].mesh.rotation.z = -0.78;
   return (time: number) => {
-    const alpha = ease(time, 149, 151) * (1 - ease(time, 227, 230));
+    const alpha = ease(time, 149, 151) * (1 - ease(time, 218, 223));
     galaxy.fade(alpha);
     uniforms.fade.value = alpha;
     for (const sat of satellites) sat.fade(alpha * 0.83);
@@ -180,6 +180,7 @@ export function ocean(stage: Stage) {
       }`,
     }),
   );
+  field.name = 'deep-field';
   field.renderOrder = -94;
   stage.fixed.add(field);
   return (time: number, aspect: number, home: boolean) => {
@@ -188,20 +189,24 @@ export function ocean(stage: Stage) {
     const post = time - 300;
     const approach = ease(time, 235, 300);
     // Both branches must meet on exactly the same frame at the scoring cutoff.
-    const leave = home ? 0 : ease(time, 300, 307);
+    const leave = home ? 0 : ease(post, 2.4, 7);
     const passage = home ? ease(post, 0, 4.4) : 0;
     const narrow = Math.min(1, aspect);
-    fade.value = ease(time, 149, 165) * (1 - 0.68 * approach) * (1 - ease(post, 0, 4));
+    // Leave only stars before the third jump. The next deep field
+    // enters under cover of hyperspace, together with the lens.
+    const deepField = 1 - ease(time, 212, 223) + ease(time, 229, 235);
+    fade.value = ease(time, 149, 165) * deepField * (1 - 0.68 * approach) * (1 - ease(post, 0, 4));
     field.visible = fade.value > 0.001;
     // The centre is straight ahead for the entire approach. Hold the
     // final bearing while the passage opens, or dissolve to the wide vista.
     const size = 0.34 + 0.66 * narrow;
-    const wide = ease(post, 1, 6);
+    // Let the close lens disappear completely before revealing its distant view.
+    const wide = ease(post, 2.4, 6);
     ring.mesh.scale.setScalar((52.3 + passage ** 3 * 205) * 3.24 * size);
     ring.fade(ease(time, 229, 231) * (home ? 1 - ease(post, 3.1, 4.5) : 1 - ease(post, 0, 2.4)));
-    distant.place(-0.66 * narrow, 0.39, 0.156 * 3.24 * size, home ? 0 : wide * (1 - ease(post, 9, 15)));
+    distant.place(-0.66 * narrow, 0.39, 0.156 * 3.24 * size, home ? 0 : wide * (1 - ease(post, 10, 12.5)));
     ring.param.x = home ? ease(post, 0, 2.4) : 0;
-    vista.place(0.43 * narrow, -0.06, mix(0.37, 1.56, leave), leave * (1 - ease(post, 10, 16)), 0.49);
+    vista.place(0.43 * narrow, -0.06, mix(0.37, 1.56, leave), leave * (1 - ease(post, 10, 12.5)), 0.49);
     vista.mesh.rotation.z = 0.31;
   };
 }

@@ -39,7 +39,7 @@ it('has an unobstructed space route with a lunar globe and a continuous ring pla
   const show=(time:number)=>space.spaceView!(camera,space.bike,time,0,false,false);
   show(63); expect(get('lunar-approach')!.visible).toBe(true);
   show(85); expect(get('lunar-approach')!.visible).toBe(false);
-  for(let t=85;t<=145;t++){
+  for(let t=85;t<=143;t++){
     show(t);
     expect(get('saturn-rings')!.visible).toBe(true);
   }

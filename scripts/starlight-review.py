@@ -13,10 +13,11 @@ parser.add_argument('--quality', choices=['low', 'medium', 'high'], default='med
 parser.add_argument('--width', type=int, default=960)
 parser.add_argument('--height', type=int, default=540)
 parser.add_argument('--sheet', default='voyage')
+parser.add_argument('--scenic', action='store_true', help='Follow the unlimited loop beyond five minutes')
 args = parser.parse_args()
 out = Path('.local/orbit')
 out.mkdir(parents=True, exist_ok=True)
-times = args.seconds or [0, 12, 24, 45, 54, 62, 68, 80, 85, 100, 115, 128, 138, 150, 162, 181, 202, 211, 230, 242, 269, 297, 302, 307, 320, -310]
+times = args.seconds or [0, 12, 24, 34, 45, 62, 70, 75, 80, 85, 104, 119, 131, 138, 145, 150, 162, 181, 202, 211, 225, 230, 242, 269, 297, 302, 307, 316, 320, -310]
 tile = (480, round(480 * args.height / args.width))
 sheet = Image.new('RGB', (2 * tile[0], ((len(times)+1)//2)*tile[1]))
 errors = []
@@ -27,7 +28,7 @@ with sync_playwright() as pw:
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda msg: errors.append(msg.text) if msg.type == 'error' else None)
     page.goto(args.url)
-    page.evaluate("""async ([width,height,quality])=>{
+    page.evaluate("""async ([width,height,quality,scenic])=>{
       const mod=name=>import('/src/game/'+name+'.ts');
       const {createWorld}=await mod('world'), {createGraphics}=await mod('graphics');
       const {initialFlight,DEFAULT_CALIBRATION}=await mod('flight');
@@ -44,14 +45,14 @@ with sync_playwright() as pw:
         const f=initialFlight();
         const beacons=new PaceChallenge(DEFAULT_CALIBRATION,BEACON_COUNT);
         const effort=seconds<0 ? .9 : 1;
-        const ticks=Math.round(Math.min(300,Math.abs(seconds))*60);
+        const ticks=Math.round((scenic?Math.abs(seconds):Math.min(300,Math.abs(seconds)))*60);
         for(let i=0;i<ticks;i++){
           stepOrbit(f,{steer:0,pitch:0},effort,true);
           beacons.step(effort);
           f.elapsed=beacons.elapsed;
         }
         const cleared=beacons.cleared;
-        const post=Math.min(spaceHold(cleared),Math.max(0,Math.abs(seconds)-300));
+        const post=scenic?0:Math.min(spaceHold(cleared),Math.max(0,Math.abs(seconds)-300));
         const time=travelTime(f);
         orbitPose(cam,w.bike,f,time,post);
         w.update(f.elapsed,post ? .08 : f.thrust,1/60,80);
@@ -60,7 +61,7 @@ with sync_playwright() as pw:
         const info=g.renderer.info.render;
         return [g.renderer.domElement.toDataURL(),info.calls,info.triangles,cleared];
       }
-    }""", [args.width, args.height, args.quality])
+    }""", [args.width, args.height, args.quality, args.scenic])
     for i, t in enumerate(times):
         data, calls, triangles, hits = page.evaluate('t=>shot(t)', t)
         frame = Image.open(BytesIO(base64.b64decode(data.split(',')[1])))
