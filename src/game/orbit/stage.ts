@@ -72,7 +72,7 @@ export function stage(scene: T.Scene, quality: Quality) {
     const map = new T.Texture();
     maps.push(map);
     pending.push(
-      new T.ImageLoader().loadAsync('/orbit/' + file + '.jpg').then((image) => {
+      new T.ImageLoader().loadAsync('./orbit/' + file + '.jpg').then((image) => {
         const limit = quality === 'high' ? 4096 : quality === 'medium' ? 3072 : 2048;
         if (image.width > limit) {
           const canvas = document.createElement('canvas');
