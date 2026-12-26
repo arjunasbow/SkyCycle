@@ -28,3 +28,13 @@ it('uses the requested WebGPU path and falls back honestly when adapter initiali
   expect(state.uploaded).toBe(uploads + textures.length);
   const disposed = state.disposed; fallback.dispose(); expect(state.disposed).toBe(disposed + 1);
 });
+
+it('uses the WebGL planetary shaders and preloads Space atlases even when WebGPU is available',async()=>{
+  vi.stubGlobal('window',{devicePixelRatio:2});
+  const graphics=await createGraphics('cinematic','medium','space');
+  expect(graphics.label).toBe('WebGL');
+  const uploads=state.uploaded;
+  await graphics.prepare(new THREE.Scene(),new THREE.Camera(),Promise.resolve([new THREE.Texture()]));
+  expect(state.uploaded).toBe(uploads+1);
+  graphics.dispose();
+});

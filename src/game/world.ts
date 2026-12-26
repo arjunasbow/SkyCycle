@@ -5,6 +5,7 @@ import { createDetailedCyclingRig } from './tunnel-rider';
 import { upgradeRoadBike } from './cinematic-bike';
 import type { FlowState, Scenery } from './kaleidoscope';
 import { BALLOON_OFFSET_Y, BALLOON_RADII, createCourse, type Target } from './flight';
+import { beacons, suit } from './orbit/craft';
 import { addSpaceScenery } from './space';
 import { addSputnik } from './sputnik';
 import { addRoadScenery } from './road';
@@ -25,6 +26,7 @@ export function terrainHeight(x: number, z: number) {
 const colors = { ground: 0x96af7c, tree: 0x466e55, trunk: 0x716b4d, water: 0x62aaa3, roof: 0xbc7054, cream: 0xece1bb, gold: 0xf5b54b };
 export interface World {
   ready?: Promise<THREE.Texture[]>;
+  spaceView?: ReturnType<typeof addSpaceScenery>['view'];
   updateEgypt?: (time: number, result: import('./egypt-challenge').EgyptResult | undefined, reduced: boolean, effort?: number) => void;
   scene: THREE.Scene; bike: THREE.Group; propeller: THREE.Group; wheels: THREE.Mesh[]; targets: Target[]; targetObjects: THREE.Object3D[]; updateSpace?: (time: number, state: ValleyCompanionState, reduced: boolean) => void; resetSpace?: () => void; updateValley?: (time: number, state: ValleyCompanionState, reduced: boolean) => void; resetValley?: () => void; updateTunnel?: (time: number, flow: FlowState, reduced: boolean) => void; updateRace?: (race: RaceState, timed: boolean, dt?: number) => void; update: (time: number, thrust: number, dt: number, cadence?: number) => void; resetTargets: () => void; celebrate: (index: number) => void; dispose: () => void; }
 export function createWorld(quality: Quality, environment: Exclude<Environment, 'egypt'> = 'valley', valleyStyle: ValleyStyle = 'enhanced', cinematic = false, scenery: Scenery = 'tunnels'): World {
@@ -108,8 +110,11 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
   const enhanced = environment === 'valley' && (valleyStyle === 'enhanced' || cinematic) ? addEnhancedValley(scene, quality, terrainHeight, riverX, cinematic) : undefined;
   const valleyRace = environment === 'valley' ? addValleyRace(scene, quality, terrainHeight) : undefined;
   const wildlife = environment === 'valley' ? addValleyWildlife(scene, quality) : undefined;
-  const space = environment === 'space' ? addSpaceScenery(scene, quality, cinematic) : undefined;
-  const sputnik = space ? addSputnik(scene,quality) : undefined; let spaceReduced = false;
+  const space = environment === 'space' ? addSpaceScenery(scene, quality) : undefined;
+  const beacon = space ? beacons() : undefined;
+  const sputnik = space ? addSputnik(scene,quality) : undefined;
+  const satellite = sputnik && scene.getObjectByName('sputnik-companion');
+  let spaceReduced = false;
   const road = environment === 'road' ? addRoadScenery(scene, quality, cinematic) : undefined;
   const detailedFlight = (environment === 'valley' || environment === 'space') && cinematic;
   const balloonGeometry = detailedFlight ? new THREE.SphereGeometry(1, quality === 'low' ? 24 : 40, 20) : sphere;
@@ -142,6 +147,7 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
   for (let i = 0; i < targets.length; i++) {
     const target = targets[i], { x, y, z } = target;
     const group = new THREE.Group(); group.position.set(x, y, z); scene.add(group); targetObjects.push(group);
+    if (beacon) { beacon(group,target); continue; }
     if (target.kind === 'ring') {
       mesh(ringGeo, polishedGold, 0, 0, 0, 1, 1, 1, group);
       for (let j = 0; j < 4; j++) { const angle = j * Math.PI / 2; mesh(sphere, creamMat, Math.sin(angle) * 6.5, Math.cos(angle) * 6.5, 0, .65, .65, .65, group); }
@@ -157,6 +163,7 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
     const x = (i % 2 ? -1 : 1) * (180 + random() * 100), y = 85 + random() * 60, z = -200 - i * 390;
     const group = new THREE.Group(); group.position.set(x, y, z); scene.add(group); targetObjects.push(group);
     targets.push({ x, y, z, radius: 13, hit: false, kind: 'balloon', bonus: true, balloonOffsetY: 0, balloonRadii: [13, 17, 13] });
+    if (beacon) { beacon(group,targets[targets.length-1]); continue; }
     mesh(balloonGeometry, balloonMaterial(i % 2 ? 0xd89c74 : 0xe4cc8d), 0, 0, 0, 13, 17, 13, group); mesh(box, trunkMat, 0, -22, 0, 5, 4, 5, group); balloonDetail(group,13,17,0,-22,5);
   }
   // One reusable particle pool keeps hit feedback inexpensive on the phone.
@@ -168,7 +175,7 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
   const celebrate = (index: number) => {
     const target = targets[index]; burst.position.set(target.x, target.y + (target.kind === 'balloon' ? target.balloonOffsetY ?? BALLOON_OFFSET_Y : 0), target.z);
     burstPositions.fill(0); burstAge = 0; burst.visible = true; burstMaterial.opacity = 1;
-    burstMaterial.color.setHex(target.kind === 'ring' ? 0xffce65 : 0xf5ad83);
+    burstMaterial.color.setHex(target.kind === 'ring' ? 0xffce65 : space ? 0x79dfff : 0xf5ad83);
     for (let i = 0; i < burstVelocity.length; i++) burstVelocity[i] = (random() - .5) * 15;
     burstGeometry.getAttribute('position').needsUpdate = true;
   };
@@ -187,14 +194,18 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
   mesh(sphere, creamMat, 0, 2.85, -.15, .32, .35, .34, bike).name = 'rider-helmet'; tube([0, 1.9, .3], [0, 2.55, -.05], .24, treeMat).name = 'rider-torso';
   for (const side of [-1, 1]) { tube([side * .2, 2.5, -.05], [side * .4, 1.95, -.85], .08, creamMat); tube([side * .18, 1.92, .3], [side * .23, 1.35, -.1], .1, dark).name = `rider-thigh-${side}`; tube([side * .23, 1.35, -.1], [side * .25, .8, 0], .08, creamMat).name = `rider-shin-${side}`; }
   const propeller = new THREE.Group(); propeller.name = 'bike-rotor'; propeller.position.set(0, 1.5, -1.9); bike.add(propeller);
+  let glow: THREE.MeshBasicMaterial | undefined;
   const exhausts: THREE.Group[] = [];
   if (space) {
     propeller.visible = false;
     const thrusters = new THREE.Group(); thrusters.name = 'rocket-thrusters'; bike.add(thrusters);
     const casing = new THREE.MeshStandardMaterial({ color: 0xc6d5df, metalness: .7, roughness: .3 });
     const nozzle = material(0x283b50);
-    const plume = new THREE.MeshBasicMaterial({ color: 0x39bfff, transparent: true, opacity: .65, blending: THREE.AdditiveBlending, depthWrite: false });
+    const plume = glow = new THREE.MeshBasicMaterial({ color: 0x39bfff, transparent: true, opacity: .65, blending: THREE.AdditiveBlending, depthWrite: false });
     const core = new THREE.MeshBasicMaterial({ color: 0xe1faff, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false });
+    const copper = new THREE.MeshStandardMaterial({color:0xe79543,roughness:.36,metalness:.48});
+    const rim = new THREE.TorusGeometry(.298,.033,6,24);
+    const enamel = new THREE.MeshStandardMaterial({color:0xfff9ea,metalness:.18});
     const bodyGeo = new THREE.CylinderGeometry(.23, .23, .85, 16);
     const nozzleGeo = new THREE.CylinderGeometry(.31, .18, .35, 16, 1, true);
     const flameGeo = new THREE.ConeGeometry(1, 1, 16);
@@ -203,9 +214,14 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
       tube([0, 1.35, .45], [x, 1.35, .8], .07, metal, thrusters);
       mesh(bodyGeo, casing, x, 1.35, .95, 1, 1, 1, thrusters).rotation.x = Math.PI / 2;
       mesh(nozzleGeo, nozzle, x, 1.35, 1.45, 1, 1, 1, thrusters).rotation.x = Math.PI / 2;
+      mesh(rim,copper,x,1.35,1.61,1,1,1,thrusters);
+      mesh(rim,core,x,1.35,1.635,.76,.76,.74,thrusters);
+      mesh(rim,copper,x,1.35,1.17,.77,.77,.84,thrusters);
+      mesh(bodyGeo,enamel,x,1.35,.86,1.05,.48,1.05,thrusters).rotation.x=Math.PI/2;
+      mesh(box,enamel,x+side*.22,1.53,1.12,.08,.42,.49,thrusters).rotation.z=-side*.51;
       const exhaust = new THREE.Group(); exhaust.name = `rocket-exhaust-${side}`; exhaust.position.set(x, 1.35, 1.63); thrusters.add(exhaust); exhausts.push(exhaust);
-      mesh(flameGeo, plume, 0, 0, .65, .26, 1.3, .26, exhaust).rotation.x = Math.PI / 2;
-      mesh(flameGeo, core, 0, 0, .4, .14, .8, .14, exhaust).rotation.x = Math.PI / 2;
+      mesh(flameGeo, plume, 0, 0, 1.17, .245, 2.34, .245, exhaust).rotation.x = Math.PI / 2;
+      mesh(flameGeo, core, 0, 0, .62, .13, 1.24, .13, exhaust).rotation.x = Math.PI / 2;
       exhaust.scale.z = .18;
     }
   } else {
@@ -232,6 +248,7 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
     const rockets=bike.getObjectByName('rocket-thrusters');if(rockets)bike.remove(rockets);
     const detailedWheels = upgradeRoadBike(bike, quality); wheels.splice(0, wheels.length, ...detailedWheels);
     bike.name = space ? 'cinematic-space-bike' : 'cinematic-valley-bike'; bike.add(propeller); if(rockets)bike.add(rockets);
+    if(space)suit(bike);
     bike.getObjectByName('bike-contact-shadow')!.visible = false;
     if(!space)tube([0,1.5,-.85],[0,1.5,-1.85],.07,new THREE.MeshStandardMaterial({color:0xafbdba,metalness:.5,roughness:.35}));
     tunnelRider = createDetailedCyclingRig(bike);
@@ -240,6 +257,15 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
   if (road) { bike.scale.setScalar(1.25); propeller.visible = false; road.attachRiders(bike); }
   const resetTargets = () => { tunnelRider?.reset(); burst.visible = false; targets.forEach((t, i) => { t.hit = false; targetObjects[i].visible = true; }); };
   return {
+    ready:space?.ready,
+    spaceView:space ? (camera,rider,time,post,qualified,quiet)=>{
+      if(post>0){
+        targetObjects.forEach(o=>{o.visible=false;});
+        burst.visible=false;
+        if(satellite)satellite.visible=false;
+      }
+      space.view(camera,rider,time,post,qualified,quiet);
+    } : undefined,
     scene, bike, propeller, wheels, targets, targetObjects, resetTargets, celebrate, resetSpace: sputnik?.reset, updateSpace: sputnik ? (time,state,reduced)=>{spaceReduced=reduced;sputnik.update(time,bike,state,reduced);} : undefined, resetValley: wildlife?.reset, updateValley: wildlife ? (time, state, reduced) => { wildlife.update(time, bike, state, reduced); valleyRace?.update(time, reduced); } : undefined, updateRace: road?.update,
     update(time, thrust, dt, cadence) {
       tunnelRider?.update(cadence ?? (thrust > .01 ? 80 * Math.min(1.5, thrust) : 0), dt);
@@ -249,9 +275,14 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
         burstGeometry.getAttribute('position').needsUpdate = true;
       }
       if (!space) propeller.rotation.z += dt * (thrust * 38 + 1);
-      exhausts.forEach((exhaust, i) => { exhaust.scale.z = .18 + Math.min(2, Math.max(0, thrust)) * (.85 + .06 * Math.sin((spaceReduced ? 0 : time) * 32 + i * 2)); });
-      if (!road) wheels.forEach(w => { const wheel = detailedFlight ? w.parent! : w; wheel.rotation.z += dt * thrust * 6 * (detailedFlight ? -1 : 1); }); targets.forEach((t, i) => { targetObjects[i].visible = !t.hit; if (t.kind === 'balloon') targetObjects[i].rotation.y = Math.sin(time * .5) * .1; }); animateScenery(time); enhanced?.update(time, bike.position); space?.update(time,spaceReduced); },
-    dispose() { disposeScene(scene); }
+      if (glow) {
+        const power = THREE.MathUtils.clamp(thrust,0,1.5);
+        glow.opacity=.36+.20*power;
+        glow.color.setRGB(.018+.066*power,.16+.28*power,1);
+      }
+      exhausts.forEach((exhaust, i) => { exhaust.scale.z = .18 + Math.min(2, Math.max(0, thrust)) * (.85 + .024 * Math.sin((spaceReduced ? 0 : time) * 7 + i * 2)); });
+      if (!road) wheels.forEach(w => { const wheel = detailedFlight ? w.parent! : w; wheel.rotation.z += dt * thrust * 6 * (detailedFlight ? -1 : 1); }); targets.forEach((t, i) => { targetObjects[i].visible = !t.hit && (!space || (bike.position.z-t.z<360 && bike.position.z-t.z>-24)); if (!space && t.kind === 'balloon') targetObjects[i].rotation.y = Math.sin(time * .5) * .1; }); animateScenery(time); enhanced?.update(time, bike.position); },
+    dispose() { space?.dispose(); disposeScene(scene); }
   };
 }
 

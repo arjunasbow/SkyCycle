@@ -505,3 +505,41 @@
   .palace-theme:not(.immersive) .flight-toolbar { flex-wrap: wrap; }
   .palace-theme:not(.immersive) .flight-world { max-width: 45vw; }
 }
+
+.orbit-theme .flight-hud, .orbit-theme .target-guide, .orbit-theme .hit-feedback {
+  background: #070e20b8; color: #fff6de; border-radius: 6px;
+}
+.orbit-place, .orbit-home {
+  position: absolute; pointer-events: none; color: #fff8ee;
+  text-shadow: 0 2px 6px #000, 0 0 18px #000;
+  font: 400 clamp(18px, 2.2vw, 32px)/1.4 Georgia,serif;
+  letter-spacing: .045em; opacity: 0;
+}
+.orbit-place { left: 7%; bottom: 17%; animation: amber-place 6s ease both; }
+.orbit-place small {
+  display:block; font: 500 clamp(9px, 1vw, 13px)/1.8 system-ui,sans-serif;
+  text-transform: uppercase; letter-spacing: .19em;
+}
+.orbit-home {
+  bottom: 6%; width: 100%; text-align: center;
+  opacity: var(--home-label, 0);
+}
+.orbit-theme.amber-hold .flight-bottom { display:none; }
+.orbit-theme.amber-hold.immersive .flight-toolbar:not(:hover):not(:focus-within) { opacity:.15; }
+.orbit-theme .ride-finished { background: transparent; }
+.orbit-theme .ride-finished .ride-menu {
+  place-self:end center; margin-bottom:2%; background:#060d20d9; color:#fff8ee;
+}
+
+@media (max-height: 515px) and (orientation: landscape) {
+  .orbit-theme .ride-finished .ride-menu {
+    display: flex; align-items: center; gap: 12px; width: auto; max-width: 95%; padding: 8px 14px; margin-bottom: 0;
+  }
+  .orbit-theme .ride-finished h2, .orbit-theme .ride-finished p { margin: 0; }
+  .orbit-theme .ride-finished h2 { font-size: 15px; }
+}
+@media (max-width: 540px) {
+  .orbit-theme .flight-world { min-width: 0; max-width: 39vw; }
+  .orbit-theme .flight-hud { gap: 7px; padding: 5px 8px; }
+  .orbit-theme .flight-hud strong { font-size: 15px; }
+}

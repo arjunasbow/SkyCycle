@@ -14,9 +14,10 @@ export interface Graphics {
 }
 export async function createGraphics(mode: GraphicsMode, quality: Quality, environment: Environment = 'kaleidoscope'): Promise<Graphics> {
   let notice = '';
-  // The Nile reflections, cliff strata and solar corona share a WebGL shader path.
+  // Akhetaten and Starlight Reach use custom GLSL materials throughout.
   const egypt = environment === 'egypt';
-  if (!egypt && mode === 'cinematic') {
+  const space = environment === 'space';
+  if (!egypt && !space && mode === 'cinematic') {
     try {
       const { createCinematic } = await import('./cinematic');
       return await createCinematic(quality, environment);
@@ -43,14 +44,14 @@ export async function createGraphics(mode: GraphicsMode, quality: Quality, envir
         return;
       }
       if (sky) scene.add(sky);
-      if (egypt || environment === 'kaleidoscope') {
-        // Upload the painted courts or palace art before the clock starts.
+      if (egypt || space || environment === 'kaleidoscope') {
+        // Upload scene textures before the clock starts.
         const [, atlases] = await Promise.all([renderer.compileAsync(scene, camera), textures]);
         atlases?.forEach(texture => renderer.initTexture(texture));
       } else renderer.compile(scene, camera);
     },
     render(scene, camera, _elapsed, _reduced, dt) {
-      if ((egypt || amber || environment === 'kaleidoscope') && adaptive.sample(dt)) renderer.setPixelRatio(adaptive.ratio);
+      if ((egypt || space || amber || environment === 'kaleidoscope') && adaptive.sample(dt)) renderer.setPixelRatio(adaptive.ratio);
       if (amber) { amber.render(renderer,camera as THREE.PerspectiveCamera,_elapsed,_reduced); return; }
       sky?.position.copy(camera.position);
       renderer.render(scene, camera);

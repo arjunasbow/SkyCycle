@@ -26,20 +26,25 @@ it('builds a road pack without flight targets and shows the timed finish only ne
   race.elapsed = 300; world.updateRace!(race, true); expect(finish.position.z).toBe(110);
   world.dispose(); expect(world.scene.children).toHaveLength(0);
 });
-it('keeps the same collectible course in space, with bounded scenery and periodic comets', () => {
+it('keeps the same collectible course in space, with bounded scenery and a timed comet and orbital beacons', () => {
   const valley = createWorld('low'), space = createWorld('low', 'space');
   expect(space.targets).toEqual(valley.targets);
-  expect(space.scene.background).toEqual(new THREE.Color(0x06091e));
+  expect(space.scene.background).toEqual(new THREE.Color(0x02030a));
   expect(space.scene.getObjectByName('starfield')).toBeInstanceOf(THREE.Points);
   expect(space.scene.getObjectByName('background-asteroids')).toBeInstanceOf(THREE.InstancedMesh);
-  let planets = 0, galaxies = 0; space.scene.traverse(o => { if (o.name === 'planet') planets++; if (o.name === 'spiral-galaxy') galaxies++; });
-  expect(planets).toBe(4); expect(galaxies).toBe(3);
-  const comet = space.scene.getObjectByName('passing-comet')!;
-  const children = space.scene.children.length;
-  space.update(5, 1, .1); expect(comet.visible).toBe(true); const x = comet.position.x;
-  space.update(6, 1, .1); expect(comet.position.x).toBeLessThan(x);
-  space.update(20, 1, .1); expect(comet.visible).toBe(false);
-  space.update(40, 1, .1); expect(comet.visible).toBe(true);
+  expect(space.targetObjects[4].getObjectByName('blue-beacon')).toBeDefined();
+  const camera=new THREE.PerspectiveCamera(60,16/9,.3,1700);
+  const children=space.scene.children.length;
+  const show=(time:number)=>space.spaceView!(camera,space.bike,time,0,false,false);
+  const comet=space.scene.getObjectByName('passing-comet')!;
+  show(5); expect(comet.visible).toBe(false);
+  show(106); expect(comet.visible).toBe(true);
+  const x=comet.position.x;
+  show(110); expect(comet.position.x).toBeLessThan(x);
+  show(148); expect(comet.visible).toBe(false);
+  expect(space.scene.getObjectByName('ring-ice')!.visible).toBe(true);
+  show(212); expect(space.scene.getObjectByName('binary')!.visible).toBe(true);
+  show(250); expect(space.scene.getObjectByName('spiral-galaxy')!.visible).toBe(true);
   expect(space.scene.children).toHaveLength(children);
   space.celebrate(0); space.targets[0].hit = true; space.update(41, 1, .1); expect(space.targetObjects[0].visible).toBe(false);
   space.resetTargets(); expect(space.targetObjects[0].visible).toBe(true);

@@ -8,7 +8,6 @@ import { AdaptiveResolution, graphicsPixelCap } from './graphics-settings';
 import type { Quality, Environment } from './world';
 import { prepareCinematicRoad } from './cinematic-road';
 import { prepareCinematicValley } from './cinematic-valley';
-import { prepareCinematicSpace } from './cinematic-space';
 import { distanceAt, routeX, routeY } from './kaleidoscope';
 import { lotusDistanceAt, lotusGapAt, mandalaDistanceAt } from './mandala-encounter';
 
@@ -18,7 +17,7 @@ export const CINEMATIC_LIGHTING = Object.freeze({
 });
 const colouredBatches = ['kaleidoscope-rings', 'kaleidoscope-frames', 'kaleidoscope-lanterns'];
 
-/** WebGPU rendering for all four worlds, loaded when a ride starts. */
+/** WebGPU rendering for compatible worlds, loaded when a ride starts. */
 export async function createCinematic(quality: Quality, environment: Environment = 'kaleidoscope'): Promise<Graphics> {
   if (!('gpu' in navigator)) throw new Error('WebGPU unavailable');
   const renderer = new WebGPURenderer({ antialias: quality === 'high', powerPreference: 'high-performance', alpha: false });
@@ -52,12 +51,12 @@ export async function createCinematic(quality: Quality, environment: Environment
         return;
       }
       if (environment !== 'kaleidoscope') {
-        roadEffects = environment === 'egypt' ? undefined : environment === 'space' ? prepareCinematicSpace(scene,replaced) : environment === 'valley' ? prepareCinematicValley(scene, renderer, quality, camera, replaced) : prepareCinematicRoad(scene, renderer, quality, camera, replaced);
+        roadEffects = environment === 'egypt' ? undefined : environment === 'valley' ? prepareCinematicValley(scene, renderer, quality, camera, replaced) : prepareCinematicRoad(scene, renderer, quality, camera, replaced);
         renderer.toneMappingExposure = 1.0;
         scenePass = pass(scene, camera); const beauty = scenePass.getTextureNode();
         glow = bloom(beauty, .04, .2, 1.3);
         post = new PostProcessing(renderer); post.outputNode = vec4(beauty.rgb.add(glow.rgb.min(vec3(.003))), beauty.a);
-        const bird = scene.getObjectByName(environment === 'space' ? 'sputnik-companion' : 'valley-curious-bird'), visible = bird?.visible;
+        const bird = scene.getObjectByName('valley-curious-bird'), visible = bird?.visible;
         if (bird) bird.visible = true;
         try { await renderer.compileAsync(scene, camera); }
         finally { if (bird) bird.visible = visible!; }
