@@ -103,7 +103,7 @@ export function palace(scene: T.Scene, quality: Quality, art: Art) {
   );
   lights.batch.material.forceSinglePass = true;
   function glass(name: string, inner: number, cut: number) {
-    const mesh = radialGlass(art.rose, inner, 1, cut, 1, 0.054, compact ? 96 : 160);
+    const mesh = radialGlass(art.ornament, inner, 1, cut, 1, 0.054, compact ? 96 : 160);
     return pool(name, mesh.geometry, 96, mesh.material);
   }
   const rose = glass('clerestory', 0, 0),
@@ -131,7 +131,7 @@ export function palace(scene: T.Scene, quality: Quality, art: Art) {
     new T.PlaneGeometry(),
     32,
     new T.MeshBasicMaterial({
-      map: art.rose,
+      map: art.ornament,
       transparent: true,
       blending: T.AdditiveBlending,
       depthWrite: false,

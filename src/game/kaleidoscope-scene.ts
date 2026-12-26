@@ -1,4 +1,6 @@
 import { atmosphere } from './palace/atmosphere';
+import { addTunnels, approachingRingLight } from './tunnels';
+export { approachingRingLight } from './tunnels';
 import { palace } from './palace/architecture';
 import { loadArt, smooth } from './palace/craft';
 import { addCosmicDawn } from './cosmic-dawn';
@@ -14,6 +16,7 @@ import {
   LOTUS_DISTANCE,
   LOTUS_PASS,
   markerDistance,
+  type Scenery,
   chamberAt,
   distanceAt,
   JOURNEY_LENGTH,
@@ -23,23 +26,13 @@ import {
   type FlowState,
 } from './kaleidoscope';
 
-// A broad illuminated band sweeps from the distance toward the rider every four seconds.
-// Let the highlights recede as the peacock fans take over.
-export function approachingRingLight(ahead: number, time: number, distance: number, reduced: boolean) {
-  if (reduced) return 0;
-  const phase = ((distance % JOURNEY_LENGTH) + JOURNEY_LENGTH) % JOURNEY_LENGTH;
-  const area = THREE.MathUtils.smoothstep(phase, 0, 90) * (1 - THREE.MathUtils.smoothstep(phase, 980, 1250));
-  const centre = 440 - (((time % 4) + 4) % 4) * 140;
-  const envelope = Math.exp(-Math.pow((ahead - centre) / 38, 2));
-  return envelope * area * (1 - chamberAt(distance));
-}
-
 const twilight = [0x424375, 0x151735, 0x031932, 0x170e2f, 0x2d1f58, 0x050319];
 
-export function addKaleidoscope(scene: THREE.Scene, quality: Quality) {
-  const art = loadArt();
-  const architecture = palace(scene, quality, art);
-  const sky = atmosphere(scene, art);
+export function addKaleidoscope(scene: THREE.Scene, quality: Quality, scenery: Scenery = 'tunnels') {
+  const tunnels = scenery === 'tunnels';
+  const art = loadArt(scenery);
+  const surroundings = tunnels ? addTunnels(scene, quality, art) : palace(scene, quality, art);
+  const sky = atmosphere(scene, art, tunnels);
   const background = new THREE.Color();
   const fog = new THREE.Fog(0x02030c, 55, 350);
   scene.background = background;
@@ -47,15 +40,7 @@ export function addKaleidoscope(scene: THREE.Scene, quality: Quality) {
   scene.add(new THREE.HemisphereLight(0xa7eaff, 0x4e285d, 1.8));
   const dummy = new THREE.Object3D(),
     tint = new THREE.Color();
-  const count = 90;
-  const rings = new THREE.InstancedMesh(
-    new THREE.TorusGeometry(1, 0.09, 4, 12),
-    new THREE.MeshBasicMaterial({ color: 0xffffff }),
-    count
-  );
-  rings.name = 'kaleidoscope-rings';
-  rings.frustumCulled = false;
-  scene.add(rings);
+  const guide = tunnels ? undefined : palaceGuide(scene);
   // A small blue diamond on the right leaves the route and flower unobstructed.
   const checkpoints = new THREE.InstancedMesh(
     new THREE.OctahedronGeometry(1),
@@ -179,29 +164,17 @@ export function addKaleidoscope(scene: THREE.Scene, quality: Quality) {
       for (let i = 1; i < twilight.length; i++)
         background.lerp(tint.setHex(twilight[i]), smooth(phase, CHAPTER_STARTS[i] - 130, CHAPTER_STARTS[i]));
       if (!timed) background.lerp(tint.setHex(twilight[0]), smooth(phase, 2770, 2880));
+      if (tunnels) background.lerp(tint.setHex(0x050319), 1 - smooth(phase, 1990, 2240));
       fog.color.copy(background);
       fog.far =
         (quality === 'low' ? 215 : quality === 'medium' ? 280 : 380) +
         270 * (1 - smooth(phase, 0, 290)) +
         235 * smooth(phase, 2050, 2290);
       fog.near = 54 + 120 * smooth(phase, 2130, 2370);
-      architecture(distance, time, flow, reduced);
+      surroundings(distance, time, flow, reduced);
       sky(bike, phase, through);
       frames.visible = gleam.visible = checkpoints.visible = timed && !through;
-      rings.visible = !timed || time < 240;
-      for (let i = 0; i < count; i++) {
-        const d = first + i * 5,
-          s = (d + JOURNEY_LENGTH) % JOURNEY_LENGTH;
-        const size = 0.001 + (0.25 + 0.16 * resonance) * (1 - smooth(s, 2180, 2240));
-        dummy.position.set(routeX(d), routeY(d) - (s > 1650 ? 4.7 : 6.7), 110 - d);
-        dummy.rotation.set(Math.PI / 2, 0, Math.PI / 4);
-        dummy.scale.setScalar(size);
-        dummy.updateMatrix();
-        rings.setMatrixAt(i, dummy.matrix);
-        tint.setHex(0xffda8b).multiplyScalar(0.56 + approachingRingLight(d - distance, time, d, reduced) * 1.5);
-        rings.setColorAt(i, tint);
-      }
-      rings.instanceMatrix.needsUpdate = rings.instanceColor!.needsUpdate = true;
+      guide?.(first, time, distance, timed, resonance, reduced);
       dust.visible = !reduced && !through;
       if (dust.visible) {
         dummy.rotation.set(0, 0, 0);
@@ -220,7 +193,8 @@ export function addKaleidoscope(scene: THREE.Scene, quality: Quality) {
       lotus.position.set(routeX(lotusDistance), routeY(lotusDistance), 110 - lotusDistance);
       const opening = flow.bloom ?? lotusOpening(lotusDistance - distance, flow.charge);
       lotus.scale.setScalar(0.001 + 0.999 * smooth(distance - lotusDistance, -385, -300));
-      lotus.visible = (!through || time < LOTUS_PASS + 1.5) && (lotusDistance - distance < 385 || (timed && time > 270));
+      lotus.visible =
+        (!through || time < LOTUS_PASS + 1.5) && (lotusDistance - distance < 385 || (timed && time > 270));
       if (lotus.visible) flower.update(lotusDistance - distance, opening, flow.bloom, time, reduced, flow.ripple);
       encounterScenery.update(distance, time, reduced, resonance, flow.ripple);
       dawn.update(time, distance, cosmos, reduced);
@@ -266,5 +240,38 @@ export function addKaleidoscope(scene: THREE.Scene, quality: Quality) {
       encounterScenery.dispose();
       art.dispose();
     },
+  };
+}
+
+function palaceGuide(scene: THREE.Scene) {
+  const dummy = new THREE.Object3D(),
+    tint = new THREE.Color();
+  const count = 90;
+  const rings = new THREE.InstancedMesh(
+    new THREE.TorusGeometry(1, 0.09, 4, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    count
+  );
+  rings.name = 'kaleidoscope-rings';
+  rings.frustumCulled = false;
+  scene.add(rings);
+  return (first: number, time: number, distance: number, timed: boolean, resonance: number, reduced: boolean) => {
+    rings.visible = !timed || time < 240;
+    for (let i = 0; i < count; i++) {
+      const d = first + i * 5,
+        s = (d + JOURNEY_LENGTH) % JOURNEY_LENGTH;
+      const size = 0.001 + (0.25 + 0.16 * resonance) * (1 - smooth(s, 2180, 2240));
+      dummy.position.set(routeX(d), routeY(d) - (s > 1650 ? 4.7 : 6.7), 110 - d);
+      dummy.rotation.set(Math.PI / 2, 0, Math.PI / 4);
+      dummy.scale.setScalar(size);
+      dummy.updateMatrix();
+      rings.setMatrixAt(i, dummy.matrix);
+      const highlight = smooth(s, 0, 90) * (1 - smooth(s, 980, 1250)) * (1 - chamberAt(d));
+      tint
+        .setHex(0xffda8b)
+        .multiplyScalar(0.56 + highlight * approachingRingLight(d - distance, time, d, reduced) * 1.5);
+      rings.setColorAt(i, tint);
+    }
+    rings.instanceMatrix.needsUpdate = rings.instanceColor!.needsUpdate = true;
   };
 }

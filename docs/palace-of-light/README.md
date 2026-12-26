@@ -1,4 +1,17 @@
-# The Palace of Light
+# Kaleidoscope and The Palace of Light
+
+Kaleidoscope starts in the pulsing tunnels. Choose **Settings → Scenery → The Palace of Light** for the alternate route. Both use the Edwardian pilot and winged bicycle from Amber Valley. The [tunnels](tunnels.jpg) and [finale](finale.jpg) show the current rider. The earlier palace reference frames below show the original cyclist.
+
+To capture the current views with the server and tools described below, run these two commands.
+
+```powershell
+python scripts/palace-review.py 3 28 59 65 108 118 149 161 193 208 230 248 --scenery tunnels --width 1280 --height 720 --mode cinematic --tile 560 --sheet ride
+python scripts/palace-review.py 240 248 264 269 276 278 280 281 286 295 300 -299 --scenery tunnels --width 1280 --height 720 --mode cinematic --tile 520 --sheet finale
+```
+
+The mirrored sectors and light profile are generated offline with `python scripts/tunnel-art.py` using NumPy and Pillow. The generated WebP is checked in.
+
+## Palace route
 
 The small crystal blossoms in the garden introduce the petal shape that returns in the peacock fans, rose windows and five layers of the mandala. The last flower opens around a spiral of stars.
 

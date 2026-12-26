@@ -4,7 +4,7 @@ import { ASCENT_TIME, EgyptChallenge, GATE_TIME, routeSeconds, type EgyptResult 
 import { BUILD_INFO } from '../build-info';
 import { RideFrames } from './egypt-diagnostics';
 import { EGYPT_SPEED, HORIZON_END, receivesLife, egyptView, egyptChapter, egyptFov } from './egypt-view';
-import { DAWN_BONUS, LOTUS_PASS, stepLotusRide, JOURNEY_LENGTH, CHAPTERS, chapterAt, distanceAt, initialFlow, stepFlow, stepTunnel, tunnelHint } from './kaleidoscope';
+import { DAWN_BONUS, LOTUS_PASS, stepLotusRide, JOURNEY_LENGTH, CHAPTERS, PALACE_CHAPTERS, type Scenery, chapterAt, distanceAt, initialFlow, stepFlow, stepTunnel, tunnelHint } from './kaleidoscope';
 import { RideRecorder } from '../diary/rides';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -23,7 +23,7 @@ type PassNotice = { sequence: number; text: string };
 type PlayStatus = 'ready' | 'running' | 'paused' | 'finished';
 type Mode = 'scenic' | 'arcade';
 interface Stats { winner?: string; remaining?: number; gliding?: boolean; targets?: number; cleared?: number; place?: string; average?: number; columns?: number; result?: EgyptResult; flow?: number; multiplier?: number; inside?: boolean; rivals?: { name: string; gap: number }[]; position?: number; distance?: number; speed: number; altitude: number; score: number; elapsed: number; effortHint: number; target: string; direction: string; }
-const WORLD_NAMES: Record<Environment, string> = { valley: 'Valley', space: 'Space', road: 'Road', kaleidoscope: 'The Palace of Light', egypt: 'Ancient Egypt' };
+const WORLD_NAMES: Record<Environment, string> = { valley: 'Valley', space: 'Space', road: 'Road', kaleidoscope: 'Kaleidoscope', egypt: 'Ancient Egypt' };
 const COMFORTABLE_POWER_KEY = 'skycycle.referenceWatts';
 const COMFORTABLE_POWER_MIN = 30;
 const COMFORTABLE_POWER_MAX = 200;
@@ -68,6 +68,11 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
     } catch { /* Optional preference. */ }
     return window.matchMedia('(pointer: coarse)').matches ? 'medium' : 'high';
   });
+  const [scenery, setScenery] = useState<Scenery>(() => {
+    try { return localStorage.getItem('skycycle.scenery') === 'palace' ? 'palace' : 'tunnels'; }
+    catch { return 'tunnels'; }
+  });
+  const chapters = scenery === 'palace' ? PALACE_CHAPTERS : CHAPTERS;
   const [diagnostics, setDiagnostics] = useState(false);
   const frames = useRef<RideFrames | null>(null);
   const [challenge, setChallenge] = useState(true);
@@ -208,13 +213,13 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
       if (cancelled) { graphics.dispose(); return; }
       const webGpu = graphics.label.startsWith('WebGPU');
       setGraphicsNotice(webGpu || isEgypt ? '' : 'WebGPU is unavailable. The ride is using WebGL.');
-      renderer.domElement.setAttribute('aria-label', isEgypt ? 'Akhetaten, from the Nile to the open courts of the Aten' : isTunnel ? 'Cycling through The Palace of Light' : environment === 'road' ? 'Road cycling race with five simulated riders' : environment === 'space' ? 'Flying bicycle among planets and spiral galaxies' : 'Three-dimensional flying bicycle in a mountain valley');
+      renderer.domElement.setAttribute('aria-label', isEgypt ? 'Akhetaten, from the Nile to the open courts of the Aten' : isTunnel ? scenery === 'palace' ? 'Cycling through The Palace of Light' : 'Cycling through kaleidoscopic tunnels in space' : environment === 'road' ? 'Road cycling race with five simulated riders' : environment === 'space' ? 'Flying bicycle among planets and spiral galaxies' : 'Three-dimensional flying bicycle in a mountain valley');
 
       let world;
       let valley: ReturnType<NonNullable<typeof amber>['createAmber']> | undefined;
       try {
         valley = amber?.createAmber(valleyQuality, isRoad, modeRef.current === 'arcade');
-        world = valley ?? (isEgypt ? egypt!.createEgypt(egyptQuality) : createWorld(isTunnel ? palaceQuality : 'high', environment, 'enhanced', true));
+        world = valley ?? (isEgypt ? egypt!.createEgypt(egyptQuality) : createWorld(isTunnel ? palaceQuality : 'high', environment, 'enhanced', true, scenery));
       } catch (error) { graphics.dispose(); throw error; }
       const camera = new THREE.PerspectiveCamera(60, 1, .3, 1700);
       if (frames.current) frames.current = new RideFrames();
@@ -409,7 +414,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
           const fov = egyptFov(routeTime, reducedEffectsRef.current);
           if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
         } else if (isTunnel) {
-          palaceView(flight,camera,targetCamera,targetLook,encounterLook,!!lotus,!!lotus?.qualified);
+          palaceView(flight,camera,targetCamera,targetLook,encounterLook,!!lotus,!!lotus?.qualified,scenery);
         } else {
         targetCamera.set(flight.x - Math.sin(flight.heading) * 18, flight.y + 8, flight.z + Math.cos(flight.heading) * 18);
         targetLook.set(flight.x + Math.sin(flight.heading) * 28, flight.y + 3 + flight.pitch * 14, flight.z - Math.cos(flight.heading) * 28);
@@ -447,12 +452,12 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
             const d = distanceAt(flight.z);
             const target = lotus.qualified && flight.elapsed >= LOTUS_PASS + 1
               ? flight.elapsed >= 294 ? 'The Cosmic Dawn' : 'Beyond the Lotus'
-              : d >= 2510 ? 'The Lotus' : CHAPTERS[chapterAt(d)];
+              : d >= 2510 ? 'The Lotus' : chapters[chapterAt(d)];
             setStats({ ...challengeStats(), speed: flight.speed * 3.6, altitude: flight.y, score, elapsed: flight.elapsed, effortHint: 1, target, direction: '' });
           }
           else if (isTunnel) {
             const d = distanceAt(flight.z), hint = tunnelHint(flight);
-            const place = d % JOURNEY_LENGTH >= 2510 ? 'The Lotus' : CHAPTERS[chapterAt(d)];
+            const place = d % JOURNEY_LENGTH >= 2510 ? 'The Lotus' : chapters[chapterAt(d)];
             const guide = !flow.inside ? 'Return to the light' : chapterAt(d) === 5 ? 'Follow the open centre' : 'Follow the light';
             setStats({ speed: flight.speed * 3.6, altitude: flight.y, score, elapsed: flight.elapsed, effortHint: hint,
               target: `${place} | ${guide}`, direction: hint > 1.025 ? '↑' : hint < .975 ? '↓' : '→',
@@ -468,7 +473,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
     };
     void start().catch(() => { if (!cancelled) setError('3D graphics could not start.'); });
     return () => { cancelled = true; cleanup?.(); };
-  }, [environment, gpuFailed, graphicsAttempt, playRequested, challenge, egyptQuality, valleyQuality, palaceQuality]);
+  }, [environment, gpuFailed, graphicsAttempt, playRequested, challenge, egyptQuality, valleyQuality, palaceQuality, scenery]);
   const launch = () => { if (!engine.current) { setPlayRequested(true); return; } engine.current.reset(); changeStatus('running'); };
   const preparing = playRequested && !graphicsReady;
   const freshValue = (v: number | undefined, at: number | undefined) => v !== undefined && Date.now() - (at ?? state.sample.timestamp) < 3000 && ['simulated', 'connected'].includes(state.status) ? Math.round(v) : '—';
@@ -541,7 +546,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
         </>}
       </div>}
       {isAmber && stats.place && status === 'running' && <div className="amber-place" key={stats.place}>{stats.place}</div>}
-      {status === 'running' && (isEgypt || lotusRide) && <div key={lotusRide ? stats.target : undefined} className={lotusRide ? "ride-place palace-title" : "ride-place"}>{isEgypt ? egyptLabel : stats.elapsed === 0 ? CHAPTERS[0] : stats.target}</div>}
+      {status === 'running' && (isEgypt || lotusRide) && <div key={lotusRide ? stats.target : undefined} className={lotusRide ? "ride-place palace-title" : "ride-place"}>{isEgypt ? egyptLabel : stats.elapsed === 0 ? chapters[0] : stats.target}</div>}
       {status === 'running' && !isEgypt && !lotusRide && !immersive && <div className="target-guide"><b>{stats.direction}</b><span>{stats.target}</span></div>}
       {isRoad && status === 'running' && !immersive && <>
         {passNotice && <div key={passNotice.sequence} className="race-pass" role="status">{passNotice.text}</div>}
@@ -600,7 +605,12 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
       {(isEgypt || isAmber || isTunnel) && <>
         <small className="muted">{isAmber ? 'Amber Valley' : isTunnel ? WORLD_NAMES.kaleidoscope : 'Akhetaten'} · {BUILD_INFO.commit}</small>
         <div className="flight-options egypt-options">
-          <label>{isAmber ? 'Valley detail' : isTunnel ? 'Palace detail' : 'Egypt detail'}<select disabled={playRequested} value={isAmber ? valleyQuality : isTunnel ? palaceQuality : egyptQuality} onChange={e => {
+          {isTunnel && <label>Scenery<select disabled={playRequested} value={scenery} onChange={e => {
+            const next = e.target.value as Scenery;
+            setScenery(next);
+            try { localStorage.setItem('skycycle.scenery', next); } catch { /* Optional. */ }
+          }}><option value="tunnels">Pulsing tunnels</option><option value="palace">The Palace of Light</option></select></label>}
+          <label>{isAmber ? 'Valley detail' : isTunnel ? 'Kaleidoscope detail' : 'Egypt detail'}<select disabled={playRequested} value={isAmber ? valleyQuality : isTunnel ? palaceQuality : egyptQuality} onChange={e => {
             const quality = e.target.value as Quality;
             if (isAmber) setValleyQuality(quality); else if (isTunnel) setPalaceQuality(quality); else setEgyptQuality(quality);
             try { localStorage.setItem(isAmber ? 'skycycle.valleyQuality' : isTunnel ? 'skycycle.palaceQuality' : 'skycycle.egyptQuality', quality); } catch { /* Optional. */ }
@@ -610,7 +620,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
             setDiagnostics(e.target.checked);
           }}/> Frame stats · local only</label>
         </div>
-        {playRequested && <small className="muted">Reset ride to change detail.</small>}
+        {playRequested && <small className="muted">Reset ride to change {isTunnel ? 'scenery or detail' : 'detail'}.</small>}
         {diagnostics && <p className="muted">{frames.current?.summary()}</p>}
       </>}
       <div className="settings-grid">

@@ -19,7 +19,7 @@ it('adapts every tunnel GLSL material, keeps scene effects bounded and releases 
   vi.stubGlobal('navigator', { gpu: {} }); vi.stubGlobal('window', { devicePixelRatio: 2 });
   try {
     for (const quality of ['low', 'medium', 'high'] as const) {
-      const world = createWorld(quality, 'kaleidoscope');
+      const world = createWorld(quality, 'kaleidoscope', 'enhanced', true, 'palace');
       const original = (world.scene.getObjectByName('kaleidoscope-liquid-glass') as THREE.Mesh).material as THREE.Material;
       const dispose = vi.spyOn(original, 'dispose');
       const graphics = await createCinematic(quality), camera = new THREE.PerspectiveCamera();

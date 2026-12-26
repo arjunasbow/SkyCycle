@@ -3,7 +3,9 @@ import { DEFAULT_RIDE_SECONDS, BIKE_HIT_HEIGHT, clamp, courseEffortHint, stepFli
 
 // Distances are continuous; recycling visuals never changes the rider's coordinates.
 export const JOURNEY_LENGTH = 2880;
-export const CHAPTERS = ['The Crystal Garden', 'The Hall of a Thousand Mirrors', 'The Peacock Gallery',
+export type Scenery = 'tunnels' | 'palace';
+export const CHAPTERS = ['Aurora', 'Prism', 'Liquid Glass', 'Luminous Garden', 'Starlace', 'The Great Mandala'] as const;
+export const PALACE_CHAPTERS = ['The Crystal Garden', 'The Hall of a Thousand Mirrors', 'The Peacock Gallery',
   'The Cathedral of Colours', 'The Infinite Palace', 'The Great Mandala'] as const;
 const cruise = 9.4;
 export const CHAPTER_STARTS = [0,45,90,135,180,240].map(t=>t*cruise);

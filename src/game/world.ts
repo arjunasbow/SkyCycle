@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { addKaleidoscope } from './kaleidoscope-scene';
-import { addTunnelRider, createDetailedCyclingRig } from './tunnel-rider';
+import { propellerBike } from './amber/flyer';
+import { createDetailedCyclingRig } from './tunnel-rider';
 import { upgradeRoadBike } from './cinematic-bike';
-import type { FlowState } from './kaleidoscope';
+import type { FlowState, Scenery } from './kaleidoscope';
 import { BALLOON_OFFSET_Y, BALLOON_RADII, createCourse, type Target } from './flight';
 import { addSpaceScenery } from './space';
 import { addSputnik } from './sputnik';
@@ -26,10 +27,31 @@ export interface World {
   ready?: Promise<THREE.Texture[]>;
   updateEgypt?: (time: number, result: import('./egypt-challenge').EgyptResult | undefined, reduced: boolean, effort?: number) => void;
   scene: THREE.Scene; bike: THREE.Group; propeller: THREE.Group; wheels: THREE.Mesh[]; targets: Target[]; targetObjects: THREE.Object3D[]; updateSpace?: (time: number, state: ValleyCompanionState, reduced: boolean) => void; resetSpace?: () => void; updateValley?: (time: number, state: ValleyCompanionState, reduced: boolean) => void; resetValley?: () => void; updateTunnel?: (time: number, flow: FlowState, reduced: boolean) => void; updateRace?: (race: RaceState, timed: boolean, dt?: number) => void; update: (time: number, thrust: number, dt: number, cadence?: number) => void; resetTargets: () => void; celebrate: (index: number) => void; dispose: () => void; }
-export function createWorld(quality: Quality, environment: Exclude<Environment, 'egypt'> = 'valley', valleyStyle: ValleyStyle = 'enhanced', cinematic = false): World {
+export function createWorld(quality: Quality, environment: Exclude<Environment, 'egypt'> = 'valley', valleyStyle: ValleyStyle = 'enhanced', cinematic = false, scenery: Scenery = 'tunnels'): World {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xc6dcd3); scene.fog = new THREE.Fog(0xc6dcd3, 220, quality === 'low' ? 1050 : 1550);
   scene.add(new THREE.HemisphereLight(0xfff2dc, 0x68816a, 2.4));
   const sun = new THREE.DirectionalLight(0xffe6bd, 2.6); sun.position.set(-350, 600, 160); scene.add(sun);
+  if (environment === 'kaleidoscope') {
+    const route = addKaleidoscope(scene, quality, scenery);
+    const flyer = propellerBike(scene, quality);
+    let reduced = false;
+    return {
+      scene, bike: flyer.bike, wheels: flyer.wheels, propeller: flyer.propeller, ready: route.ready,
+      targets: [], targetObjects: [], celebrate() {}, resetTargets: flyer.reset,
+      updateTunnel(time, flow, quiet) {
+        reduced = quiet;
+        route.update(time, flyer.bike.position, flow, quiet);
+      },
+      update(_time, thrust, dt, cadence) {
+        const rpm = cadence ?? (thrust > .01 ? 80 * Math.min(1.5, thrust) : 0);
+        flyer.update(dt, rpm, thrust, reduced);
+      },
+      dispose() {
+        route.dispose();
+        disposeScene(scene);
+      },
+    };
+  }
   const material = (color: number, extra = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra });
   const groundMat = material(colors.ground), treeMat = material(colors.tree), trunkMat = material(colors.trunk), roofMat = material(colors.roof), creamMat = material(colors.cream), goldMat = material(colors.gold), rockMat = material(0x8d9b88);
   const box = new THREE.BoxGeometry(1, 1, 1), cone = new THREE.ConeGeometry(1, 1, 5), sphere = new THREE.IcosahedronGeometry(1, 1);
@@ -89,7 +111,6 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
   const space = environment === 'space' ? addSpaceScenery(scene, quality, cinematic) : undefined;
   const sputnik = space ? addSputnik(scene,quality) : undefined; let spaceReduced = false;
   const road = environment === 'road' ? addRoadScenery(scene, quality, cinematic) : undefined;
-  const kaleidoscope = environment === 'kaleidoscope' ? addKaleidoscope(scene, quality) : undefined;
   const detailedFlight = (environment === 'valley' || environment === 'space') && cinematic;
   const balloonGeometry = detailedFlight ? new THREE.SphereGeometry(1, quality === 'low' ? 24 : 40, 20) : sphere;
   if (detailedFlight) {
@@ -115,7 +136,7 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
       const rope=mesh(ropeGeometry,creamMat,0,0,0,.045,delta.length(),.045,group);rope.position.copy(a).add(b).multiplyScalar(.5);rope.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
     }
   };
-  const targets = environment === 'road' || kaleidoscope ? [] : createCourse(), targetObjects: THREE.Object3D[] = [];
+  const targets = environment === 'road' ? [] : createCourse(), targetObjects: THREE.Object3D[] = [];
   const polishedGold = enhanced || detailedFlight ? new THREE.MeshStandardMaterial({ color: 0xffc65c, metalness: .45, roughness: .3, emissive: 0xb77a18, emissiveIntensity: .22 }) : goldMat;
   const ringGeo = new THREE.TorusGeometry(6.5, .45, detailedFlight ? 14 : enhanced ? 10 : 6, detailedFlight ? 64 : quality === 'low' ? 24 : 40);
   for (let i = 0; i < targets.length; i++) {
@@ -132,7 +153,7 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
     }
   }
   // Side balloons are collectible bonus targets too; they do not redirect auto-steering.
-  for (let i = 0; i < (environment === 'road' || kaleidoscope ? 0 : 6); i++) {
+  for (let i = 0; i < (environment === 'road' ? 0 : 6); i++) {
     const x = (i % 2 ? -1 : 1) * (180 + random() * 100), y = 85 + random() * 60, z = -200 - i * 390;
     const group = new THREE.Group(); group.position.set(x, y, z); scene.add(group); targetObjects.push(group);
     targets.push({ x, y, z, radius: 13, hit: false, kind: 'balloon', bonus: true, balloonOffsetY: 0, balloonRadii: [13, 17, 13] });
@@ -161,12 +182,10 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
   }
   for (const [a, b] of [[[0, .72, .95], [0, 1.65, .35]], [[0, 1.65, .35], [0, .72, -.05]], [[0, .72, -.05], [0, .72, .95]], [[0, .72, -.05], [0, 1.6, -.85]], [[0, 1.65, .35], [0, 1.6, -.85]], [[0, 1.8, -.9], [0, .72, -.95]]]) tube(a, b, .065, orange);
   mesh(box, dark, 0, 1.8, .37, .5, .12, .55, bike); tube([-.45, 1.94, -.85], [.45, 1.94, -.85], .05, metal);
-  let tunnelRider = kaleidoscope ? addTunnelRider(bike, quality) : undefined;
-  if (!kaleidoscope) {
+  let tunnelRider: ReturnType<typeof createDetailedCyclingRig> | undefined;
   // Stylized rider: cream helmet, jacket and articulated legs.
   mesh(sphere, creamMat, 0, 2.85, -.15, .32, .35, .34, bike).name = 'rider-helmet'; tube([0, 1.9, .3], [0, 2.55, -.05], .24, treeMat).name = 'rider-torso';
   for (const side of [-1, 1]) { tube([side * .2, 2.5, -.05], [side * .4, 1.95, -.85], .08, creamMat); tube([side * .18, 1.92, .3], [side * .23, 1.35, -.1], .1, dark).name = `rider-thigh-${side}`; tube([side * .23, 1.35, -.1], [side * .25, .8, 0], .08, creamMat).name = `rider-shin-${side}`; }
-  }
   const propeller = new THREE.Group(); propeller.name = 'bike-rotor'; propeller.position.set(0, 1.5, -1.9); bike.add(propeller);
   const exhausts: THREE.Group[] = [];
   if (space) {
@@ -221,7 +240,7 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
   if (road) { bike.scale.setScalar(1.25); propeller.visible = false; road.attachRiders(bike); }
   const resetTargets = () => { tunnelRider?.reset(); burst.visible = false; targets.forEach((t, i) => { t.hit = false; targetObjects[i].visible = true; }); };
   return {
-    ready: kaleidoscope?.ready, scene, bike, propeller, wheels, targets, targetObjects, resetTargets, celebrate, resetSpace: sputnik?.reset, updateSpace: sputnik ? (time,state,reduced)=>{spaceReduced=reduced;sputnik.update(time,bike,state,reduced);} : undefined, resetValley: wildlife?.reset, updateValley: wildlife ? (time, state, reduced) => { wildlife.update(time, bike, state, reduced); valleyRace?.update(time, reduced); } : undefined, updateRace: road?.update, updateTunnel: kaleidoscope ? (time, flow, reduced) => kaleidoscope.update(time, bike.position, flow, reduced) : undefined,
+    scene, bike, propeller, wheels, targets, targetObjects, resetTargets, celebrate, resetSpace: sputnik?.reset, updateSpace: sputnik ? (time,state,reduced)=>{spaceReduced=reduced;sputnik.update(time,bike,state,reduced);} : undefined, resetValley: wildlife?.reset, updateValley: wildlife ? (time, state, reduced) => { wildlife.update(time, bike, state, reduced); valleyRace?.update(time, reduced); } : undefined, updateRace: road?.update,
     update(time, thrust, dt, cadence) {
       tunnelRider?.update(cadence ?? (thrust > .01 ? 80 * Math.min(1.5, thrust) : 0), dt);
       if (burst.visible) {
@@ -232,6 +251,20 @@ export function createWorld(quality: Quality, environment: Exclude<Environment, 
       if (!space) propeller.rotation.z += dt * (thrust * 38 + 1);
       exhausts.forEach((exhaust, i) => { exhaust.scale.z = .18 + Math.min(2, Math.max(0, thrust)) * (.85 + .06 * Math.sin((spaceReduced ? 0 : time) * 32 + i * 2)); });
       if (!road) wheels.forEach(w => { const wheel = detailedFlight ? w.parent! : w; wheel.rotation.z += dt * thrust * 6 * (detailedFlight ? -1 : 1); }); targets.forEach((t, i) => { targetObjects[i].visible = !t.hit; if (t.kind === 'balloon') targetObjects[i].rotation.y = Math.sin(time * .5) * .1; }); animateScenery(time); enhanced?.update(time, bike.position); space?.update(time,spaceReduced); },
-    dispose() { kaleidoscope?.dispose(); const geometries = new Set<THREE.BufferGeometry>(), mats = new Set<THREE.Material>(); scene.traverse(o => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) { geometries.add(o.geometry); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => mats.add(m)); if (o instanceof THREE.InstancedMesh) o.dispose(); } }); geometries.forEach(g => g.dispose()); mats.forEach(m => m.dispose()); scene.clear(); }
+    dispose() { disposeScene(scene); }
   };
+}
+
+function disposeScene(scene: THREE.Scene) {
+  const geometries = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>();
+  scene.traverse(o => {
+    if (o instanceof THREE.Mesh || o instanceof THREE.Points) {
+      geometries.add(o.geometry);
+      for (const material of Array.isArray(o.material) ? o.material : [o.material]) materials.add(material);
+      if (o instanceof THREE.InstancedMesh) o.dispose();
+    }
+  });
+  geometries.forEach(g => g.dispose());
+  materials.forEach(m => m.dispose());
+  scene.clear();
 }

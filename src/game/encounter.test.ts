@@ -36,8 +36,14 @@ it('keeps the detailed rider pedalling in opposite phases, and freezes or resets
   const moving = left.position.clone(); world.update(2, 1, 0, 80); expect(left.position).toEqual(moving);
   world.update(3, 1, .1, 0); expect(left.position).toEqual(moving);
   world.resetTargets(); expect(left.position).toEqual(initial);
-  const helmet = world.bike.getObjectByName('rider-helmet') as THREE.Mesh;
-  expect(helmet.geometry).toBeInstanceOf(THREE.SphereGeometry);
+  expect(world.bike.name).toBe('The Wiesenau Flyer');
+  expect(world.bike.getObjectByName('Leather flying coat, cap and brass goggles')).toBeInstanceOf(THREE.Mesh);
+  expect(world.bike.getObjectByName('Silk muffler')).toBeInstanceOf(THREE.Mesh);
+  const wings = world.bike.getObjectByName('Brass nacelle and leather panniers') as THREE.Mesh;
+  wings.geometry.computeBoundingBox();
+  expect(wings.geometry.boundingBox!.min.x).toBeLessThan(-2.4);
+  expect(wings.geometry.boundingBox!.max.x).toBeGreaterThan(2.4);
+  expect(world.propeller.name).toBe('Walnut propeller');
   world.dispose();
 });
 it('uses only fresh cadence while connected and a bounded estimate for power-only input', () => {

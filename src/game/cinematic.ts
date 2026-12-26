@@ -100,7 +100,7 @@ export async function createCinematic(quality: Quality, environment: Environment
           replaced.add(object.material as THREE.Material); object.material = material;
         }
         // HDR values produce a restrained halo on the light sources, not on the HUD or rider.
-        if (colouredBatches.includes(object.name) && object.material instanceof THREE.MeshBasicMaterial) {
+        if (colouredBatches.includes(object.name) && object.material instanceof THREE.MeshBasicMaterial && !object.material.map) {
           const original = object.material as THREE.MeshBasicMaterial;
           const material = new MeshBasicNodeMaterial({ color: original.color, side: original.side, transparent: original.transparent, opacity: original.opacity, depthWrite: original.depthWrite });
           material.colorNode = color(original.color).mul(CINEMATIC_LIGHTING.ringGain);

@@ -85,13 +85,14 @@ it('keeps scene pools bounded across unlimited chapters and disposes all resourc
   }
 });
 
-it('sends broad ring highlights toward the rider every four seconds in the garden and mirrored hall', () => {
+it('sends broad ring highlights toward the rider every four seconds until the mandala', () => {
   expect(approachingRingLight(300, 1, 400, false)).toBeCloseTo(1);
   expect(approachingRingLight(160, 2, 400, false)).toBeCloseTo(1);
   expect(approachingRingLight(20, 3, 400, false)).toBeCloseTo(1);
   expect(approachingRingLight(300, 2, 400, false)).toBeLessThan(.001);
   expect(approachingRingLight(300, 5, 900, false)).toBeCloseTo(1);
-  for (const d of [1600, 2000, 2500]) expect(approachingRingLight(300, 1, d, false)).toBe(0);
+  for (const d of [100, 1600, 1950]) expect(approachingRingLight(300, 1, d, false)).toBeCloseTo(1);
+  for (const d of [2200, 2500]) expect(approachingRingLight(300, 1, d, false)).toBe(0);
   expect(approachingRingLight(300, 1, 400, true)).toBe(0);
 });
 it('replaces the dotted trail with a gliding bird and a stable exterior starfield', () => {

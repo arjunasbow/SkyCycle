@@ -12,6 +12,7 @@ parser.add_argument('--url', default='http://localhost:5194/')
 parser.add_argument('--width',type=int,default=960)
 parser.add_argument('--height',type=int,default=540)
 parser.add_argument('--quality',default='high')
+parser.add_argument('--scenery', choices=['tunnels','palace'], default='palace')
 parser.add_argument('--mode',default='standard')
 parser.add_argument('--sheet',default='palace')
 parser.add_argument('--tile',type=int,default=480)
@@ -25,7 +26,7 @@ with sync_playwright() as p:
     page.on('pageerror',lambda e: print(e))
     page.on('console',lambda msg: print(msg.text) if msg.type in ['error','warning'] else None)
     page.goto(args.url)
-    page.evaluate("""async ([width,height,quality,mode])=>{
+    page.evaluate("""async ([width,height,quality,mode,scenery])=>{
       const game = s=>import('/src/game/'+s+'.ts');
       const {createWorld}=await game('world'), {createGraphics}=await game('graphics');
       const {PaceChallenge}=await game('pace-challenge'), {palaceView}=await game('palace/camera');
@@ -33,7 +34,7 @@ with sync_playwright() as p:
       const {DEFAULT_CALIBRATION,initialFlight}=await game('flight');
       const T=await import('/node_modules/.vite/deps/three.js');
       const cam=new T.PerspectiveCamera(60,width/height,.3,1700);
-      const g=await createGraphics(mode,quality,'kaleidoscope'),w=createWorld(quality,'kaleidoscope');
+      const g=await createGraphics(mode,quality,'kaleidoscope'),w=createWorld(quality,'kaleidoscope','enhanced',true,scenery);
       const look=new T.Vector3(),tmp=new T.Vector3();
       g.renderer.setSize(width,height);
       w.bike.position.set(0,45,110);
@@ -44,7 +45,7 @@ with sync_playwright() as p:
         w.bike.rotation.set(f.pitch,-f.heading,-f.bank,'YXZ');
         w.updateTunnel(f.elapsed,flow,false);
         w.update(f.elapsed,1,1/60,80);
-        palaceView(f,cam,cam.position,look,tmp,true,q.qualified);
+        palaceView(f,cam,cam.position,look,tmp,true,q.qualified,scenery);
         cam.lookAt(look);
         g.render(w.scene,cam,f.elapsed,false,1/60);
       };
@@ -72,7 +73,7 @@ with sync_playwright() as p:
         const info=g.renderer.info.render;
         return [g.label,info.drawCalls??info.calls,info.triangles,g.renderer.domElement.toDataURL('image/jpeg',.946)];
       }
-    }""",[args.width,args.height,args.quality,args.mode])
+    }""",[args.width,args.height,args.quality,args.mode,args.scenery])
     size=(args.tile,round(args.tile*args.height/args.width))
     sheet = Image.new('RGB',(size[0]*2,size[1]*((len(args.seconds)+1)//2)))
     for i,t in enumerate(args.seconds):

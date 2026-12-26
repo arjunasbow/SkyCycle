@@ -40,43 +40,47 @@ it('follows all six thresholds at the calibrated pace and caps ornamental respon
   expect(below.flow.ripple).toBeLessThan(0);
 });
 
-it('bounds all active instance buffers through the route and disposes every inlay once', async () => {
-  const world = createWorld('medium', 'kaleidoscope');
-  const ride = simulation();
-  const maps = await world.ready!;
-  expect(maps.map((m) => m.name)).toEqual(['inlay', 'rose', 'harmony', 'spiral', 'nebula']);
-  const disposed: string[] = [];
-  maps.forEach((m) => m.addEventListener('dispose', () => disposed.push(m.name)));
-  const seen = new Set<string>();
-  for (let second = 0; second <= 300; second++) {
-    ride.advance(second, 1);
-    const { x, y, z } = ride.bike;
-    world.bike.position.set(x, y, z);
-    world.updateTunnel!(second, ride.flow, false);
-    world.scene.traverseVisible((o) => {
-      if (!(o instanceof T.InstancedMesh)) return;
-      seen.add(o.name);
-      if (o.count > o.instanceMatrix.count || (o.instanceColor && o.count > o.instanceColor.count)) {
-        throw new Error(`${o.name} overflow at second ${second}`);
-      }
-    });
+it.each(['tunnels', 'palace'] as const)(
+  'bounds all active %s buffers through the route and disposes every inlay once',
+  async (scenery) => {
+    const world = createWorld('high', 'kaleidoscope', 'enhanced', true, scenery);
+    const ride = simulation();
+    const maps = await world.ready!;
+    expect(maps.map((m) => m.name)).toEqual([
+      'inlay',
+      scenery === 'palace' ? 'rose' : 'prism',
+      'harmony',
+      'spiral',
+      'nebula',
+    ]);
+    const disposed: string[] = [];
+    maps.forEach((m) => m.addEventListener('dispose', () => disposed.push(m.name)));
+    const seen = new Set<string>();
+    for (let second = 0; second <= 300; second++) {
+      ride.advance(second, 1);
+      const { x, y, z } = ride.bike;
+      world.bike.position.set(x, y, z);
+      world.updateTunnel!(second, ride.flow, false);
+      world.scene.traverseVisible((o) => {
+        if (!(o instanceof T.InstancedMesh)) return;
+        seen.add(o.name);
+        if (o.count > o.instanceMatrix.count || (o.instanceColor && o.count > o.instanceColor.count)) {
+          throw new Error(`${o.name} overflow at second ${second}`);
+        }
+      });
+    }
+    const expected =
+      scenery === 'tunnels'
+        ? ['tunnel-aurora', 'tunnel-prism', 'tunnel-liquid', 'tunnel-bloom', 'tunnel-starlace']
+        : ['crystal-blossom', 'palace-gallery-1', 'peacock-fans', 'rose-passages', 'armillary'];
+    for (const name of [...expected, 'mandala-jewels', 'lotus-whorl-2']) expect(seen.has(name), name).toBe(true);
+    world.dispose();
+    expect(disposed.sort()).toEqual(maps.map((m) => m.name).sort());
   }
-  for (const name of [
-    'crystal-blossom',
-    'palace-gallery-1',
-    'peacock-fans',
-    'rose-passages',
-    'armillary',
-    'mandala-jewels',
-    'lotus-whorl-2',
-  ])
-    expect(seen.has(name), name).toBe(true);
-  world.dispose();
-  expect(disposed.sort()).toEqual(maps.map((m) => m.name).sort());
-});
+);
 
 it('holds the flower closed below goal and restores a clean opening vista on replay', () => {
-  const world = createWorld('low', 'kaleidoscope');
+  const world = createWorld('low', 'kaleidoscope', 'enhanced', true, 'palace');
   const ride = simulation();
   const cam = new T.PerspectiveCamera(60, 390 / 844, 0.3, 1700),
     look = new T.Vector3(),
@@ -85,7 +89,7 @@ it('holds the flower closed below goal and restores a clean opening vista on rep
   const { x, y, z } = ride.bike;
   world.bike.position.set(x, y, z);
   world.updateTunnel!(299, ride.flow, false);
-  palaceView(ride.bike, cam, cam.position, look, focus, true, false);
+  palaceView(ride.bike, cam, cam.position, look, focus, true, false, 'palace');
   const rays = world.scene.getObjectByName('lotus-evening-light')!;
   expect(rays.visible).toBe(true);
   expect(world.scene.getObjectByName('cosmic-dawn')!.visible).toBe(false);
@@ -93,8 +97,8 @@ it('holds the flower closed below goal and restores a clean opening vista on rep
   const fresh = simulation();
   world.bike.position.set(0, 45, 110);
   world.updateTunnel!(0, fresh.flow, false);
-  palaceView(fresh.bike, cam, cam.position, look, focus, true, false);
-  expect(cam.zoom).toBe(1);
+  palaceView(fresh.bike, cam, cam.position, look, focus, true, false, 'palace');
+  expect(cam.zoom).toBeCloseTo(cam.aspect / 0.62);
   expect(world.scene.getObjectByName('kaleidoscope-lotus')!.visible).toBe(false);
   expect(world.scene.getObjectByName('palace-gatehouse')!.visible).toBe(true);
   world.dispose();

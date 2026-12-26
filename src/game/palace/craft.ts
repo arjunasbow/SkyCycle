@@ -1,11 +1,12 @@
 import * as T from 'three';
+import type { Scenery } from '../kaleidoscope';
 
 export const tau = Math.PI * 2;
 export const smooth = T.MathUtils.smoothstep;
 export type Point = [number, number, number];
 export const { sin, cos } = Math;
 
-export function loadArt() {
+export function loadArt(scenery: Scenery) {
   const pending: Promise<void>[] = [];
   function panel(name: string) {
     // Geometry and simulation tests run without a DOM.
@@ -25,7 +26,7 @@ export function loadArt() {
   }
   const maps = {
     atlas: panel('inlay'),
-    rose: panel('rose'),
+    ornament: panel(scenery === 'palace' ? 'rose' : 'prism'),
     mandala: panel('harmony'),
     spiral: panel('spiral'),
     nebula: panel('nebula'),
