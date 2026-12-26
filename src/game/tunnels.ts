@@ -51,14 +51,16 @@ function light(map: T.Texture) {
   return m;
 }
 
-// Each pulse travels from 440 m ahead to 120 m behind the rider. The last wave
-// releases the rider into open space before the first layer of the mandala.
-const PULSE_SECONDS = 10;
+// Keep the original four-second sweep from 440 m ahead to 120 m behind
+// the rider, then leave six quiet seconds before the next wave.
+const PULSE_INTERVAL = 10;
+const PULSE_SPEED = 140;
 export function approachingRingLight(ahead: number, time: number, distance: number, reduced: boolean) {
   if (reduced) return 0;
+  const age = time - Math.floor(time / PULSE_INTERVAL) * PULSE_INTERVAL;
+  if (age >= 4) return 0;
   const phase = ((distance % JOURNEY_LENGTH) + JOURNEY_LENGTH) % JOURNEY_LENGTH;
-  const cycle = time / PULSE_SECONDS;
-  const centre = 440 - (cycle - Math.floor(cycle)) * 560;
+  const centre = 440 - age * PULSE_SPEED;
   return Math.exp(-(((ahead - centre) / 38) ** 2)) * (1 - smooth(phase, 1990, 2160));
 }
 
@@ -112,7 +114,7 @@ export function addTunnels(scene: T.Scene, quality: Quality, art: Art) {
   ];
   const names = ['aurora', 'prism', 'liquid', 'bloom', 'starlace'];
   const rims = shapes.map((geo, i) => instancePool(scene, 'tunnel-' + names[i], geo, ribbon, count));
-  // The hexagonal prism carries an additional counter-rotating outline on alternate rings.
+  // The hexagonal prism carries an additional mirrored outline on alternate rings.
   const outlines = [
     winding(5, 8, steps, 1, (_, v, w) => [1.25 + 0.22 * w + 0.056 * v, 0.21 * w]),
     winding(5, 6, 4, 1, (a, v) => [(1 + 0.08 * v) / cos((a % (tau / 6)) - tau / 12), 0]),
@@ -148,11 +150,10 @@ export function addTunnels(scene: T.Scene, quality: Quality, art: Art) {
   return (distance: number, time: number, flow: FlowState, reduced: boolean) => {
     const timed = flow.bloom !== undefined;
     const power = timed ? flow.resonance : flow.charge / 30;
-    const t = reduced ? 0 : time;
     // A replay can reset the simulation before the next bike transform arrives.
     if (timed && time === 0) distance = 0;
     const first = Math.floor((distance - 60) / 5) * 5;
-    trails(distance, t, flow, power, reduced);
+    trails(distance, time, flow, power, reduced);
     let visible = false;
     for (let i = count - 1; i >= 0; i--) {
       const d = first + i * 5,
@@ -177,17 +178,13 @@ export function addTunnels(scene: T.Scene, quality: Quality, art: Art) {
       const pulse = approachingRingLight(ahead, time, d, reduced);
       const age = time - flow.ripple;
       const wave = reduced ? 0 : Math.exp(-(((ahead - age * 85) / 30) ** 2)) * (1 - smooth(age, 1.3, 4));
-      const breath = sin(t * 1.35 + d * 0.041);
-      // Let sections open into the stars. Their silhouettes change with both
-      // distance and phase, independently of the camera or the rider's speed.
-      const window = (0.5 - 0.5 * cos(phase * 0.029)) ** 4;
-      const radius = corridorRadius(d) * (1 + 0.056 * breath + 0.105 * pulse + 0.13 * wave + open * 3);
-      const shell = radius * (1 + window * 0.86);
-      const widen = 1 + 0.16 * sin(phase * 0.018) * window;
+      // Anchor every winding to the route. Only light travels along the glass.
+      const radius = corridorRadius(d) * (1 + open * 3);
+      const shell = radius * 1.12;
       const strength = ((1 - open) ** 2 * (1 - smooth(ahead, 25, 385))) / (1 + Math.max(0, ahead - 30) * 0.04) ** 1.35;
       // Preserve the approaching crest as the rings recede into the distance.
       const crest = (pulse * (1 - open) ** 2 * (1 - smooth(ahead, 310, 385))) / (1 + Math.max(0, ahead - 30) * 0.016);
-      const spin = (ch % 2 ? -1 : 1) * (d * 0.012 + t * 0.064) + 0.23 * sin(d * 0.025 + t * 0.29);
+      const spin = (ch % 2 ? -1 : 1) * d * 0.012 + 0.23 * sin(d * 0.025);
       const colors = tones[ch];
       const index = Math.floor(phase / 5);
       const colour = colors[index % 3];
@@ -208,11 +205,11 @@ export function addTunnels(scene: T.Scene, quality: Quality, art: Art) {
       rings.setColorAt(i, tint);
       if (ahead >= reach) continue;
       const fade = strength * (1 - smooth(ahead, reach * 0.62, reach));
-      const energy = fade * (0.39 + 0.12 * power + 0.17 * breath + 0.52 * pulse + 0.42 * wave);
-      const turn = spin + 0.12 * sin(d * 0.04 - t * 0.2) * (1 - power);
+      const energy = fade * (0.39 + 0.12 * power + 0.52 * pulse + 0.42 * wave);
+      const turn = spin + 0.12 * sin(d * 0.04);
       if (n % spacing[ch] === 0) {
         const filter = filters[Math.floor(index / spacing[ch]) % 3];
-        rims[ch].put(x, y, z, shell, filter, energy, turn, yaw, pitch, shell * widen, radius);
+        rims[ch].put(x, y, z, shell, filter, energy, turn, yaw, pitch, shell, radius);
       }
       if (ch === 1 || n % (ch === 0 ? 4 : 2) === 0) {
         outlines[ch].put(
@@ -225,7 +222,7 @@ export function addTunnels(scene: T.Scene, quality: Quality, art: Art) {
           -spin,
           yaw,
           pitch,
-          shell * widen,
+          shell,
           radius
         );
         if (ch === 4 || (ch === 1 && n % 2 === 0)) {
@@ -236,12 +233,12 @@ export function addTunnels(scene: T.Scene, quality: Quality, art: Art) {
       const points = folds[ch];
       for (let j = 0; j < points; j++) {
         const a = turn + (tau * j) / points;
-        const r = radius * (1.24 + 0.18 * sin(d * 0.07 - t * 0.55));
-        const size = (0.055 + 0.05 * power + 0.03 * pulse) * fade;
+        const r = radius * 1.24;
+        const size = 0.095 * fade;
         const gx = x + r * cos(a),
           gy = y + r * sin(a);
-        glints.put(gx, gy, z + 0.24, size * 9, alternate, 0.42 + 0.45 * pulse);
-        sparks.put(gx, gy, z, size, alternate, 1.3, a, 0, 0, size, size * (ch === 1 ? 5 : 1.5));
+        glints.put(gx, gy, z + 0.24, size * 9, alternate, 0.24 + 0.22 * power + 0.45 * pulse);
+        sparks.put(gx, gy, z, size, alternate, 0.8 + 0.5 * power, a, 0, 0, size, size * (ch === 1 ? 5 : 1.5));
       }
     }
     rings.visible = visible;
@@ -309,10 +306,10 @@ function threads(scene: T.Scene, glass: T.MeshBasicMaterial, low: boolean) {
       const pulse = approachingRingLight(ahead, time, d, reduced);
       const wave = reduced ? 0 : Math.exp(-(((ahead - (time - flow.ripple) * 85) / 38) ** 2));
       const bloom = 0.5 - 0.5 * cos(d * 0.029);
-      const a = d * 0.016 + time * 0.045;
+      const a = d * 0.016;
       const twist = 0.57 * sin(a * 1.35);
-      const r = radius * (1.55 + 0.24 * cos(a * 3) + 0.58 * (1 - release));
-      const width = 0.036 + 0.026 * pulse;
+      const r = radius * (1.55 + 0.58 * (1 - release));
+      const width = 0.036;
       const palette = tones[Math.min(4, chapterAt(phase))];
       for (let j = 0; j < paths; j++) {
         const k = (i * paths + j) * 2,

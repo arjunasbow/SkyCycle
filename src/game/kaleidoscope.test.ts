@@ -85,15 +85,47 @@ it('keeps scene pools bounded across unlimited chapters and disposes all resourc
   }
 });
 
-it('sends broad ring highlights toward the rider every ten seconds until the mandala', () => {
-  expect(approachingRingLight(300, 2.5, 400, false)).toBeCloseTo(1);
-  expect(approachingRingLight(160, 5, 400, false)).toBeCloseTo(1);
-  expect(approachingRingLight(20, 7.5, 400, false)).toBeCloseTo(1);
-  expect(approachingRingLight(300, 6.5, 400, false)).toBeLessThan(.001);
-  expect(approachingRingLight(300, 12.5, 900, false)).toBeCloseTo(1);
-  for (const d of [100, 1600, 1950]) expect(approachingRingLight(300, 2.5, d, false)).toBeCloseTo(1);
-  for (const d of [2200, 2500]) expect(approachingRingLight(300, 2.5, d, false)).toBe(0);
-  expect(approachingRingLight(300, 2.5, 400, true)).toBe(0);
+it('sweeps light at 140 m/s every ten seconds with six seconds of rest', () => {
+  for (const start of [0, 10, 20]) {
+    expect(approachingRingLight(300, start + 1, 400, false)).toBeCloseTo(1);
+    expect(approachingRingLight(160, start + 2, 400, false)).toBeCloseTo(1);
+    expect(approachingRingLight(20, start + 3, 400, false)).toBeCloseTo(1);
+    for (const t of [4, 5, 7.5, 9.99]) {
+      for (const ahead of [20, 160, 300]) expect(approachingRingLight(ahead, start + t, 400, false)).toBe(0);
+    }
+  }
+  for (const d of [100, 1600, 1950]) expect(approachingRingLight(300, 1, d, false)).toBeCloseTo(1);
+  for (const d of [2200, 2500]) expect(approachingRingLight(300, 1, d, false)).toBe(0);
+  expect(approachingRingLight(300, 1, 400, true)).toBe(0);
+});
+
+it('keeps the tunnel fixed as incoming light and blue marker ripples cross the same stretch', () => {
+  const world = createWorld('low', 'kaleidoscope'), flow = initialFlow();
+  const rings = world.scene.getObjectByName('kaleidoscope-rings') as THREE.InstancedMesh;
+  const threads = world.scene.getObjectByName('kaleidoscope-flow-ribbons') as THREE.Mesh;
+  const positions = threads.geometry.getAttribute('position').array;
+  for (const [i, name] of ['aurora', 'prism', 'liquid', 'bloom', 'starlace'].entries()) {
+    const d = CHAPTER_STARTS[i] + 100;
+    world.bike.position.set(routeX(d), routeY(d) - 3.2, 110 - d);
+    const wall = world.scene.getObjectByName('tunnel-' + name) as THREE.InstancedMesh;
+    world.updateTunnel!(8, flow, false);
+    expect(wall.count).toBeGreaterThan(0);
+    const glass = wall.instanceMatrix.array.slice(), ribbons = positions.slice();
+    const frame = new THREE.Matrix4(), colour = new THREE.Color();
+    rings.getMatrixAt(16, frame); // 20 m ahead
+    rings.getColorAt(16, colour);
+    for (const [time, ripple] of [[13, flow.ripple], [16, 16 - 20 / 85]]) {
+      world.updateTunnel!(time, { ...flow, ripple }, false);
+      const current = new THREE.Matrix4(), lit = new THREE.Color();
+      rings.getColorAt(16, lit);
+      expect(lit.r + lit.g + lit.b).toBeGreaterThan(colour.r + colour.g + colour.b);
+      rings.getMatrixAt(16, current);
+      expect(current).toEqual(frame);
+      expect(wall.instanceMatrix.array).toEqual(glass);
+      expect(positions).toEqual(ribbons);
+    }
+  }
+  world.dispose();
 });
 it('replaces the dotted trail with a gliding bird and a stable exterior starfield', () => {
   const world = createWorld('low', 'kaleidoscope'), flow = initialFlow(); flow.streak = 30; flow.charge = 30;
@@ -121,10 +153,10 @@ it('actually brightens successive nearer ring instances as a light wave approach
   world.bike.position.set(routeX(400), routeY(400) - 3.2, 110 - 400);
   const rings = world.scene.getObjectByName('kaleidoscope-rings') as THREE.InstancedMesh;
   const far = new THREE.Color(), near = new THREE.Color();
-  world.updateTunnel!(2.5, flow, false);
+  world.updateTunnel!(1, flow, false);
   rings.getColorAt(72, far); rings.getColorAt(44, near); // 300 m and 160 m ahead
   expect(far.r + far.g + far.b).toBeGreaterThan(near.r + near.g + near.b);
-  world.updateTunnel!(5, flow, false);
+  world.updateTunnel!(2, flow, false);
   rings.getColorAt(72, far); rings.getColorAt(44, near);
   expect(near.r + near.g + near.b).toBeGreaterThan(far.r + far.g + far.b);
   world.dispose();

@@ -241,7 +241,7 @@ The Scenic route repeats the same six sections at your flying speed. Stay in the
 
 ### Art and rendering
 
-Waves sweep towards the rider every ten seconds through the rings of Aurora, the hexagons of Prism, the twisting surfaces of Liquid Glass, the petals of Luminous Garden and the stars of Starlace. Clearing a blue marker sends a ripple back down the tunnel. Sustained effort brings out a second set of intertwined threads. The response levels off at the calibrated goal.
+The tunnel walls stay fixed along the route. Every ten seconds a four-second sweep of light races towards the rider through the rings of Aurora, the hexagons of Prism, the twisting surfaces of Liquid Glass, the petals of Luminous Garden and the stars of Starlace. Clearing a blue marker sends a ripple back down the tunnel. Sustained effort brings out a second set of intertwined threads. The response levels off at the calibrated goal.
 
 [See the five tunnels](docs/palace-of-light/tunnels.jpg) and [the shared mandala, lotus and both endings](docs/palace-of-light/finale.jpg). The [palace galleries](docs/palace-of-light/README.md) remain available in Settings.
 
