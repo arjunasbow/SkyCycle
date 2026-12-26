@@ -150,7 +150,9 @@ const airLabels: [number,string][] = [
   [1275,'Steinbrücke'], [1550,'Falkenbach viaduct'], [2415,'Burg Falkenstein'],
   [3385,'The green gorge'], [3680,'Silberfall'], [4460,'Spiegelsee'], [4590,'St. Leonhard am Spiegelsee'],
 ];
-export function flyingLabel(f: FlightState) {
+export function flyingLabel(f: FlightState, postlude = 0, earned = false) {
+  // Wait for the cloud to clear before naming the return over the valley.
+  if (postlude > 0) return earned && postlude >= 12 && postlude < 18 ? 'The Way Home' : undefined;
   const u = -flightLine(courseDistance(f)).z;
   return airLabels.find(([start]) => u >= start && u <= start+123)?.[1];
 }

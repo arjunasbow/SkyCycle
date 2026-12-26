@@ -51,12 +51,14 @@ function light(map: T.Texture) {
   return m;
 }
 
-// The original four-second pulse travels towards the camera. The last wave
+// Each pulse travels from 440 m ahead to 120 m behind the rider. The last wave
 // releases the rider into open space before the first layer of the mandala.
+const PULSE_SECONDS = 10;
 export function approachingRingLight(ahead: number, time: number, distance: number, reduced: boolean) {
   if (reduced) return 0;
   const phase = ((distance % JOURNEY_LENGTH) + JOURNEY_LENGTH) % JOURNEY_LENGTH;
-  const centre = 440 - (((time % 4) + 4) % 4) * 140;
+  const cycle = time / PULSE_SECONDS;
+  const centre = 440 - (cycle - Math.floor(cycle)) * 560;
   return Math.exp(-(((ahead - centre) / 38) ** 2)) * (1 - smooth(phase, 1990, 2160));
 }
 

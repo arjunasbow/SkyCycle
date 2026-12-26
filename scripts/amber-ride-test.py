@@ -220,13 +220,24 @@ def trial(page,label):
         if label=='summit':assert entry['rings']+entry['balloons']==27 and entry['balloons']>=1
     if not options.live:
         hold=3.8 if road else 28 if label=='summit' else 14
-        late=1.5 if road else hold-2
-        progress(page,late,'coda')
+        late=1.5 if road else hold-1
+        place=page.locator('.amber-place')
+        sample=0 if road else 12.5
+        if not road:
+            progress(page,sample,'coda')
+            if label=='summit':
+                expect(place).to_have_text('The Way Home')
+                page.wait_for_timeout(900)
+                capture('home')
+            else:
+                expect(place).to_have_count(0)
+        progress(page,late-sample,'coda')
+        expect(place).to_have_count(0)
         expect(menu).to_have_count(0)
         capture('coda')
         progress(page,hold-late+.1,'coda')
     expect(menu).to_contain_text('04:04' if label=='win' else '04:54' if road else '05:00',timeout=46000)
-    expect(menu).to_contain_text('You win!' if label=='win' else 'Maya wins' if road else 'The way home' if label=='summit' else 'Ride complete')
+    expect(menu).to_contain_text('You win!' if label=='win' else 'Maya wins' if road else 'Ride complete')
     expect(menu).to_contain_text(f"Place {entry['position']} of 6" if road else f"{entry['score']} points")
     assert saved==records(page)
     capture('result')

@@ -442,7 +442,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
             const kind = next?.blue ? 'Blue ring' : next?.kind === 'balloon' ? 'Balloon' : 'Ring';
             const gliding = skyCourse && !next;
             const toVillage = Math.max(0, Math.round(amber!.PASS.village - amber!.courseDistance(flight)));
-            setStats({ ...challengeStats(), gliding, place: amber!.flyingLabel(flight), speed: flight.speed * 3.6,
+            setStats({ ...challengeStats(), gliding, place: amber!.flyingLabel(flight, postlude, earnedClimb()), speed: flight.speed * 3.6,
               altitude: amber!.flightPose(flight).y, score, elapsed: flight.elapsed, effortHint: courseEffortHint(flight,next),
               target: next ? kind + ' · ' + Math.round(flight.z - next.z) + ' m'
                 : gliding ? 'St. Leonhard · ' + toVillage + ' m' : 'Follow the river',
@@ -545,7 +545,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
           <span>{hitFeedback.kind === 'stars' ? (isEgypt ? 'Ascent' : 'ASCENSION!') : isAmber ? hitFeedback.kind === 'balloon' ? 'Balloon' : hitFeedback.points === 200 ? 'Blue ring' : 'Ring' : hitFeedback.kind === 'ring' ? 'RING CLEARED!' : 'BALLOON POPPED!'}</span>
         </>}
       </div>}
-      {isAmber && stats.place && status === 'running' && <div className="amber-place" key={stats.place}>{stats.place}</div>}
+      {isAmber && stats.place && (status === 'running' || (epilogue && skyEarned)) && <div className="amber-place" key={stats.place}>{stats.place}</div>}
       {status === 'running' && (isEgypt || lotusRide) && <div key={lotusRide ? stats.target : undefined} className={lotusRide ? "ride-place palace-title" : "ride-place"}>{isEgypt ? egyptLabel : stats.elapsed === 0 ? chapters[0] : stats.target}</div>}
       {status === 'running' && !isEgypt && !lotusRide && !immersive && <div className="target-guide"><b>{stats.direction}</b><span>{stats.target}</span></div>}
       {isRoad && status === 'running' && !immersive && <>
@@ -560,7 +560,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
       {!showSettings && ((!epilogue && status !== 'running') || error) && <div className={status === 'finished' ? lotusRide ? 'flight-overlay ride-finished dawn-finish' : 'flight-overlay ride-finished' : 'flight-overlay'}>
         <div className={isEgypt && status === 'finished' && stats.elapsed >= DEFAULT_RIDE_SECONDS && receivesLife(stats.result) ? 'ride-menu river-summary' : 'ride-menu'}>
           {isAmber && !error && <span className="amber-kicker">Amber Valley</span>}
-          <h2>{error ? 'Graphics unavailable' : status === 'finished' ? dawn ? 'The Cosmic Dawn' : lotusRide && stats.elapsed >= DEFAULT_RIDE_SECONDS ? 'At the Lotus' : skyEarned ? 'The way home' : isRoad && stats.winner ? (stats.winner === 'You' ? 'You win!' : stats.winner + ' wins') : 'Ride complete' : status === 'paused' ? 'Ride paused' : isAmber ? amberTitle : WORLD_NAMES[environment]}</h2>
+          <h2>{error ? 'Graphics unavailable' : status === 'finished' ? dawn ? 'The Cosmic Dawn' : lotusRide && stats.elapsed >= DEFAULT_RIDE_SECONDS ? 'At the Lotus' : isRoad && stats.winner ? (stats.winner === 'You' ? 'You win!' : stats.winner + ' wins') : 'Ride complete' : status === 'paused' ? 'Ride paused' : isAmber ? amberTitle : WORLD_NAMES[environment]}</h2>
           {error && <p role="alert">{error}</p>}
           {!error && status === 'finished' && <p>{rideSummary} · {clock(stats.elapsed)}</p>}
           {!error && status === 'ready' && <>

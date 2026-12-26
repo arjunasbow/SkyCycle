@@ -85,15 +85,15 @@ it('keeps scene pools bounded across unlimited chapters and disposes all resourc
   }
 });
 
-it('sends broad ring highlights toward the rider every four seconds until the mandala', () => {
-  expect(approachingRingLight(300, 1, 400, false)).toBeCloseTo(1);
-  expect(approachingRingLight(160, 2, 400, false)).toBeCloseTo(1);
-  expect(approachingRingLight(20, 3, 400, false)).toBeCloseTo(1);
-  expect(approachingRingLight(300, 2, 400, false)).toBeLessThan(.001);
-  expect(approachingRingLight(300, 5, 900, false)).toBeCloseTo(1);
-  for (const d of [100, 1600, 1950]) expect(approachingRingLight(300, 1, d, false)).toBeCloseTo(1);
-  for (const d of [2200, 2500]) expect(approachingRingLight(300, 1, d, false)).toBe(0);
-  expect(approachingRingLight(300, 1, 400, true)).toBe(0);
+it('sends broad ring highlights toward the rider every ten seconds until the mandala', () => {
+  expect(approachingRingLight(300, 2.5, 400, false)).toBeCloseTo(1);
+  expect(approachingRingLight(160, 5, 400, false)).toBeCloseTo(1);
+  expect(approachingRingLight(20, 7.5, 400, false)).toBeCloseTo(1);
+  expect(approachingRingLight(300, 6.5, 400, false)).toBeLessThan(.001);
+  expect(approachingRingLight(300, 12.5, 900, false)).toBeCloseTo(1);
+  for (const d of [100, 1600, 1950]) expect(approachingRingLight(300, 2.5, d, false)).toBeCloseTo(1);
+  for (const d of [2200, 2500]) expect(approachingRingLight(300, 2.5, d, false)).toBe(0);
+  expect(approachingRingLight(300, 2.5, 400, true)).toBe(0);
 });
 it('replaces the dotted trail with a gliding bird and a stable exterior starfield', () => {
   const world = createWorld('low', 'kaleidoscope'), flow = initialFlow(); flow.streak = 30; flow.charge = 30;
@@ -121,10 +121,10 @@ it('actually brightens successive nearer ring instances as a light wave approach
   world.bike.position.set(routeX(400), routeY(400) - 3.2, 110 - 400);
   const rings = world.scene.getObjectByName('kaleidoscope-rings') as THREE.InstancedMesh;
   const far = new THREE.Color(), near = new THREE.Color();
-  world.updateTunnel!(1, flow, false);
+  world.updateTunnel!(2.5, flow, false);
   rings.getColorAt(72, far); rings.getColorAt(44, near); // 300 m and 160 m ahead
   expect(far.r + far.g + far.b).toBeGreaterThan(near.r + near.g + near.b);
-  world.updateTunnel!(2, flow, false);
+  world.updateTunnel!(5, flow, false);
   rings.getColorAt(72, far); rings.getColorAt(44, near);
   expect(near.r + near.g + near.b).toBeGreaterThan(far.r + far.g + far.b);
   world.dispose();

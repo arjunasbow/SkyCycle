@@ -105,6 +105,9 @@ describe('the two views of Amber Valley', () => {
     expect(lastHit).toBeLessThan(221);
     expect(courseDistance(f)).toBeCloseTo(PASS.village,2);
     expect(flyingLabel(f)).toContain('St. Leonhard');
+    expect(flyingLabel(f,6,clean)).toBeUndefined();
+    expect(flyingLabel(f,12,clean)).toBe(clean ? 'The Way Home' : undefined);
+    expect(flyingLabel(f,18,clean)).toBeUndefined();
     const end=flyingView(f,false), next=flyingView(f,false,.001,clean);
     expect(next.rider.x).toBeCloseTo(end.rider.x,1);
     expect(next.rider.y).toBeCloseTo(end.rider.y,1);
