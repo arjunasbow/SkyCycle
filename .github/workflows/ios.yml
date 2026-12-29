@@ -1,0 +1,68 @@
+name: SkyCycle iOS Simulator
+on:
+  push:
+    branches: [ios-bike-reconnect]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check Xcode and simulator SDK
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+      - run: npm ci
+      - run: npm test
+      - run: npm run ios:sync
+      - name: Build unsigned iOS Simulator app
+        shell: bash
+        run: |
+          mkdir -p ios-ci
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$PWD/ios-ci/DerivedData" \
+            -resultBundlePath "$PWD/ios-ci/Build.xcresult" \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee ios-ci/xcodebuild.log
+      - name: Package simulator app
+        run: |
+          ditto -c -k --keepParent \
+            ios-ci/DerivedData/Build/Products/Debug-iphonesimulator/App.app \
+            ios-ci/SkyCycle-iOS-Simulator.zip
+      - name: Upload simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: SkyCycle-iOS-Simulator-arm64
+          path: ios-ci/SkyCycle-iOS-Simulator.zip
+          retention-days: 14
+      - name: Upload Xcode log and result bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SkyCycle-Xcode-build-logs
+          path: |
+            ios-ci/xcodebuild.log
+            ios-ci/Build.xcresult/
+          if-no-files-found: ignore
+          retention-days: 14
