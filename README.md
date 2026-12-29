@@ -22,6 +22,22 @@ npm run preview
 
 The ordinary development server is HTTP. `localhost` is suitable for desktop Web Bluetooth testing; a phone opening your computer's LAN IP needs trusted HTTPS. Use local HTTPS below or a Pages deployment for phone testing. Never bypass certificate warnings. The app is static and has no backend, account, telemetry or diagnostic upload. Fonts are an optional Google Fonts stylesheet; system fonts work offline. No secret environment variables are needed.
 
+### SkyCycle for iPhone
+
+The Xcode target bundles the same game for iOS 17 or newer and uses Core Bluetooth directly. The first time, wake the bike, tap **Connect Bluetooth bike**, allow Bluetooth access, and select the bike from the list. SkyCycle remembers the selection on that iPhone, looks for it on launch, and retries a dropped connection while the app is open. It restores read-only measurement subscriptions each time it reconnects. **Disconnect** and **Use simulated bike** pause automatic reconnect across launches. **Reconnect saved bike** resumes it. **Forget saved bike** removes the selection.
+
+On a Mac with Xcode 26 or newer, from the repository root:
+
+```sh
+npm ci
+npm run ios:sync
+npx cap open ios
+```
+
+In Xcode, select the **App** target and your team in **Signing & Capabilities**. If your team needs a different bundle identifier, change it in the Xcode target and `capacitor.config.ts`. Select your connected iPhone and run the app. Rerun `npm run ios:sync` after changing the web code. For personal device testing, Xcode supports a Personal Team. TestFlight and App Store distribution require Apple Developer Program membership.
+
+Before distributing, try the Yesoul GM1 Plus on a real iPhone. Check that cadence and power respond to pedalling, then sleep and wake the bike with SkyCycle open. Relaunch SkyCycle and confirm it finds the saved bike without a picker. Lock and unlock the phone, then confirm fresh readings return when SkyCycle is visible again. Check that **Disconnect** stops retries and that **Reconnect saved bike** resumes them. iOS may suspend the app in the background. The project is configured for foreground rides, and Yesoul compatibility still needs this hardware test.
+
 ### Local HTTPS and iPhone access with mkcert
 
 1. Install [mkcert](https://github.com/FiloSottile/mkcert). On Windows: `winget install --id FiloSottile.mkcert --exact --source winget`. Open a new terminal after installation so its PATH includes mkcert.

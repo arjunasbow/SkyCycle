@@ -1,5 +1,6 @@
 import { BaseAdapter } from './types';
 import { CadenceTracker, hex, parseMeasurement, shortUUID, type Measurement, type ResistanceFormat } from './parsers';
+import { standardUUID, type GattCharacteristic, type GattDevice, type GattServer, type GattService, type GattTransport } from './gatt';
 import { forgetBike, getSavedBike, saveBike } from './remembered';
 
 export const SERVICES = [0x1826, 0x1818, 0x1816, 0x180d, 0x180f];
@@ -35,8 +36,8 @@ export class BluetoothBike extends BaseAdapter {
   entries: DiagnosticEntry[] = [];
   characteristics: CharacteristicInfo[] = [];
   private started = Date.now();
-  private device?: BluetoothDevice;
-  private preferredDevice?: BluetoothDevice;
+  private device?: GattDevice;
+  private preferredDevice?: GattDevice;
   private savedPickerNeeded = false;
   private session = 0;
   private extraServices: string[] = [];
@@ -44,14 +45,16 @@ export class BluetoothBike extends BaseAdapter {
   private lastWorkoutAt?: number;
   private telemetryTimer?: ReturnType<typeof setTimeout>;
   private reconnectTimer?: ReturnType<typeof setTimeout>;
-  private waitingDevice?: BluetoothDevice;
+  private waitingDevice?: GattDevice;
   private workoutKey?: string;
   private refreshing = false;
   private reconnectAttempts = 0;
   private optInSubscriptions = new Set<string>();
-  private active = new Map<string, BluetoothRemoteGATTCharacteristic>();
+  private active = new Map<string, GattCharacteristic>();
   private handlers = new Map<string, EventListener>();
   private trackers = new Map<string, CadenceTracker>();
+  constructor(private readonly nativeTransport?: GattTransport) { super(); }
+
   onDiagnostics?: () => void;
   private log(entry: Omit<DiagnosticEntry, 'elapsedMs'>) {
     this.entries.push({ elapsedMs: Date.now() - this.started, ...entry });
@@ -67,8 +70,9 @@ export class BluetoothBike extends BaseAdapter {
   }
   forgetSavedBike() { forgetBike(); this.preferredDevice = undefined; this.savedPickerNeeded = false; this.onDiagnostics?.(); }
   async connect(extraServices: string[] = [], pickerOnly = false, reconnectSaved = false) {
-    if (!window.isSecureContext) { this.fail('Bluetooth requires HTTPS (or localhost for desktop development).'); return; }
-    if (!navigator.bluetooth || typeof navigator.bluetooth.requestDevice !== 'function') { this.fail('Web Bluetooth device selection is unavailable. On iPhone, open this HTTPS page in Bluefy; simulation remains available.'); return; }
+    const transport = this.nativeTransport ?? navigator.bluetooth;
+    if (!this.nativeTransport && !window.isSecureContext) { this.fail('Bluetooth requires HTTPS (or localhost for desktop development).'); return; }
+    if (!transport || typeof transport.requestDevice !== 'function') { this.fail('Web Bluetooth device selection is unavailable. On iPhone, open this HTTPS page in Bluefy; simulation remains available.'); return; }
     this.disconnect();
     const session = ++this.session;
     this.entries = []; this.started = Date.now();
@@ -81,17 +85,24 @@ export class BluetoothBike extends BaseAdapter {
       this.log({ kind: 'connection-stage', message: pickerOnly ? 'Requesting picker only; no optional services and no GATT connection.' : 'Requesting device picker with standard optional services as full UUID strings.' });
       // No awaits before requestDevice: invoked directly from the Connect click.
       // Full UUID strings avoid relying on short-number normalization in native bridges.
-      const optionalServices = [...SERVICES.map(id => `0000${id.toString(16)}-0000-1000-8000-00805f9b34fb`), ...extraServices];
-      let selection: Promise<BluetoothDevice>;
+      const optionalServices = [...SERVICES.map(standardUUID), ...extraServices];
+      if (saved && this.nativeTransport?.savedDevice) {
+        this.extraServices = extraServices;
+        const device = this.nativeTransport.savedDevice(saved, optionalServices);
+        this.emit({ status: 'reconnecting', sample: { timestamp: 0 }, notice: 'Looking for your saved bike. Pedal to wake it if needed.' });
+        await this.reconnectDevice(device, session);
+        return;
+      }
+      let selection: Promise<GattDevice>;
       if (saved && this.preferredDevice && (!saved.id || this.preferredDevice.id === saved.id)) {
         this.log({ kind: 'reconnect', message: 'Reusing the saved device from this page session.' });
         selection = Promise.resolve(this.preferredDevice);
       } else if (saved?.name && this.savedPickerNeeded) {
-        selection = navigator.bluetooth.requestDevice({ filters: [{ name: saved.name }], optionalServices });
-      } else if (saved && typeof navigator.bluetooth.getDevices === 'function') {
+        selection = transport.requestDevice({ filters: [{ name: saved.name }], optionalServices });
+      } else if (saved && typeof transport.getDevices === 'function') {
         stage = 'saved-device lookup';
         this.log({ kind: 'reconnect', message: 'Looking up the saved bike among browser-authorized devices.' });
-        selection = navigator.bluetooth.getDevices().then(devices => {
+        selection = transport.getDevices().then(devices => {
           const matching = saved.id ? devices.find(d => d.id === saved.id) : undefined;
           if (matching) return matching;
           const byName = saved.name ? devices.filter(d => d.name === saved.name) : [];
@@ -108,10 +119,10 @@ export class BluetoothBike extends BaseAdapter {
       } else if (saved?.name) {
         // Synchronous picker invocation preserves the user gesture on browsers without getDevices.
         this.log({ kind: 'reconnect', message: 'Saved-device lookup unavailable. Opening a picker filtered to the saved bike name.' });
-        selection = navigator.bluetooth.requestDevice({ filters: [{ name: saved.name }], optionalServices });
+        selection = transport.requestDevice({ filters: [{ name: saved.name }], optionalServices });
       } else if (saved) {
         this.fail('This browser cannot retrieve the saved bike. Use Choose another bike to select it again.'); return;
-      } else selection = navigator.bluetooth.requestDevice(pickerOnly ? { acceptAllDevices: true } : { acceptAllDevices: true, optionalServices });
+      } else selection = transport.requestDevice(pickerOnly ? { acceptAllDevices: true } : { acceptAllDevices: true, optionalServices });
       const device = await selection;
       if (session !== this.session) return;
       if (pickerOnly) {
@@ -126,17 +137,17 @@ export class BluetoothBike extends BaseAdapter {
       if (!server || session !== this.session) return;
       this.preferredDevice = device;
       this.savedPickerNeeded = false;
-      const remembered = saveBike({ id: device.id, name: device.name, extraServices, resistanceFormat: this.resistanceFormat });
-      this.emit({ status: 'connected', sample: { timestamp: 0 }, notice: remembered ? 'Bike remembered on this browser. Use Reconnect saved bike next time.' : 'Bike connected. Browser storage is unavailable; the preference could not be saved.' });
+      const remembered = saveBike({ id: device.id, name: device.name ?? undefined, extraServices, resistanceFormat: this.resistanceFormat });
+      this.emit({ status: 'connected', sample: { timestamp: 0 }, notice: remembered ? (this.nativeTransport ? 'Bike remembered. SkyCycle will reconnect automatically.' : 'Bike remembered on this browser. Use Reconnect saved bike next time.') : 'Bike connected. Browser storage is unavailable; the preference could not be saved.' });
       stage = 'service discovery';
       this.log({ kind: 'status', message: 'GATT connected. Device name and identifier intentionally omitted.' });
       this.log({ kind: 'parser-config', message: `FTMS resistance layout: ${this.resistanceFormat}. Verify against device documentation.` });
       await this.discover(server, session);
     } catch (e) {
-      if (session === this.session) { this.disconnect(); this.fail(`Failed at ${stage}. ${bluetoothError(e)}`, localBluetoothErrorDetail(e)); }
+      if (session === this.session) { this.disconnect(); this.fail(`Failed at ${stage}. ${this.nativeTransport ? 'Check Bluetooth access in iOS Settings and wake your bike.' : bluetoothError(e)}`, localBluetoothErrorDetail(e)); }
     }
   }
-  private async openDevice(device: BluetoothDevice, session: number) {
+  private async openDevice(device: GattDevice, session: number) {
     const gatt = device.gatt;
     if (!gatt) throw new DOMException('No GATT', 'NotSupportedError');
     this.device = device;
@@ -149,14 +160,14 @@ export class BluetoothBike extends BaseAdapter {
     this.connectedAt = Date.now();
     return server;
   }
-  private async discover(server: BluetoothRemoteGATTServer, session: number) {
-    const services = new Map<string, BluetoothRemoteGATTService>();
+  private async discover(server: GattServer, session: number) {
+    const services = new Map<string, GattService>();
     try { for (const service of await server.getPrimaryServices()) services.set(service.uuid, service); }
     catch (e) {
       if (session !== this.session) return;
       this.log({ kind: 'warning', message: `Service enumeration unavailable; probing explicitly requested services. ${bluetoothError(e)}`, browserDetail: localBluetoothErrorDetail(e) });
     }
-    for (const id of [...SERVICES, ...this.extraServices]) {
+    for (const id of this.nativeTransport ? [] : [...SERVICES, ...this.extraServices]) {
       if (session !== this.session) return;
       try { const service = await server.getPrimaryService(id); services.set(service.uuid, service); }
       catch (e) {
@@ -274,6 +285,10 @@ export class BluetoothBike extends BaseAdapter {
       if (session !== this.session) return;
       this.log({ kind: 'warning', message: 'Could not refresh workout notifications. ' + bluetoothError(error) });
       if (this.device?.gatt?.connected === false) this.onDisconnect();
+      else if (this.device?.gatt?.verifyConnection) {
+        try { await this.device.gatt.verifyConnection(); }
+        catch { if (session === this.session) this.onDisconnect(); }
+      }
     } finally {
       if (session === this.session) this.refreshing = false;
     }
@@ -285,6 +300,13 @@ export class BluetoothBike extends BaseAdapter {
       this.retryWaitingDevice();
     } else if (this.connectedAt !== undefined && this.device?.gatt?.connected === false) {
       this.onDisconnect();
+    } else if (this.connectedAt !== undefined && this.device?.gatt?.verifyConnection) {
+      const session = this.session;
+      void this.device.gatt.verifyConnection().then(() => {
+        if (session === this.session && this.state.telemetryStale) void this.refreshNotifications();
+      }, () => {
+        if (session === this.session) this.onDisconnect();
+      });
     } else if (this.state.telemetryStale) {
       void this.refreshNotifications();
     }
@@ -314,13 +336,15 @@ export class BluetoothBike extends BaseAdapter {
     const workoutAge = this.lastWorkoutAt === undefined ? 'none received' : `${seconds(now - this.lastWorkoutAt)} ago`;
     if (linkAge !== undefined && linkAge >= TELEMETRY_GAP_MS) this.reconnectAttempts = 0;
     const recover = linkAge !== undefined || this.reconnectAttempts > 0;
-    this.log({ kind: 'disconnect', message: `Browser reported a Bluetooth disconnect. Link duration: ${linkAge === undefined ? 'still connecting' : seconds(linkAge)}. Last cadence or power packet: ${workoutAge}. Page: ${globalThis.document?.visibilityState ?? 'unknown'}.` });
+    this.log({ kind: 'disconnect', message: `${this.nativeTransport ? 'iOS' : 'Browser'} reported a Bluetooth disconnect. Link duration: ${linkAge === undefined ? 'still connecting' : seconds(linkAge)}. Last cadence or power packet: ${workoutAge}. Page: ${globalThis.document?.visibilityState ?? 'unknown'}.` });
     ++this.session; this.cleanup();
     if (recover) this.scheduleReconnect(device);
     else this.emit({ status: 'disconnected', sample: { timestamp: 0 }, error: 'Connection closed during setup. Choose your bike again.' });
   };
-  private scheduleReconnect(device: BluetoothDevice) {
-    const delay = RECONNECT_DELAYS[this.reconnectAttempts];
+  private scheduleReconnect(device: GattDevice) {
+    const delay = this.nativeTransport
+      ? RECONNECT_DELAYS[Math.min(this.reconnectAttempts, RECONNECT_DELAYS.length - 1)]
+      : RECONNECT_DELAYS[this.reconnectAttempts];
     if (delay === undefined) {
       this.emit({ status: 'disconnected', sample: { timestamp: Date.now(), cadence: 0, watts: 0 }, error: 'Bike could not reconnect. Keep pedalling and choose your bike again, or use simulation.' });
       this.log({ kind: 'reconnect', message: 'Automatic reconnect attempts exhausted.' });
@@ -330,15 +354,18 @@ export class BluetoothBike extends BaseAdapter {
     this.reconnectTimer = setTimeout(this.retryWaitingDevice, delay);
     this.emit({ status: 'reconnecting', sample: { timestamp: Date.now(), cadence: 0, watts: 0 }, notice: 'Bike disconnected. Trying to reconnect automatically.' });
   }
-  private async reconnectDevice(device: BluetoothDevice, session: number) {
+  private async reconnectDevice(device: GattDevice, session: number) {
     const attempt = ++this.reconnectAttempts;
-    this.log({ kind: 'reconnect', message: `Automatic reconnect attempt ${attempt} of ${RECONNECT_DELAYS.length}.` });
+    this.log({ kind: 'reconnect', message: `Automatic reconnect attempt ${attempt}${this.nativeTransport ? '' : ` of ${RECONNECT_DELAYS.length}`}.` });
     try {
       const server = await this.openDevice(device, session);
       if (!server || session !== this.session) return;
       this.log({ kind: 'reconnect', message: 'Bluetooth reconnected. Restoring measurement subscriptions.' });
       await this.discover(server, session);
       if (session !== this.session) return;
+      if (this.nativeTransport && !this.characteristics.some(c => c.subscribed && ['2ad2', '2a63', '2a5b'].includes(shortUUID(c.uuid)))) {
+        this.log({ kind: 'warning', message: 'No standard cycling measurement notifications are available.' });
+      }
       if (this.workoutKey && !this.characteristics.some(c => c.key === this.workoutKey && c.subscribed)) {
         throw new DOMException('Workout subscription unavailable', 'NetworkError');
       }
