@@ -157,6 +157,13 @@ function nearest(x: number, z: number, full = false) {
 export const station = (x: number, z: number) => nearest(x, z, true).s;
 /** Local vegetation exclusion query; distances beyond 40 m may return Infinity. */
 export const roadGap = (x: number, z: number) => nearest(x, z).gap;
+// A small shelf under the beeches. The bank otherwise drops steeply out
+// of sight behind the verge, even from the rider's elevated camera.
+const clearing = roadAt(1151,-25);
+export function foxGlade(x:number,z:number) {
+  const radius = Math.hypot((x-clearing.x)/17, (z-clearing.z)/23);
+  return 1-ease(.55,1.25,radius);
+}
 export const MAIN_BRIDGE = station(0, -1460);
 export const MILL_BRIDGE = station(-18, -680);
 export function bridgeSpan(x: number, u: number) {
@@ -249,6 +256,7 @@ export function ground(x: number, z: number) {
         Math.abs(u - 1460) < 36 ? Math.abs(x) - 136 : 25;
       h = mix(h, road.y - .20, ease(-5, -.8, bridge) * bell(road.gap, 0, 10.1, 32));
     }
+    if (u>890 && u<970) h = mix(h, 16.8 + .035*(u-930), foxGlade(x,z)*ease(10,18,road.gap));
   }
   // Neither the railway cutting nor the foundation of the upper keep may
   // lift the submerged edge of the terrain strip out of the water.

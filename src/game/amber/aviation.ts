@@ -80,6 +80,8 @@ export function addAviation(scene:T.Scene,quality:Quality,road:boolean) {
   const companions=addValleyWildlife(scene,quality);
   const bird=scene.getObjectByName('valley-curious-bird')!;
   const ships=scene.getObjectByName('valley-zeppelins')!;
+  // Keep the detailed airship over the road and the distant one upriver.
+  ships.children[0].visible=!road;
   const airship=zeppelin(scene);
   const gliders: T.Group[]=[];
   if(!road) {

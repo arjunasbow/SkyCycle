@@ -129,6 +129,8 @@
   font-size: 13px;
 }
 .race-pace select { padding: 5px 8px; }
+.race-options { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 18px; }
+.race-options .race-pace { gap: 6px; }
 .settings-pace { justify-content: flex-start; margin: 12px 0 0; }
 .target-guide, .race-sprint {
   position: absolute;
@@ -454,6 +456,7 @@
 }
 .amber-theme .ride-finished .amber-kicker { color: var(--amber-gold); }
 .amber-theme .ride-finished .primary { background: var(--amber-gold); color: #152c35; }
+.amber-theme .ride-finished .secondary { color: #152c35; }
 .amber-theme .ride-finished h2 { font-size: 21px; margin-bottom: 4px; }
 .amber-theme .ride-finished p { font-variant-numeric: tabular-nums; margin-bottom: 8px; }
 .amber-theme.amber-hold .flight-bottom { display: none; }
@@ -465,12 +468,22 @@
   .amber-theme .flight-hud>div>span { font-size: 8px; }
   .amber-theme .amber-place { bottom: 17%; }
 }
+@media (max-width: 430px) {
+  .road-theme .flight-hud { gap: 6px; left: 6px; padding-inline: 6px; }
+  .road-theme .flight-hud>div>span { letter-spacing: 0; white-space: nowrap; }
+  .road-theme .flight-hud strong { font-size: 14px; }
+}
 @media (max-height: 515px) {
   .amber-theme .ride-menu { padding: 9px 13px; }
   .amber-theme .ride-menu p, .amber-theme .mode-select, .amber-theme .race-pace { font-size:12px; margin-bottom:6px; }
   .amber-theme .ride-menu h2 { margin-bottom:6px; font-size:21px; }
   .amber-theme .ride-finished .ride-menu { display:flex; align-items:center; gap: 12px; max-width: 94%; }
   .amber-theme .ride-finished .amber-kicker { display:none; }
+}
+@media (max-height: 515px) and (min-width: 650px) {
+  .road-theme .ride-finished .ride-menu { width: fit-content; margin-bottom: 0; padding: 8px 12px; }
+  .road-theme .ride-finished :is(h2,p) { margin: 0; }
+  .road-theme .ride-finished .ride-actions { flex-wrap: nowrap; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   .amber-place { animation:none; }

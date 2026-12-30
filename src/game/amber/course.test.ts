@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { collectTargets, initialFlight } from '../flight';
-import { initialRace, racePosition, stepRace } from '../race';
+import { initialRace, racePosition, stepRace, stepRoadRide, type RoadRide } from '../race';
 import { initialValleyCompanion, stepValleyCompanion } from '../valley-companion';
 import { amberCourse, courseDistance, FLIGHT_LENGTH, flightLine, flightPose, flyAmber, flypast, loopFlight, LAP_METRES, START_STATION, OFFICIAL_LINE, PASS, pelotonDistance, roadProjection, SCENE_SCALE } from './course';
 import { flyingLabel, flyingView, ridingLabel, ridingView } from './view';
@@ -54,6 +54,41 @@ describe('the two views of Amber Valley', () => {
       const {eye}=ridingView(atLine,dynamic,0);
       expect(Math.abs(eye.z-roadAt(OFFICIAL_LINE).z)).toBeGreaterThan(10);
     }
+  });
+
+  it.each([1,2,3,4,5])('finishes only on lap %i and keeps the photo through the cool down', laps=>{
+    const ride:RoadRide=initialRace(laps*LAP_METRES);
+    const target=laps*300;
+    for(let lap=1;lap<=laps;lap++) {
+      while(ride.distance<lap*LAP_METRES-1 && !ride.winner && ride.elapsed<target)
+        stepRoadRide(ride,1.5,'moderate',1/60,target);
+      expect(ride.winner).toBeUndefined();
+      const frame=ridingView(roadProjection(ride),false,0);
+      expect(frame.fov).toBe(lap===laps?49:60);
+    }
+    for(let i=0;i<60&&!ride.photo;i++) stepRoadRide(ride,1.5,'moderate',1/60,target);
+    expect(ride.winner).toBe('You');
+    const photo=structuredClone(ride.photo!);
+    expect(photo.distance).toBeCloseTo(laps*LAP_METRES);
+    expect(photo.elapsed).toBeLessThan(target);
+    for(let i=0;i<60*(target-photo.elapsed)+2;i++) stepRoadRide(ride,0,'moderate',1/60,target);
+    expect(ride.elapsed).toBe(target);
+    expect(ride.speed).toBeCloseTo(0);
+    expect(ride.distance).toBeGreaterThan(photo.distance);
+    expect(ride.riders.some(r=>r.distance>ride.distance)).toBe(true);
+    expect(racePosition(ride)).toBe(1);
+    expect(ride.photo).toEqual(photo);
+    expect(ridingView(roadProjection(ride),false,0).fov).toBe(60);
+    expect(ridingView(roadProjection(photo,3.8),false,3.8).fov).toBe(58);
+  });
+
+  it('allows the race to run past the target and adds no cool down after a late finish',()=>{
+    const ride:RoadRide=initialRace(2*LAP_METRES);
+    for(let i=0;i<60*900&&!ride.winner;i++) stepRoadRide(ride,.7,'gentle',1/60,600);
+    expect(ride.photo?.elapsed).toBeGreaterThan(600);
+    const snap=structuredClone(ride);
+    stepRoadRide(ride,1,'gentle',1/60,600);
+    expect(ride).toEqual(snap);
   });
 
   it('uses the earliest crossing within one tick even if another rider ends the tick farther ahead',()=>{

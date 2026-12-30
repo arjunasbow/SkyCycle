@@ -7,6 +7,21 @@ const sample=(now:number,values:Partial<BikeState['sample']>={},simulated=false)
 const start=Date.parse('2026-11-17T12:00:00Z');
 function ride(store:RideStore,world:'road'|'valley'|'kaleidoscope'='road',simulated=false){const recorder=new RideRecorder(store);for(let i=0;i<100;i++)recorder.tick(world,'arcade',sample(start+i*100,{},simulated),start+i*100,.1,results());recorder.finish(true);return store.records()[0];}
 describe('personal riding diary',()=>{
+ it('saves the result at the line and adds cool down exercise to the same ride',()=>{
+  const disk=memory(),store=new RideStore(()=>disk),recorder=new RideRecorder(store);
+  const finish={raceLaps:3,raceWinner:'Maya',raceSeconds:850,raceMetres:5800};
+  for(let i=1;i<=9000;i++) {
+    const now=start+i*100;
+    recorder.tick('road','arcade',sample(now),now,.1,{...results(),raceLaps:3,
+      metres:i<=8500?5800*i/8500:5800+(i-8500)*.4,...(i>=8500?finish:{})});
+    if(i===8500)expect(store.records()[0]).toMatchObject({...finish,status:'autosaved'});
+  }
+  recorder.finish(true);
+  const restored=new RideStore(()=>disk).records();
+  expect(restored).toHaveLength(1);
+  expect(restored[0]).toMatchObject({...finish,metres:6000,position:2,status:'completed'});
+  expect(restored[0].activeSeconds).toBeCloseTo(900);
+ });
  it('retains the Egypt challenge, score and distance after reload',()=>{
   const disk=memory(), recorder=new RideRecorder(new RideStore(()=>disk));
   for(let i=0;i<20;i++) recorder.tick('egypt','arcade',sample(start+i*100),start+i*100,.1,{...results(1400),egyptChallenge:true,metres:900});

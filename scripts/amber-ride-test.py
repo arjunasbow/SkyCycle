@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright, expect
 
 parser=argparse.ArgumentParser()
 parser.add_argument('--port',type=int,default=5194)
-parser.add_argument('--case',choices=['summit','lake','race','win','group','scenic','switch','all'],default='all')
+parser.add_argument('--case',choices=['summit','lake','race','win','five','group','scenic','switch','all'],default='all')
 parser.add_argument('--live',action='store_true')
 parser.add_argument('--webkit',action='store_true')
 parser.add_argument('--webgl',action='store_true')
@@ -25,7 +25,7 @@ options=parser.parse_args()
 out=Path('.local/amber')/options.label
 out.mkdir(parents=True,exist_ok=True)
 width,height=map(int,options.size.split('x'))
-cases=['summit','lake','race','win','group','scenic','switch'] if options.case=='all' else [options.case]
+cases=['summit','lake','race','win','five','group','scenic','switch'] if options.case=='all' else [options.case]
 if options.live: assert set(cases).issubset({'summit','lake','race'})
 
 def stepped(route):
@@ -87,13 +87,14 @@ def trial(page,label):
     def settings():
         click('Settings')
         expect(page.get_by_role('region',name='Flight settings')).to_be_visible()
-    road=label in ['race','win','group']
+    road=label in ['race','win','five','group']
+    laps=5 if label=='five' else 1
     unlimited=label in ['scenic','group']
     world='road' if road else 'valley'
     quiet=label in ('lake','group')
     quality='low' if label=='lake' else 'medium' if unlimited or width<1000 else 'high'
     # The slower clean run must win. Extra power cannot buy a missed target.
-    watts=30 if label=='win' else 36 if label=='lake' else 50 if label=='summit' else 45
+    watts=30 if label in ('win','five') else 36 if label=='lake' else 50 if label=='summit' else 45
     canvas=page.locator('.scene-host canvas')
     menu=page.locator('.ride-menu')
     hud=page.locator('.flight-hud')
@@ -104,6 +105,9 @@ def trial(page,label):
     if unlimited:
         page.get_by_role('button',name=re.compile('^Group ride' if road else '^Scenic ride')).click()
     if road:page.get_by_label('Pack pace').select_option('gentle' if unlimited else 'challenging')
+    if road and not unlimited:
+        page.get_by_role('combobox',name='Laps').select_option(str(laps))
+        expect(menu).to_contain_text(f'{5*laps:02}:00')
     settings()
     detail=page.get_by_label('Valley detail')
     detail.select_option(quality)
@@ -120,14 +124,14 @@ def trial(page,label):
         page.evaluate("""() => {
           window.stints=[];let last=0,start=0;
           function tick(t){
-            if(!document.querySelector('.flight-hud'))return;
+            if(document.querySelector('.ride-menu'))return;
             if(!last)start=t;
             if(last)stints.push([t-start,t-last]);
             last=t;requestAnimationFrame(tick);
           }
           requestAnimationFrame(tick);
         }""")
-        page.locator('.amber-hold').wait_for(timeout=430000)
+        (menu if road else page.locator('.amber-hold')).wait_for(timeout=430000)
         duration=time.monotonic()-now
         times=page.evaluate('stints')
         def summary(a):
@@ -199,45 +203,76 @@ def trial(page,label):
             assert not errors,errors[:2]
             print('unlimited OK',label,flush=True)
             return
-        progress(page,4 if label=='win' else 6 if road else 2.14)
-    expect(page.locator('.amber-hold')).to_have_count(1)
-    expect(menu).to_have_count(0)
+        if road:
+            if laps==5:
+                expect(hud).to_contain_text('2/5')
+                progress(page,1200-elapsed)
+                expect(hud).to_contain_text('5/5')
+                capture('last-lap')
+                elapsed=1200
+            # At 45 W the two calibrated efforts finish at different times.
+            shot=1222 if laps==5 else 246 if label=='win' else 296
+            progress(page,shot-elapsed)
+            expect(page.locator('.amber-hold')).to_have_count(1)
+            expect(menu).to_have_count(0)
+            capture('coda')
+            progress(page,3)
+            expect(hud).to_contain_text('COOL DOWN')
+            expect(hud).not_to_contain_text('RACE LEFT')
+            expect(page.locator('.race-pack,.race-sprint,.race-pass')).to_have_count(0)
+            capture('cool')
+            click('Pause')
+            partial=records(page)[0]
+            assert partial['raceWinner'] and partial['status']=='autosaved'
+            click('Resume')
+            progress(page,300*laps-shot-3+.1)
+        else:
+            progress(page,2.14)
+    if not road:
+        expect(page.locator('.amber-hold')).to_have_count(1)
+        expect(menu).to_have_count(0)
+    else:
+        expect(menu).to_be_visible()
     saved=records(page)
     assert len(saved)==1
     entry=saved[0]
     assert entry['world']==world and entry['simulated'] and entry['mode']=='arcade'
     assert entry['status']=='completed' and abs(entry['activeSeconds']-entry['seconds'])<.02
-    if not road:assert abs(entry['seconds']-300)<.02
+    assert abs(entry['seconds']-300*laps)<.02
     assert abs(entry['wattSeconds']/entry['seconds']-45)<.01 and entry['maxCadence']==80
-    if label=='win':
+    if road:
+        assert entry['raceLaps']==laps and entry['metres']>entry['raceMetres']
+        if not options.live:
+            for key in ['raceSeconds','raceMetres','raceWinner','position']:
+                assert partial[key]==entry[key]
+    if label in ('win','five'):
         assert entry['position']==1 and entry['raceWinner']=='You'
-        assert 244<entry['seconds']<245 and abs(entry['metres']-1943.09)<.02
+        assert 244*laps<entry['raceSeconds']<245*laps and abs(entry['raceMetres']-1943.09*laps)<.04
     elif road:
         assert entry['position']==6 and entry['raceWinner']=='Maya'
-        assert 294<entry['seconds']<295 and 1912<entry['metres']<1913
+        assert 294<entry['raceSeconds']<295 and 1912<entry['raceMetres']<1913
     else:
         assert entry['score']>=100*entry['rings']+250*entry['balloons']
         if label=='summit':assert entry['rings']+entry['balloons']==27 and entry['balloons']>=1
-    if not options.live:
-        hold=3.8 if road else 28 if label=='summit' else 14
-        late=1.5 if road else hold-1
+    if not options.live and not road:
+        hold=28 if label=='summit' else 14
+        late=hold-1
         place=page.locator('.amber-place')
-        sample=0 if road else 12.5
-        if not road:
-            progress(page,sample,'coda')
-            if label=='summit':
-                expect(place).to_have_text('The Way Home')
-                page.wait_for_timeout(900)
-                capture('home')
-            else:
-                expect(place).to_have_count(0)
+        sample=12.5
+        progress(page,sample,'coda')
+        if label=='summit':
+            expect(place).to_have_text('The Way Home')
+            page.wait_for_timeout(900)
+            capture('home')
+        else:
+            expect(place).to_have_count(0)
         progress(page,late-sample,'coda')
         expect(place).to_have_count(0)
         expect(menu).to_have_count(0)
         capture('coda')
         progress(page,hold-late+.1,'coda')
-    expect(menu).to_contain_text('04:04' if label=='win' else '04:54' if road else '05:00',timeout=46000)
-    expect(menu).to_contain_text('You win!' if label=='win' else 'Maya wins' if road else 'Ride complete')
+    expect(menu).to_contain_text(f'{5*laps:02}:00',timeout=46000)
+    expect(menu).to_contain_text('You win!' if label in ('win','five') else 'Maya wins' if road else 'Ride complete')
     expect(menu).to_contain_text(f"Place {entry['position']} of 6" if road else f"{entry['score']} points")
     assert saved==records(page)
     capture('result')
@@ -251,6 +286,11 @@ def trial(page,label):
         click('Finish & save')
         assert len(records(page))==2 and records(page)[1]==entry
         expect(menu).to_contain_text('Ride complete')
+        if road:
+            click('Race setup')
+            expect(page.get_by_role('combobox',name='Laps')).to_have_value(str(laps))
+            page.get_by_role('combobox',name='Laps').select_option('3')
+            expect(menu).to_contain_text('15:00')
     assert not errors,errors[:2]
     Path(f'{name}-diary.json').write_text(json.dumps(records(page),indent=2))
     print(label,'OK',flush=True)

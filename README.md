@@ -1,6 +1,8 @@
 # SkyCycle
 
-Choose **Road** from the **World** menu for a **Road race** (one lap, about 1.94 km) or an unlimited **Group ride**. Choose a Gentle, Moderate or Challenging pack. All six racers start level in Marienfels. The first front wheel back across the chequered line wins. That instant fixes all six places, elapsed time and your recorded distance. The finish camera follows the riders for a few more seconds. Group rides keep counting distance across laps. You can change the pace in Settings while paused.
+Choose **Road** from the **World** menu for a **Road race** of one to five laps (about 1.94 km each) or an unlimited **Group ride**. Choose a Gentle, Moderate or Challenging pack. All six racers start level in Marienfels. The first front wheel across the chequered line on the final lap wins. That instant fixes all six places, the race time and your distance at the finish.
+
+Each lap adds five minutes to the ride target. If the race finishes early, the camera follows the finish and then returns to your bike for the rest of the cool down. A five-lap race that ends at 21:00 gives you four minutes to cool down. If the target passes first, racing continues until someone wins. The diary includes cool-down time and distance in the ride totals and keeps the race result separately. Use **Race setup** to change the lap count after a ride. You can change the pack pace in Settings while paused.
 
 **Above the Wachau** is the Valley flight. Clear all 27 rings and balloons by the castle exit to earn the climb through the clouds. **The Way Home** appears briefly over the valley as the clouds clear. A blue ring is worth 200 points, a gold ring 100 and a balloon 250. Your average power does not determine the ending. The last part of the five-minute ride is a glide past Silberfall to St. Leonhard am Spiegelsee. The score and diary close at five minutes. Riders who missed a target follow the lakeshore. The unlimited Scenic ride continues round the lake and back, with optional side balloons. See the [interactive gallery](docs/amber/gallery.html) and [studio journal](docs/amber/journal.md).
 
@@ -251,7 +253,7 @@ The app keeps the existing `kaleidoscope` key for saved preferences and ride his
 
 ## Cinematic Road Race
 
-Choose **Road** from the **World** menu to ride the Cinematic course. It supports both the one-lap Road race and the unlimited Group ride.
+Choose **Road** from the **World** menu to ride the Cinematic course. It supports both the one-to-five-lap Road race and the unlimited Group ride.
 
 The package adds:
 

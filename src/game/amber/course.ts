@@ -1,7 +1,7 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
 import { assistedSteering, BIKE_HIT_HEIGHT, clamp, DEFAULT_RIDE_SECONDS, stepFlight, type FlightControls, type FlightState, type Target } from '../flight';
 import { bell, CIRCUIT, ease, ground, MAIN_BRIDGE, mix, roadAt } from './geography';
-import type { RaceState } from '../race';
+import type { RaceState, RoadRide } from '../race';
 
 // The flight integrator works in a moving air mass. Along-track metres occupy
 // 110-z, lateral metres x, and level flight y=45. The same transform places
@@ -193,11 +193,12 @@ export function loopFlight(f: FlightState) {
 
 /** The grid and finish share the same stripe. After the photo every
  * rider rolls forward by the same amount, preserving even tiny gaps. */
-export function roadProjection(race: RaceState, coda = 0): RaceState {
+export function roadProjection(race: RoadRide, coda = 0): RaceState {
   const offset = race.finishDistance ? START_STATION : 0;
   const roll = race.winner ? 9 * coda : 0;
   const station = (distance: number) => offset + distance * SCENE_SCALE + roll;
   return { ...race, distance:station(race.distance), elapsed:race.elapsed+coda,
+    finishDistance: race.finishDistance && !race.photo ? station(race.finishDistance) : undefined,
     riders:race.riders.map(r=>({...r,distance:station(r.distance)})) };
 }
 

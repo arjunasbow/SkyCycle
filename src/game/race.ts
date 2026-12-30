@@ -8,6 +8,7 @@ export const RIDER_NAMES = ['Maya', 'Leo', 'Robin', 'Ari', 'Sam'];
 export const RIDER_PERSONALITIES = ['Sprinter', 'Endurance', 'Attacker', 'Conserver', 'Wildcard'];
 export interface Rival { name: string; distance: number; speed: number; effort: number; nextMove: number; phase: RiderPhase; lane: number; }
 export interface RaceState { finishDistance?: number; winner?: string; distance: number; speed: number; elapsed: number; riders: Rival[]; seed: number; }
+export interface RoadRide extends RaceState { photo?: RaceState }
 const angle = (distance: number) => distance * Math.PI * 2 / ROAD_LENGTH;
 export const roadX = (distance: number) => Math.sin(angle(distance)) * 48 + Math.sin(angle(distance) * 2) * 16;
 export const roadHeight = (distance: number) => 4 * Math.sin(angle(distance)) + 2 * Math.sin(angle(distance) * 3);
@@ -41,9 +42,7 @@ export function stepRace(race: RaceState, effort: number, difficulty: RaceDiffic
   if (timed && !finish) dt = Math.min(dt, Math.max(0, DEFAULT_RIDE_SECONDS - race.elapsed));
   if (!dt) return; race.elapsed += dt;
   if (timed && !finish && race.elapsed > DEFAULT_RIDE_SECONDS - 1e-8) race.elapsed = DEFAULT_RIDE_SECONDS;
-  const response = 1 - Math.exp(-dt * 1.8);
-  race.speed += (ROAD_SPEED * Math.sqrt(clamp(effort, 0, 1.5)) - race.speed) * response;
-  race.distance += race.speed * dt;
+  pedal(race, effort, dt);
   const baseline = difficulty === 'gentle' ? .93 : difficulty === 'challenging' ? 1.065 : .985;
   race.riders.forEach((rider, i) => {
     const profile = profiles[i];
@@ -79,7 +78,36 @@ export function stepRace(race: RaceState, effort: number, difficulty: RaceDiffic
     for (const rider of field) rider.distance = Math.min(finish,rider.distance-rider.speed*rewind);
   }
 }
-export function racePosition(race: RaceState) { return 1 + race.riders.filter(r => r.distance > race.distance).length; }
+function pedal(race: RaceState, effort: number, dt: number) {
+  const response = 1 - Math.exp(-dt * 1.8);
+  race.speed += (ROAD_SPEED * Math.sqrt(clamp(effort, 0, 1.5)) - race.speed) * response;
+  race.distance += race.speed * dt;
+}
+
+/** Photograph the exact crossing once. The rider can keep pedalling while
+ * the pack eases off, without changing any of the six official places. */
+export function stepRoadRide(ride: RoadRide, effort: number, difficulty: RaceDifficulty, dt: number, targetSeconds: number) {
+  if (!ride.photo) {
+    stepRace(ride, effort, difficulty, dt);
+    if (ride.winner) ride.photo = { ...ride, riders: ride.riders.map(r => ({ ...r })) };
+    return;
+  }
+  dt = clamp(dt, 0, Math.min(1/30, Math.max(0, targetSeconds - ride.elapsed)));
+  if (!dt) return;
+  ride.elapsed += dt;
+  if (ride.elapsed > targetSeconds - 1e-8) ride.elapsed = targetSeconds;
+  pedal(ride, effort, dt);
+  for (const rider of ride.riders) {
+    rider.phase = 'cruise';
+    rider.speed += (ROAD_SPEED * .75 - rider.speed) * (1 - Math.exp(-dt * .5));
+    rider.distance += rider.speed * dt;
+  }
+}
+
+export function racePosition(ride: RoadRide) {
+  const race = ride.photo ?? ride;
+  return 1 + race.riders.filter(r => r.distance > race.distance).length;
+}
 export function raceGuidance(race: RaceState, timed = false) {
   let ahead: Rival | undefined;
   for (const rider of race.riders) if (rider.distance > race.distance && (!ahead || rider.distance < ahead.distance)) ahead = rider;

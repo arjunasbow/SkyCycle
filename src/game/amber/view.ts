@@ -33,7 +33,7 @@ export function ridingView(visual: RaceState, dynamic: boolean, postlude: number
   // Cut to a fixed finish camera for the last few bike lengths, including
   // a breakaway far ahead of the player's chase camera.
   const remaining = visual.finishDistance
-    ? CIRCUIT + START_STATION - Math.max(d,...visual.riders.map(r=>r.distance)) : Infinity;
+    ? visual.finishDistance - Math.max(d,...visual.riders.map(r=>r.distance)) : Infinity;
   if (remaining < 24) {
     const after = ease(0,RACE_CODA,postlude);
     const eye = roadAt(START_STATION + 17 + 27*after, -5.8);

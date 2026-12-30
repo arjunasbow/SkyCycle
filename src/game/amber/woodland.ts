@@ -1,7 +1,7 @@
 import * as T from 'three';
 import type { Quality } from '../world';
 import { flightLine, PASS } from './course';
-import { bell, bridgeSpan, ease, noise, region, river, roadAt, roadGap, seeded, vineyard } from './geography';
+import { bell, bridgeSpan, ease, foxGlade, noise, region, river, roadAt, roadGap, seeded, vineyard } from './geography';
 import { surface, woodCover } from './landscape';
 import { Batch, type Paint } from './paint';
 import { inBrook } from './railway-brook';
@@ -72,9 +72,8 @@ export function alongFlight(x:number,z:number,top:number,pad=21){
   return flights.get(Math.floor(-z/40))?.some(p=>Math.abs(p.x-x)<pad && p.y<top+8)??false;
 }
 
-const glade = roadAt(1151,-17);
 function inGlade(x:number,z:number) {
-  return ((x-glade.x)/14)**2 + ((z-glade.z)/21)**2 < 1;
+  return foxGlade(x,z) > .12;
 }
 function reserve(x:number,u:number) {
   return region(x,u,180,1020,66,169,6) || region(x,u,330,1080,26,26,8)

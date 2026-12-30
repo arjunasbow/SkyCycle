@@ -84,7 +84,7 @@ function rails(scene:T.Scene,quality:Quality) {
 function foxes(scene:T.Scene,colour:T.Material) {
   const b=new RoadArt();
   const russet=0xc25b21, dark=0x422a22, mask=0xf5dfb9;
-  for(const [d,offset,yaw,size,alert] of [[1151,-12.1,-1.15,1.63,1],[1158,-11.6,1.12,1.29,0]]) {
+  for(const [d,offset,yaw,size,alert] of [[1151,-24.5,-1.28,1.46,1],[1162,-22,1.12,1.23,0]]) {
     const p=roadAt(d,offset), start=b.count;
     const h=alert?.56:.26;
     b.ball(0,.35,0,.139,.158,.361,russet,10,7);
