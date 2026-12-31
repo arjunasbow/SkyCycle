@@ -157,7 +157,7 @@ export function flyingLabel(f: FlightState, postlude = 0, earned = false) {
   return airLabels.find(([start]) => u >= start && u <= start+123)?.[1];
 }
 const roadLabels: [number,string][] = [
-  [0,'Marienfels  ·  Market square'], [197,'The apricot lane'], [MILL_BRIDGE-128,'Mühlbrücke'],
+  [0,'Marienfels  ·  Market square'], [197,'Marillenweg'], [MILL_BRIDGE-128,'Mühlbrücke'],
   [741,'Wiesenau  ·  Flying field'], [1110,'Fuchsenwald'], [MAIN_BRIDGE-164,'Steinbrücke'],
   [MAIN_BRIDGE+153,'Falkenbach viaduct'], [2290,'The wine terraces'], [CIRCUIT-204,'Marienfels  ·  Abbey quay'],
 ];
