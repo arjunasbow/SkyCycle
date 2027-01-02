@@ -1,3 +1,6 @@
+import { KeepAwake } from '@capacitor-community/keep-awake';
+import { isIOSApp } from '../bike/ios-bluetooth';
+
 export interface AwakeState { kind: 'off' | 'requesting' | 'active' | 'bluefy' | 'unavailable' | 'released'; message: string; }
 
 export function awakeStatusLabel(enabled: boolean, state: AwakeState): string {
@@ -107,6 +110,19 @@ export class ScreenAwakeController {
 
 /** Own one wake-lock lifecycle for the entire visible app. */
 export function keepScreenAwake(notify: (state: AwakeState) => void): () => void {
+  if (isIOSApp) {
+    let disposed = false;
+    notify({ kind: 'requesting', message: 'Requesting iOS screen keep-awake.' });
+    void KeepAwake.keepAwake().then(() => {
+      if (!disposed) notify({ kind: 'active', message: 'iOS screen keep-awake is active.' });
+    }, () => {
+      if (!disposed) notify({ kind: 'unavailable', message: 'iOS screen keep-awake was unavailable.' });
+    });
+    return () => {
+      disposed = true;
+      void KeepAwake.allowSleep().catch(() => undefined);
+    };
+  }
   let disposed = false, pageHidden = false;
   let recovery: ReturnType<typeof setTimeout> | undefined;
   const controller = new ScreenAwakeController(state => {

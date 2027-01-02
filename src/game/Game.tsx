@@ -638,7 +638,7 @@ export default function Game({ adapter, state, simulate, chooseBike, keepAwake, 
         <div className="race-pack" aria-label="Rider gaps">{stats.rivals?.map(rider => <span key={rider.name}>{rider.name} {Math.abs(Math.round(rider.gap))} m {rider.gap > 0 ? 'ahead' : 'behind'}</span>)}</div>
       </>}
       {keepAwake && awake.kind === 'unavailable' && status === 'running' && !bikeWarning && !state.dataWarning &&
-        <div className="flight-warning" role="status">Screen may sleep. Check Auto-Lock or Bluefy settings.</div>}
+        <div className="flight-warning" role="status">Screen may sleep. Check your Auto-Lock settings.</div>}
       {state.dataWarning && status === 'running' && !bikeWarning && <div role="alert" className="flight-warning measurement-warning">Bike data rejected. Check the FTMS layout in Bike diagnostics.</div>}
       {bikeWarning && status === 'running' && <div className="flight-warning"><span role="status">{bikeWarning}</span>{canChooseBike && <button onClick={chooseBike}>Choose bike</button>}{state.status !== 'connected' && <button onClick={simulate}>Use simulation</button>}</div>}
       {!showSettings && ((!epilogue && status !== 'running') || error) && <div className={status === 'finished' ? lotusRide ? 'flight-overlay ride-finished dawn-finish' : 'flight-overlay ride-finished' : 'flight-overlay'}>
